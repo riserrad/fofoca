@@ -1,0 +1,29 @@
+name: Feature Request
+description: Suggest an improvement or new capability for Fofoca
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or use case
+      description: What workflow or pain point does this address?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: How should it work in the UI, PTY layer, Canvas, or MCP protocol?
+    validations:
+      required: true
+  - type: dropdown
+    id: phase
+    attributes:
+      label: Area
+      options:
+        - Multi-terminal UI / Vertical Tabs
+        - Infinite Canvas (Phase 2)
+        - Inter-Harness MCP Protocol (Phase 3)
+        - Cross-platform / WSL / Build
+        - Other

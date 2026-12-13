@@ -1,0 +1,33 @@
+appId: com.fofoca.app
+productName: Fofoca
+directories:
+  buildResources: build
+  output: release
+files:
+  - "!**/.vscode/*"
+  - "!src/*"
+  - "!electron.vite.config.*"
+  - "!{.eslintignore,.eslintrc.cjs,.prettierignore,.prettierrc.yaml,dev-app-update.yml,CHANGELOG.md,README.md}"
+  - "!{tsconfig.json,tsconfig.node.json,tsconfig.web.json,vitest.config.ts}"
+asarUnpack:
+  - resources/**
+  - node_modules/node-pty/**
+win:
+  target:
+    - nsis
+  executableName: fofoca
+nsis:
+  artifactName: "${name}-${version}-setup.${ext}"
+  shortcutName: "${productName}"
+  uninstallDisplayName: "${productName}"
+  createDesktopShortcut: always
+mac:
+  target:
+    - dmg
+  category: public.app-category.developer-tools
+  entitlementsInherit: build/entitlements.mac.plist
+linux:
+  target:
+    - AppImage
+  category: Development
+npmRebuild: true

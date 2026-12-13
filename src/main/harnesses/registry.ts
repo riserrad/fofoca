@@ -1,0 +1,50 @@
+import type {
+  HarnessId,
+  LaunchPreview,
+  SystemCapabilities,
+  TerminalSessionConfig
+} from '../../shared/types'
+import { AntigravityAdapter } from './antigravity-adapter'
+import { ShellAdapter } from './shell-adapter'
+import type { HarnessAdapter, LaunchSpec } from './types'
+
+export class HarnessRegistry {
+  private readonly adapters = new Map<HarnessId, HarnessAdapter>()
+
+  constructor() {
+    const antigravity = new AntigravityAdapter()
+    const shell = new ShellAdapter()
+    this.adapters.set(antigravity.id, antigravity)
+    this.adapters.set(shell.id, shell)
+  }
+
+  getAdapter(id: HarnessId): HarnessAdapter {
+    const adapter = this.adapters.get(id)
+    if (!adapter) {
+      throw new Error(`Unknown harness adapter: ${id}`)
+    }
+    return adapter
+  }
+
+  buildLaunchSpec(
+    config: TerminalSessionConfig,
+    platform: NodeJS.Platform,
+    capabilities?: SystemCapabilities
+  ): LaunchSpec {
+    return this.getAdapter(config.harnessId).buildLaunchSpec(config, platform, capabilities)
+  }
+
+  buildPreview(
+    config: TerminalSessionConfig,
+    platform: NodeJS.Platform,
+    capabilities?: SystemCapabilities
+  ): LaunchPreview {
+    const spec = this.buildLaunchSpec(config, platform, capabilities)
+    return {
+      command: spec.displayCommand,
+      executable: spec.file,
+      args: spec.args,
+      cwd: spec.cwd
+    }
+  }
+}

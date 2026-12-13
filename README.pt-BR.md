@@ -1,0 +1,84 @@
+[English](./README.md) | **Português (Brasil)**
+
+# Fofoca
+
+**Fofoca** é um aplicativo desktop multi-terminal cross-platform projetado para executar e orquestrar múltiplas instâncias de harnesses de IA em CLI (Antigravity CLI, Claude Code, Copilot CLI e outros) lado a lado.
+
+> **Status**: Fase 1 (MVP) concluída — aplicativo desktop multi-terminal com abas verticais persistentes, launcher dedicado para Antigravity CLI (`agy`), shells nativos, suporte a WSL e interface bilíngue (`en-US` / `pt-BR`).
+
+---
+
+## Roadmap
+
+| Fase                                   | Escopo                                                                                                                                                                                                                       | Status           |
+| :------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :--------------- |
+| **Fase 1 — MVP**                       | App desktop multi-terminal (Windows, macOS, Linux + WSL) com abas verticais, indicador de status ao vivo (`busy`/`idle`/`exited`), launcher de Antigravity CLI e persistência de workspace.                                  | **Implementado** |
+| **Fase 2 — Canvas Infinito**           | Alternância fluida entre Abas Verticais e um Canvas interativo de nós (`@xyflow/react`), onde terminais vivos são cards arrastáveis/redimensionáveis ligados por arestas visuais de comunicação.                             | Planejado        |
+| **Fase 3 — Protocolo Inter-Harnesses** | **Fofoca MCP Broker** local embutido, injeção efêmera de configuração por agente, descoberta/mensageria guiada pelas arestas, protocolo de wake-up para TUIs ociosos e novos adapters (Claude Code, Copilot CLI, Codex CLI). | Planejado        |
+
+---
+
+## Funcionalidades do MVP
+
+- **Abas Verticais Persistentes**: Execute múltiplas instâncias do Antigravity CLI (`agy`) e terminais nativos/WSL lado a lado; alterne entre abas sem perder o estado da TUI nem o histórico.
+- **Launcher Dedicado para Antigravity**: Detecta automaticamente o binário `agy` e os modelos via `agy models`, expõe `--mode`, `--effort`, `--prompt-interactive`, `--add-dir`, `--continue`, `--sandbox`, `--dangerously-skip-permissions` e exibe um preview do comando em tempo real.
+- **Cross-Platform & WSL**: Usa ConPTY no Windows, PTY POSIX no macOS/Linux (com resolução de `PATH` de login shell) e detecção de distros WSL via `wsl.exe` no Windows.
+- **Terminal de Alta Fidelidade**: Baseado em `@xterm/xterm` (TrueColor, Unicode 11, links clicáveis, busca interna, WebGL com fallback automático para canvas) e batching de saída IPC.
+- **Interface Bilíngue**: Alterne entre inglês (`en-US`, padrão) e português (`pt-BR`) diretamente na barra de status.
+
+---
+
+## Pré-requisitos
+
+- **Node.js LTS** (`>= 20.0.0`)
+- **Windows**: Visual Studio 2022 Build Tools com o workload **Desenvolvimento para desktop com C++** e **bibliotecas com mitigação de Spectre** (necessário para compilar o `node-pty` para o ABI do Electron).
+- **macOS**: Xcode Command Line Tools (`xcode-select --install`).
+- **Linux**: `python3`, `make`, `g++` (para `node-pty`).
+
+---
+
+## Primeiros Passos
+
+```bash
+npm install
+npm run rebuild-pty
+npm run dev
+```
+
+> **Nota para Windows PowerShell**: Se a política de execução do PowerShell bloquear `npm.ps1`, execute com `npm.cmd` e `npx.cmd` (por exemplo, `npm.cmd run dev`).
+
+### Comandos de Verificação
+
+```bash
+npm run lint        # Verificação de lint e formatação com Biome
+npm run typecheck   # Verificação TypeScript (Main, Preload, Renderer)
+npm run test        # Testes unitários com Vitest
+npm run build       # Build de produção via electron-vite
+npm run check       # Gate completo (lint + typecheck + test + build)
+```
+
+---
+
+## Atalhos de Teclado
+
+| Atalho (`Win/Linux` · `macOS`)       | Ação                             |
+| :----------------------------------- | :------------------------------- |
+| `Ctrl+N` · `Cmd+N`                   | Abrir launcher de Nova Instância |
+| `Ctrl+1..9` · `Cmd+1..9`             | Alternar para a aba 1–9          |
+| `Ctrl+Tab` / `Ctrl+Shift+Tab`        | Navegar entre abas               |
+| `Ctrl+W` · `Cmd+W`                   | Fechar aba ativa                 |
+| `Ctrl+Shift+F` · `Cmd+Shift+F`       | Abrir/fechar busca no terminal   |
+| `Ctrl+Shift+C` / `V` · `Cmd+C` / `V` | Copiar / Colar no terminal       |
+
+---
+
+## Documentação
+
+- [Visão Geral da Arquitetura](./docs/pt-BR/architecture.md)
+- [Guia de Desenvolvimento Agêntico](./docs/pt-BR/agentic-development.md) & [AGENTS.md](./AGENTS.md)
+- [ADRs (Registros de Decisão Arquitetural)](./docs/pt-BR/adr/0001-electron-node-pty-stack.md)
+- [Guia de Contribuição](./CONTRIBUTING.pt-BR.md) · [Política de Segurança](./SECURITY.md) · [Código de Conduta](./CODE_OF_CONDUCT.md)
+
+## Licença
+
+[MIT](./LICENSE) © 2026 Ricardo Serradas

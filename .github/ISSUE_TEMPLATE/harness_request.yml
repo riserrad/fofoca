@@ -1,0 +1,28 @@
+name: New AI Harness Adapter
+description: Request or propose support for an AI CLI harness (e.g., Claude Code, Copilot CLI, Codex CLI)
+title: "[Harness]: "
+labels: ["harness", "enhancement"]
+body:
+  - type: input
+    id: harness_name
+    attributes:
+      label: Harness Name & CLI Binary
+      placeholder: "e.g., Claude Code (`claude`), GitHub Copilot CLI (`gh copilot` / `copilot`)"
+    validations:
+      required: true
+  - type: input
+    id: docs_url
+    attributes:
+      label: Official Documentation / Repository URL
+      placeholder: "https://..."
+  - type: textarea
+    id: flags
+    attributes:
+      label: Important CLI flags & MCP configuration
+      description: Which launch flags (model, mode, initial prompt) and MCP flags (e.g. --mcp-config) does this CLI support?
+  - type: checkboxes
+    id: contribution
+    attributes:
+      label: Contribution
+      options:
+        - label: I am interested in opening a PR for this adapter using `.agents/skills/add-harness-adapter`

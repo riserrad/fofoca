@@ -1,0 +1,42 @@
+[English](./CONTRIBUTING.md) | **Português (Brasil)**
+
+# Contribuindo com o Fofoca
+
+Obrigado pelo interesse em contribuir com o **Fofoca**!
+
+## Setup de Desenvolvimento
+
+1. Faça um fork e clone o repositório.
+2. Instale os pré-requisitos (veja [README.pt-BR.md](./README.pt-BR.md#pré-requisitos)).
+3. Instale as dependências e recompile o `node-pty` nativo para o Electron:
+
+   ```bash
+   npm install
+   npm run rebuild-pty
+   ```
+4. Inicie o aplicativo em modo de desenvolvimento:
+
+   ```bash
+   npm run dev
+   ```
+
+> No Windows PowerShell, use `npm.cmd` / `npx.cmd` caso a execução de scripts `.ps1` esteja bloqueada.
+
+## Fluxo de Pull Request
+
+1. Crie uma branch focada a partir de `main` (ex.: `feat/claude-code-adapter`, `fix/wsl-cwd-escape`).
+2. Escreva testes unitários para novos adapters, parsers, persistência ou utilitários.
+3. Mantenha a paridade bilíngue:
+   - Textos visíveis na interface devem existir tanto em `src/renderer/src/i18n/en-US.ts` quanto em `src/renderer/src/i18n/pt-BR.ts`.
+   - Mudanças na documentação pública devem atualizar as versões em inglês (`*.md`) e em português (`*.pt-BR.md` / `docs/pt-BR/`).
+4. Execute o gate completo de verificação antes de abrir o PR:
+
+   ```bash
+   npm run check
+   ```
+
+   Esse comando executa Biome (`lint`), TypeScript (`typecheck`), Vitest (`test`) e `electron-vite build` (`build`).
+
+## Contribuições com Agentes de IA
+
+Este repositório é estruturado para **Agentic Development**. Ao usar um agente de código (Antigravity, Claude Code, Copilot CLI, etc.), garanta que ele leia [`AGENTS.md`](./AGENTS.md) e as skills em `.agents/skills/`. Sempre revise cuidadosamente as alterações geradas por agentes antes de enviar um PR.

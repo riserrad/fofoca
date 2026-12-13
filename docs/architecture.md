@@ -1,0 +1,57 @@
+**English** | [Português (Brasil)](./pt-BR/architecture.md)
+
+# Fofoca Architecture
+
+## Overview
+
+Fofoca separates OS/PTY orchestration (Main Process), secure IPC bridging (Preload), and reactive multi-terminal UI (Renderer) while sharing a canonical TypeScript contract in `src/shared/`.
+
+```mermaid
+flowchart TB
+    subgraph Renderer["Renderer Process (React + Zustand + xterm.js)"]
+        Sidebar["VerticalTabsSidebar"]
+        Launcher["NewInstanceModal"]
+        Stage["TerminalPane Stage (mounted instances)"]
+        Store["useWorkspaceStore"]
+        Sidebar --> Store
+        Launcher --> Store
+        Store --> Stage
+    end
+
+    subgraph Preload["Preload (contextIsolation: true)"]
+        Api["window.fofoca"]
+    end
+
+    subgraph Main["Main Process (Electron / Node.js)"]
+        Ipc["register-ipc.ts"]
+        Probe["SystemProbe (agy, models, shells, WSL)"]
+        Registry["HarnessRegistry (Antigravity, Shell)"]
+        Pty["PtyManager (node-pty + 16ms batching + ring buffer)"]
+        Storage["WorkspaceStorage (atomic JSON)"]
+        Ipc --> Probe
+        Ipc --> Registry
+        Ipc --> Pty
+        Ipc --> Storage
+        Registry --> Pty
+    end
+
+    Stage <--> Api
+    Launcher <--> Api
+    Api <--> Ipc
+```
+
+## Key Subsystems
+
+- **PtyManager (`src/main/pty/pty-manager.ts`)**:
+  - Uses `node-pty` with `useConpty: true` on Windows and POSIX PTY on macOS/Linux.
+  - Batches high-frequency stdout bursts in 16 ms / 32 KB windows before sending IPC events.
+  - Maintains a 64 KB ring buffer per session so UI re-mounts can replay recent output.
+  - Tracks activity (`busy` during output, transitioning to `idle` after 1500 ms of silence).
+  - Terminates process trees cleanly on session close and `before-quit` (`taskkill.exe /PID <pid> /T /F` fallback on Windows).
+
+- **HarnessRegistry (`src/main/harnesses/`)**:
+  - Abstracts how each AI CLI or shell builds its `LaunchSpec` (`file`, `args`, `cwd`, `env`, `displayCommand`) across native OS targets and Windows WSL.
+
+- **Terminal Stage (`src/renderer/src/components/Terminal/TerminalPane.tsx`)**:
+  - Keeps all open `<TerminalPane />` instances mounted (toggling CSS visibility) so background TUIs like `agy` retain full screen state and scrollback.
+  - Uses `@xterm/addon-webgl` with automatic fallback to the standard canvas renderer if WebGL initialization fails or loses context.

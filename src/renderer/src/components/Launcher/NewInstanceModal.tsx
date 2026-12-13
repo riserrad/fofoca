@@ -1,0 +1,773 @@
+import { useT } from '@renderer/i18n'
+import { AGENT_COLORS, useWorkspaceStore } from '@renderer/store/useWorkspaceStore'
+import type {
+  AntigravityEffort,
+  AntigravityMode,
+  ExecutionTarget,
+  HarnessId,
+  TerminalSessionConfig
+} from '@shared/types'
+import {
+  AlertTriangle,
+  Bot,
+  ChevronDown,
+  ChevronRight,
+  FolderOpen,
+  Play,
+  Plus,
+  Terminal as TerminalIcon,
+  X
+} from 'lucide-react'
+import type React from 'react'
+import { useEffect, useMemo, useState } from 'react'
+
+const ROLE_PRESET_KEYS = [
+  'launcher.rolePresets.architect',
+  'launcher.rolePresets.implementer',
+  'launcher.rolePresets.reviewer',
+  'launcher.rolePresets.researcher',
+  'launcher.rolePresets.tester'
+] as const
+
+export function NewInstanceModal(): React.JSX.Element | null {
+  const { t } = useT()
+  const open = useWorkspaceStore((s) => s.launcherOpen)
+  const defaultHarness = useWorkspaceStore((s) => s.launcherDefaultHarness)
+  const capabilities = useWorkspaceStore((s) => s.capabilities)
+  const sessions = useWorkspaceStore((s) => s.sessions)
+  const recentCwds = useWorkspaceStore((s) => s.recentCwds)
+  const closeLauncher = useWorkspaceStore((s) => s.closeLauncher)
+  const createAndStartSession = useWorkspaceStore((s) => s.createAndStartSession)
+
+  const [harnessId, setHarnessId] = useState<HarnessId>(defaultHarness)
+  const [name, setName] = useState('')
+  const [role, setRole] = useState('')
+  const [color, setColor] = useState(AGENT_COLORS[0])
+  const [cwd, setCwd] = useState('')
+  const [targetKind, setTargetKind] = useState<'native' | 'wsl'>('native')
+  const [wslDistro, setWslDistro] = useState('')
+
+  // Antigravity options
+  const [model, setModel] = useState('')
+  const [mode, setMode] = useState<AntigravityMode>('default')
+  const [effort, setEffort] = useState<AntigravityEffort>('default')
+  const [initialPrompt, setInitialPrompt] = useState('')
+  const [addDirInput, setAddDirInput] = useState('')
+  const [addDirs, setAddDirs] = useState<string[]>([])
+  const [continueLast, setContinueLast] = useState(false)
+  const [sandbox, setSandbox] = useState(false)
+  const [skipPermissions, setSkipPermissions] = useState(false)
+  const [extraArgs, setExtraArgs] = useState('')
+  const [advancedOpen, setAdvancedOpen] = useState(false)
+
+  // Shell option
+  const [shellPath, setShellPath] = useState('')
+
+  const [commandPreview, setCommandPreview] = useState('')
+  const [submitting, setSubmitting] = useState(false)
+
+  const rolePresets = useMemo(() => ROLE_PRESET_KEYS.map((key) => t(key)), [t])
+
+  const effortOptions: Array<{ value: AntigravityEffort; label: string }> = useMemo(
+    () => [
+      { value: 'default', label: t('launcher.effortDefault') },
+      { value: 'low', label: 'Low' },
+      { value: 'medium', label: 'Medium' },
+      { value: 'high', label: 'High' },
+      { value: 'xhigh', label: 'XHigh' },
+      { value: 'max', label: 'Max' }
+    ],
+    [t]
+  )
+
+  const modeOptions: Array<{ value: AntigravityMode; label: string }> = useMemo(
+    () => [
+      { value: 'default', label: t('launcher.modeDefault') },
+      { value: 'plan', label: 'Plan' },
+      { value: 'accept-edits', label: 'Accept Edits' },
+      { value: 'auto', label: 'Auto' }
+    ],
+    [t]
+  )
+
+  // Reset form defaults when modal opens
+  useEffect(() => {
+    if (!open) return
+    const nextIndex = sessions.length + 1
+    setHarnessId(defaultHarness)
+    setName(
+      defaultHarness === 'antigravity'
+        ? `${t('launcher.defaultAgentPrefix')} ${nextIndex}`
+        : `${t('launcher.defaultShellPrefix')} ${nextIndex}`
+    )
+    setRole('')
+    setColor(AGENT_COLORS[sessions.length % AGENT_COLORS.length])
+    setCwd(recentCwds[0] || capabilities?.defaultCwd || '')
+    setTargetKind('native')
+    setWslDistro(capabilities?.wsl.distros[0] ?? '')
+    setModel('')
+    setMode('default')
+    setEffort('default')
+    setInitialPrompt('')
+    setAddDirInput('')
+    setAddDirs([])
+    setContinueLast(false)
+    setSandbox(false)
+    setSkipPermissions(false)
+    setExtraArgs('')
+    setAdvancedOpen(false)
+    setShellPath(capabilities?.shells[0]?.path ?? '')
+    setSubmitting(false)
+  }, [open, defaultHarness])
+
+  // Escape key closes modal
+  useEffect(() => {
+    if (!open) return
+    const onKeyDown = (e: KeyboardEvent): void => {
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        closeLauncher()
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [open, closeLauncher])
+
+  const draftConfig = useMemo<TerminalSessionConfig>(() => {
+    const target: ExecutionTarget =
+      targetKind === 'wsl' && wslDistro ? { kind: 'wsl', distro: wslDistro } : { kind: 'native' }
+
+    return {
+      id: 'preview',
+      name: name.trim() || 'Instance',
+      role: role.trim() || undefined,
+      color,
+      harnessId,
+      cwd: cwd.trim() || capabilities?.defaultCwd || '.',
+      target,
+      antigravity:
+        harnessId === 'antigravity'
+          ? {
+              model: model || undefined,
+              mode,
+              effort,
+              initialPrompt: initialPrompt.trim() || undefined,
+              addDirs,
+              continueLast,
+              sandbox,
+              skipPermissions,
+              extraArgs: extraArgs.trim() || undefined
+            }
+          : undefined,
+      shellPath: harnessId === 'shell' ? shellPath || undefined : undefined,
+      order: 0,
+      canvasRect: { x: 0, y: 0, width: 480, height: 360 },
+      createdAt: 0
+    }
+  }, [
+    name,
+    role,
+    color,
+    harnessId,
+    cwd,
+    targetKind,
+    wslDistro,
+    model,
+    mode,
+    effort,
+    initialPrompt,
+    addDirs,
+    continueLast,
+    sandbox,
+    skipPermissions,
+    extraArgs,
+    shellPath,
+    capabilities
+  ])
+
+  useEffect(() => {
+    if (!open) return
+    let active = true
+    void window.fofoca.harness.preview(draftConfig).then((preview) => {
+      if (active) {
+        setCommandPreview(preview.command)
+      }
+    })
+    return () => {
+      active = false
+    }
+  }, [open, draftConfig])
+
+  if (!open) return null
+
+  const wslSupported = capabilities?.wsl.supported ?? false
+  const wslInstalled = capabilities?.wsl.installed ?? false
+  const agyAvailable = capabilities?.antigravity.available ?? false
+  const platformLabel =
+    capabilities?.platform === 'win32'
+      ? 'Windows'
+      : capabilities?.platform === 'darwin'
+        ? 'macOS'
+        : capabilities?.platform || 'OS'
+
+  const handlePickFolder = async (): Promise<void> => {
+    const selected = await window.fofoca.system.pickFolder(cwd || undefined)
+    if (selected) {
+      setCwd(selected)
+    }
+  }
+
+  const handleAddExtraDir = (): void => {
+    const trimmed = addDirInput.trim()
+    if (trimmed && !addDirs.includes(trimmed)) {
+      setAddDirs((prev) => [...prev, trimmed])
+    }
+    setAddDirInput('')
+  }
+
+  const handleSubmit = async (e: React.FormEvent): Promise<void> => {
+    e.preventDefault()
+    if (submitting) return
+    setSubmitting(true)
+    const { id: _id, order: _order, canvasRect: _rect, createdAt: _created, ...draft } = draftConfig
+    await createAndStartSession(draft)
+  }
+
+  const agentPrefix = t('launcher.defaultAgentPrefix')
+  const shellPrefix = t('launcher.defaultShellPrefix')
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-xs"
+      onClick={closeLauncher}
+    >
+      <div
+        className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-xl border border-slate-700/80 bg-[#111622] shadow-2xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Modal Header */}
+        <div className="flex items-center justify-between border-b border-slate-800 px-5 py-3.5">
+          <div>
+            <h2 className="text-base font-semibold text-slate-100">{t('launcher.title')}</h2>
+            <p className="text-xs text-slate-400">{t('launcher.subtitle')}</p>
+          </div>
+          <button
+            type="button"
+            onClick={closeLauncher}
+            className="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-800 hover:text-slate-100"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        {/* Form Body */}
+        <form
+          onSubmit={(e) => void handleSubmit(e)}
+          className="flex-1 space-y-4 overflow-y-auto p-5"
+        >
+          {/* Harness Selector */}
+          <div>
+            <div className="mb-1.5 block text-xs font-medium text-slate-300">
+              {t('launcher.harness')}
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setHarnessId('antigravity')
+                  if (name.startsWith(`${shellPrefix} `)) {
+                    setName(name.replace(shellPrefix, agentPrefix))
+                  }
+                }}
+                className={`flex items-center gap-2.5 rounded-lg border px-3.5 py-2.5 text-left transition ${
+                  harnessId === 'antigravity'
+                    ? 'border-sky-500/80 bg-sky-500/10 text-slate-100'
+                    : 'border-slate-800 bg-slate-900/60 text-slate-400 hover:border-slate-700 hover:text-slate-200'
+                }`}
+              >
+                <Bot className="h-4 w-4 text-sky-400" />
+                <div>
+                  <div className="text-xs font-semibold">{t('launcher.agyTitle')}</div>
+                  <div className="text-[11px] text-slate-400">{t('launcher.agySubtitle')}</div>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setHarnessId('shell')
+                  if (name.startsWith(`${agentPrefix} `)) {
+                    setName(name.replace(agentPrefix, shellPrefix))
+                  }
+                }}
+                className={`flex items-center gap-2.5 rounded-lg border px-3.5 py-2.5 text-left transition ${
+                  harnessId === 'shell'
+                    ? 'border-sky-500/80 bg-sky-500/10 text-slate-100'
+                    : 'border-slate-800 bg-slate-900/60 text-slate-400 hover:border-slate-700 hover:text-slate-200'
+                }`}
+              >
+                <TerminalIcon className="h-4 w-4 text-slate-300" />
+                <div>
+                  <div className="text-xs font-semibold">{t('launcher.shellTitle')}</div>
+                  <div className="text-[11px] text-slate-400">{t('launcher.shellSubtitle')}</div>
+                </div>
+              </button>
+            </div>
+
+            {harnessId === 'antigravity' && targetKind === 'native' && !agyAvailable && (
+              <div className="mt-2 flex items-center gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">
+                <AlertTriangle className="h-4 w-4 shrink-0 text-amber-400" />
+                <span>
+                  {t('launcher.agyNotFoundPrefix')} <code>agy</code>{' '}
+                  {t('launcher.agyNotFoundSuffix')}
+                </span>
+              </div>
+            )}
+          </div>
+
+          {/* Identity: Name, Role, Color */}
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div>
+              <label
+                htmlFor="fofoca-instance-name"
+                className="mb-1 block text-xs font-medium text-slate-300"
+              >
+                {t('launcher.name')}
+              </label>
+              <input
+                id="fofoca-instance-name"
+                type="text"
+                required
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder={t('launcher.namePlaceholder')}
+                className="w-full rounded-lg border border-slate-700/80 bg-[#0b0e14] px-3 py-2 text-xs text-slate-100 outline-none focus:border-sky-500"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="fofoca-instance-role"
+                className="mb-1 block text-xs font-medium text-slate-300"
+              >
+                {t('launcher.role')}{' '}
+                <span className="text-slate-500">{t('launcher.optional')}</span>
+              </label>
+              <input
+                id="fofoca-instance-role"
+                type="text"
+                value={role}
+                onChange={(e) => setRole(e.target.value)}
+                placeholder={t('launcher.rolePlaceholder')}
+                className="w-full rounded-lg border border-slate-700/80 bg-[#0b0e14] px-3 py-2 text-xs text-slate-100 outline-none focus:border-sky-500"
+              />
+              <div className="mt-1.5 flex flex-wrap gap-1">
+                {rolePresets.map((preset) => (
+                  <button
+                    key={preset}
+                    type="button"
+                    onClick={() => setRole(role === preset ? '' : preset)}
+                    className={`rounded px-1.5 py-0.5 text-[10px] transition ${
+                      role === preset
+                        ? 'bg-violet-500/30 text-violet-200'
+                        : 'bg-slate-800/80 text-slate-400 hover:text-slate-200'
+                    }`}
+                  >
+                    {preset}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* Color picker */}
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-medium text-slate-300">{t('launcher.color')}</span>
+            <div className="flex items-center gap-1.5">
+              {AGENT_COLORS.map((swatch) => (
+                <button
+                  key={swatch}
+                  type="button"
+                  onClick={() => setColor(swatch)}
+                  className={`h-5 w-5 rounded-full transition ${
+                    color === swatch
+                      ? 'ring-2 ring-white ring-offset-2 ring-offset-[#111622]'
+                      : 'opacity-70 hover:opacity-100'
+                  }`}
+                  style={{ backgroundColor: swatch }}
+                />
+              ))}
+            </div>
+          </div>
+
+          {/* Execution Target (Windows WSL support) */}
+          {wslSupported && (
+            <div>
+              <div className="mb-1.5 block text-xs font-medium text-slate-300">
+                {t('launcher.executionTarget')}
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setTargetKind('native')}
+                  className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition ${
+                    targetKind === 'native'
+                      ? 'border-sky-500/80 bg-sky-500/15 text-sky-200'
+                      : 'border-slate-800 bg-slate-900/60 text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  {t('launcher.nativeTarget', { platform: platformLabel })}
+                </button>
+
+                <button
+                  type="button"
+                  disabled={!wslInstalled}
+                  onClick={() => setTargetKind('wsl')}
+                  title={
+                    wslInstalled
+                      ? t('launcher.wslTooltipAvailable')
+                      : t('launcher.wslTooltipUnavailable')
+                  }
+                  className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition ${
+                    !wslInstalled
+                      ? 'cursor-not-allowed border-slate-800/60 bg-slate-900/30 text-slate-600'
+                      : targetKind === 'wsl'
+                        ? 'border-amber-500/80 bg-amber-500/15 text-amber-200'
+                        : 'border-slate-800 bg-slate-900/60 text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  WSL {wslInstalled ? '' : t('launcher.wslNotDetected')}
+                </button>
+
+                {targetKind === 'wsl' && wslInstalled && (
+                  <select
+                    value={wslDistro}
+                    onChange={(e) => setWslDistro(e.target.value)}
+                    className="rounded-lg border border-slate-700 bg-[#0b0e14] px-2.5 py-1.5 text-xs text-slate-100 outline-none focus:border-amber-500"
+                  >
+                    {capabilities?.wsl.distros.map((d) => (
+                      <option key={d} value={d}>
+                        {d}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* Working Directory */}
+          <div>
+            <label htmlFor="fofoca-cwd" className="mb-1 block text-xs font-medium text-slate-300">
+              {t('launcher.cwd')}
+            </label>
+            <div className="flex gap-2">
+              <input
+                id="fofoca-cwd"
+                type="text"
+                value={cwd}
+                onChange={(e) => setCwd(e.target.value)}
+                placeholder={targetKind === 'wsl' ? '/home/user/project' : 'C:\\dev\\my-project'}
+                className="flex-1 rounded-lg border border-slate-700/80 bg-[#0b0e14] px-3 py-2 font-mono text-xs text-slate-100 outline-none focus:border-sky-500"
+              />
+              {targetKind === 'native' && (
+                <button
+                  type="button"
+                  onClick={() => void handlePickFolder()}
+                  className="flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800/80 px-3 py-2 text-xs text-slate-200 transition hover:bg-slate-700"
+                >
+                  <FolderOpen className="h-3.5 w-3.5" />
+                  <span>{t('launcher.chooseFolder')}</span>
+                </button>
+              )}
+            </div>
+            {recentCwds.length > 0 && (
+              <div className="mt-1.5 flex flex-wrap gap-1">
+                {recentCwds.slice(0, 5).map((recent) => (
+                  <button
+                    key={recent}
+                    type="button"
+                    onClick={() => setCwd(recent)}
+                    className={`max-w-[220px] truncate rounded px-2 py-0.5 font-mono text-[10px] transition ${
+                      cwd === recent
+                        ? 'bg-sky-500/20 text-sky-300'
+                        : 'bg-slate-800/80 text-slate-400 hover:text-slate-200'
+                    }`}
+                    title={recent}
+                  >
+                    {recent}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Shell selection (when harnessId === 'shell' & native) */}
+          {harnessId === 'shell' &&
+            targetKind === 'native' &&
+            (capabilities?.shells.length ?? 0) > 0 && (
+              <div>
+                <label
+                  htmlFor="fofoca-shell-select"
+                  className="mb-1 block text-xs font-medium text-slate-300"
+                >
+                  {t('launcher.shell')}
+                </label>
+                <select
+                  id="fofoca-shell-select"
+                  value={shellPath}
+                  onChange={(e) => setShellPath(e.target.value)}
+                  className="w-full rounded-lg border border-slate-700/80 bg-[#0b0e14] px-3 py-2 text-xs text-slate-100 outline-none focus:border-sky-500"
+                >
+                  {capabilities?.shells.map((sh) => (
+                    <option key={sh.id} value={sh.path}>
+                      {sh.label} ({sh.path})
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
+          {/* Antigravity Options */}
+          {harnessId === 'antigravity' && (
+            <div className="space-y-3 rounded-lg border border-slate-800/90 bg-[#0b0e14]/70 p-3.5">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <div>
+                  <label
+                    htmlFor="fofoca-agy-model"
+                    className="mb-1 block text-[11px] font-medium text-slate-300"
+                  >
+                    {t('launcher.model')}
+                  </label>
+                  <select
+                    id="fofoca-agy-model"
+                    value={model}
+                    onChange={(e) => setModel(e.target.value)}
+                    className="w-full rounded-lg border border-slate-700/80 bg-[#111622] px-2.5 py-1.5 text-xs text-slate-100 outline-none focus:border-sky-500"
+                  >
+                    <option value="">{t('launcher.modelDefault')}</option>
+                    {capabilities?.antigravity.models.map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {m.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="fofoca-agy-mode"
+                    className="mb-1 block text-[11px] font-medium text-slate-300"
+                  >
+                    {t('launcher.mode')}
+                  </label>
+                  <select
+                    id="fofoca-agy-mode"
+                    value={mode}
+                    onChange={(e) => setMode(e.target.value as AntigravityMode)}
+                    className="w-full rounded-lg border border-slate-700/80 bg-[#111622] px-2.5 py-1.5 text-xs text-slate-100 outline-none focus:border-sky-500"
+                  >
+                    {modeOptions.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="fofoca-agy-effort"
+                    className="mb-1 block text-[11px] font-medium text-slate-300"
+                  >
+                    {t('launcher.effort')}
+                  </label>
+                  <select
+                    id="fofoca-agy-effort"
+                    value={effort}
+                    onChange={(e) => setEffort(e.target.value as AntigravityEffort)}
+                    className="w-full rounded-lg border border-slate-700/80 bg-[#111622] px-2.5 py-1.5 text-xs text-slate-100 outline-none focus:border-sky-500"
+                  >
+                    {effortOptions.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="fofoca-agy-prompt"
+                  className="mb-1 block text-[11px] font-medium text-slate-300"
+                >
+                  {t('launcher.initialPrompt')}{' '}
+                  <span className="text-slate-500">(--prompt-interactive)</span>
+                </label>
+                <textarea
+                  id="fofoca-agy-prompt"
+                  rows={2}
+                  value={initialPrompt}
+                  onChange={(e) => setInitialPrompt(e.target.value)}
+                  placeholder={t('launcher.initialPromptPlaceholder')}
+                  className="w-full rounded-lg border border-slate-700/80 bg-[#111622] px-3 py-1.5 text-xs text-slate-100 outline-none focus:border-sky-500"
+                />
+              </div>
+
+              {/* Collapsible advanced flags */}
+              <div>
+                <button
+                  type="button"
+                  onClick={() => setAdvancedOpen((prev) => !prev)}
+                  className="flex items-center gap-1 text-xs font-medium text-slate-400 hover:text-slate-200"
+                >
+                  {advancedOpen ? (
+                    <ChevronDown className="h-3.5 w-3.5" />
+                  ) : (
+                    <ChevronRight className="h-3.5 w-3.5" />
+                  )}
+                  <span>{t('launcher.advancedToggle')}</span>
+                </button>
+
+                {advancedOpen && (
+                  <div className="mt-2.5 space-y-2.5 border-t border-slate-800/80 pt-2.5">
+                    <div className="flex flex-wrap gap-4 text-xs text-slate-300">
+                      <label className="flex cursor-pointer items-center gap-1.5">
+                        <input
+                          type="checkbox"
+                          checked={continueLast}
+                          onChange={(e) => setContinueLast(e.target.checked)}
+                          className="accent-sky-500"
+                        />
+                        <span>{t('launcher.continueLast')}</span>
+                      </label>
+                      <label className="flex cursor-pointer items-center gap-1.5">
+                        <input
+                          type="checkbox"
+                          checked={sandbox}
+                          onChange={(e) => setSandbox(e.target.checked)}
+                          className="accent-sky-500"
+                        />
+                        <span>{t('launcher.sandbox')}</span>
+                      </label>
+                      <label className="flex cursor-pointer items-center gap-1.5 text-amber-300">
+                        <input
+                          type="checkbox"
+                          checked={skipPermissions}
+                          onChange={(e) => setSkipPermissions(e.target.checked)}
+                          className="accent-amber-500"
+                        />
+                        <span>{t('launcher.skipPermissions')}</span>
+                      </label>
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="fofoca-agy-adddir"
+                        className="mb-1 block text-[11px] font-medium text-slate-300"
+                      >
+                        {t('launcher.addDirs')}
+                      </label>
+                      <div className="flex gap-2">
+                        <input
+                          id="fofoca-agy-adddir"
+                          type="text"
+                          value={addDirInput}
+                          onChange={(e) => setAddDirInput(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              e.preventDefault()
+                              handleAddExtraDir()
+                            }
+                          }}
+                          placeholder={t('launcher.addDirPlaceholder')}
+                          className="flex-1 rounded border border-slate-700 bg-[#111622] px-2.5 py-1 font-mono text-xs text-slate-100 outline-none focus:border-sky-500"
+                        />
+                        <button
+                          type="button"
+                          onClick={handleAddExtraDir}
+                          className="flex items-center gap-1 rounded border border-slate-700 bg-slate-800 px-2.5 py-1 text-xs text-slate-200 hover:bg-slate-700"
+                        >
+                          <Plus className="h-3 w-3" />
+                          {t('launcher.addButton')}
+                        </button>
+                      </div>
+                      {addDirs.length > 0 && (
+                        <div className="mt-1.5 flex flex-wrap gap-1">
+                          {addDirs.map((dir) => (
+                            <span
+                              key={dir}
+                              className="inline-flex items-center gap-1 rounded bg-slate-800 px-2 py-0.5 font-mono text-[10px] text-slate-200"
+                            >
+                              {dir}
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setAddDirs((prev) => prev.filter((item) => item !== dir))
+                                }
+                                className="text-slate-400 hover:text-rose-300"
+                              >
+                                ×
+                              </button>
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="fofoca-agy-extra"
+                        className="mb-1 block text-[11px] font-medium text-slate-300"
+                      >
+                        {t('launcher.extraArgs')}
+                      </label>
+                      <input
+                        id="fofoca-agy-extra"
+                        type="text"
+                        value={extraArgs}
+                        onChange={(e) => setExtraArgs(e.target.value)}
+                        placeholder={t('launcher.extraArgsPlaceholder')}
+                        className="w-full rounded border border-slate-700 bg-[#111622] px-2.5 py-1 font-mono text-xs text-slate-100 outline-none focus:border-sky-500"
+                      />
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* Command Preview */}
+          <div className="rounded-lg border border-slate-800 bg-[#07090d] px-3 py-2">
+            <div className="mb-1 text-[10px] font-semibold tracking-wider text-slate-500 uppercase">
+              {t('launcher.commandPreview')}
+            </div>
+            <div className="font-mono text-[11px] break-all text-sky-300">
+              {commandPreview || '...'}
+            </div>
+          </div>
+
+          {/* Footer Buttons */}
+          <div className="flex items-center justify-end gap-2 pt-1">
+            <button
+              type="button"
+              onClick={closeLauncher}
+              className="rounded-lg border border-slate-700 px-4 py-2 text-xs font-medium text-slate-300 transition hover:bg-slate-800"
+            >
+              {t('launcher.cancel')}
+            </button>
+            <button
+              type="submit"
+              disabled={submitting}
+              className="flex items-center gap-1.5 rounded-lg bg-sky-500 px-4 py-2 text-xs font-semibold text-slate-950 transition hover:bg-sky-400 disabled:opacity-50"
+            >
+              <Play className="h-3.5 w-3.5" />
+              <span>{t('launcher.launch')}</span>
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  )
+}

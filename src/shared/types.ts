@@ -1,0 +1,127 @@
+export type HarnessId = 'antigravity' | 'shell'
+
+export type AppLocale = 'en-US' | 'pt-BR'
+
+export type ExecutionTarget = { kind: 'native' } | { kind: 'wsl'; distro: string }
+
+export type SessionStatus = 'starting' | 'idle' | 'busy' | 'exited' | 'error'
+
+export type AntigravityMode = 'default' | 'plan' | 'accept-edits' | 'auto'
+
+export type AntigravityEffort = 'default' | 'low' | 'medium' | 'high' | 'xhigh' | 'max'
+
+export interface AntigravityOptions {
+  model?: string
+  mode?: AntigravityMode
+  effort?: AntigravityEffort
+  initialPrompt?: string
+  addDirs?: string[]
+  continueLast?: boolean
+  sandbox?: boolean
+  skipPermissions?: boolean
+  extraArgs?: string
+}
+
+export interface CanvasRect {
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
+export interface TerminalSessionConfig {
+  id: string
+  name: string
+  role?: string
+  color: string
+  harnessId: HarnessId
+  cwd: string
+  target: ExecutionTarget
+  antigravity?: AntigravityOptions
+  shellPath?: string
+  order: number
+  canvasRect: CanvasRect
+  createdAt: number
+}
+
+export interface RuntimeSessionState {
+  sessionId: string
+  status: SessionStatus
+  pid?: number
+  exitCode?: number
+  signal?: number
+  errorMessage?: string
+  lastActivityAt?: number
+}
+
+export interface AgentEdge {
+  id: string
+  sourceId: string
+  targetId: string
+  direction: 'unidirectional' | 'bidirectional'
+  label?: string
+}
+
+export interface AgyModelInfo {
+  id: string
+  label: string
+}
+
+export interface ShellOption {
+  id: string
+  label: string
+  path: string
+}
+
+export interface SystemCapabilities {
+  platform: NodeJS.Platform
+  homeDir: string
+  defaultCwd: string
+  antigravity: {
+    available: boolean
+    path?: string
+    models: AgyModelInfo[]
+  }
+  shells: ShellOption[]
+  wsl: {
+    supported: boolean
+    installed: boolean
+    distros: string[]
+  }
+}
+
+export interface WorkspaceSnapshot {
+  version: 1
+  locale?: AppLocale
+  viewMode: 'tabs' | 'canvas'
+  sessions: TerminalSessionConfig[]
+  edges: AgentEdge[]
+  recentCwds: string[]
+  activeSessionId?: string
+}
+
+export interface LaunchPreview {
+  command: string
+  executable: string
+  args: string[]
+  cwd: string
+}
+
+export interface PtyDataEvent {
+  sessionId: string
+  data: string
+}
+
+export interface PtyStatusEvent {
+  sessionId: string
+  status: SessionStatus
+  pid?: number
+  lastActivityAt?: number
+  errorMessage?: string
+}
+
+export interface PtyExitEvent {
+  sessionId: string
+  exitCode: number
+  signal?: number
+}
