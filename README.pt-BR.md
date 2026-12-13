@@ -4,7 +4,7 @@
 
 **Fofoca** é um aplicativo desktop multi-terminal cross-platform projetado para executar e orquestrar múltiplas instâncias de harnesses de IA em CLI (Antigravity CLI, Claude Code, Copilot CLI e outros) lado a lado.
 
-> **Status**: Fase 1 (MVP) concluída — aplicativo desktop multi-terminal com abas verticais persistentes, launcher dedicado para Antigravity CLI (`agy`), shells nativos, suporte a WSL e interface bilíngue (`en-US` / `pt-BR`).
+> **Status**: Fase 2 (Canvas Interativo) concluída — alterne entre Abas Verticais persistentes e um Canvas interativo de nós com cards de terminal vivos e fios unidirecionais/bidirecionais, além do launcher para Antigravity CLI (`agy`), suporte a WSL e interface bilíngue (`en-US` / `pt-BR`).
 
 ---
 
@@ -13,14 +13,15 @@
 | Fase                                   | Escopo                                                                                                                                                                                                                       | Status           |
 | :------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :--------------- |
 | **Fase 1 — MVP**                       | App desktop multi-terminal (Windows, macOS, Linux + WSL) com abas verticais, indicador de status ao vivo (`busy`/`idle`/`exited`), launcher de Antigravity CLI e persistência de workspace.                                  | **Implementado** |
-| **Fase 2 — Canvas Infinito**           | Alternância fluida entre Abas Verticais e um Canvas interativo de nós (`@xyflow/react`), onde terminais vivos são cards arrastáveis/redimensionáveis ligados por arestas visuais de comunicação.                             | Planejado        |
+| **Fase 2 — Canvas Infinito**           | Alternância fluida entre Abas Verticais e um Canvas interativo de nós (`@xyflow/react`), onde terminais vivos são cards arrastáveis/redimensionáveis ligados por arestas visuais de comunicação.                             | **Implementado** |
 | **Fase 3 — Protocolo Inter-Harnesses** | **Fofoca MCP Broker** local embutido, injeção efêmera de configuração por agente, descoberta/mensageria guiada pelas arestas, protocolo de wake-up para TUIs ociosos e novos adapters (Claude Code, Copilot CLI, Codex CLI). | Planejado        |
 
 ---
 
-## Funcionalidades do MVP
+## Funcionalidades Principais
 
 - **Abas Verticais Persistentes**: Execute múltiplas instâncias do Antigravity CLI (`agy`) e terminais nativos/WSL lado a lado; alterne entre abas sem perder o estado da TUI nem o histórico.
+- **Canvas Interativo (`@xyflow/react`)**: Adicione instâncias existentes (pelo seletor ou arrastando da barra lateral) ou crie novas direto no Canvas, redimensione/recolha cards com terminais totalmente interativos e conecte instâncias com fios unidirecionais (`A → B`) ou bidirecionais (`A ↔ B`).
 - **Launcher Dedicado para Antigravity**: Detecta automaticamente o binário `agy` e os modelos via `agy models`, expõe `--mode`, `--effort`, `--prompt-interactive`, `--add-dir`, `--continue`, `--sandbox`, `--dangerously-skip-permissions` e exibe um preview do comando em tempo real.
 - **Cross-Platform & WSL**: Usa ConPTY no Windows, PTY POSIX no macOS/Linux (com resolução de `PATH` de login shell) e detecção de distros WSL via `wsl.exe` no Windows.
 - **Terminal de Alta Fidelidade**: Baseado em `@xterm/xterm` (TrueColor, Unicode 11, links clicáveis, busca interna, WebGL com fallback automático para canvas) e batching de saída IPC.

@@ -33,6 +33,8 @@ export function NewInstanceModal(): React.JSX.Element | null {
   const { t } = useT()
   const open = useWorkspaceStore((s) => s.launcherOpen)
   const defaultHarness = useWorkspaceStore((s) => s.launcherDefaultHarness)
+  const addToCanvas = useWorkspaceStore((s) => s.launcherAddToCanvas)
+  const canvasPosition = useWorkspaceStore((s) => s.launcherCanvasPosition)
   const capabilities = useWorkspaceStore((s) => s.capabilities)
   const sessions = useWorkspaceStore((s) => s.sessions)
   const recentCwds = useWorkspaceStore((s) => s.recentCwds)
@@ -230,7 +232,10 @@ export function NewInstanceModal(): React.JSX.Element | null {
     if (submitting) return
     setSubmitting(true)
     const { id: _id, order: _order, canvasRect: _rect, createdAt: _created, ...draft } = draftConfig
-    await createAndStartSession(draft)
+    await createAndStartSession(draft, {
+      addToCanvas,
+      canvasPosition: canvasPosition ?? undefined
+    })
   }
 
   const agentPrefix = t('launcher.defaultAgentPrefix')
@@ -248,7 +253,14 @@ export function NewInstanceModal(): React.JSX.Element | null {
         {/* Modal Header */}
         <div className="flex items-center justify-between border-b border-slate-800 px-5 py-3.5">
           <div>
-            <h2 className="text-base font-semibold text-slate-100">{t('launcher.title')}</h2>
+            <div className="flex items-center gap-2">
+              <h2 className="text-base font-semibold text-slate-100">{t('launcher.title')}</h2>
+              {addToCanvas && (
+                <span className="rounded-md bg-sky-500/15 px-2 py-0.5 text-[10px] font-medium text-sky-300">
+                  {t('launcher.canvasTargetBadge')}
+                </span>
+              )}
+            </div>
             <p className="text-xs text-slate-400">{t('launcher.subtitle')}</p>
           </div>
           <button
@@ -763,7 +775,7 @@ export function NewInstanceModal(): React.JSX.Element | null {
               className="flex items-center gap-1.5 rounded-lg bg-sky-500 px-4 py-2 text-xs font-semibold text-slate-950 transition hover:bg-sky-400 disabled:opacity-50"
             >
               <Play className="h-3.5 w-3.5" />
-              <span>{t('launcher.launch')}</span>
+              <span>{addToCanvas ? t('launcher.launchOnCanvas') : t('launcher.launch')}</span>
             </button>
           </div>
         </form>

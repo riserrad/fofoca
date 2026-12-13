@@ -29,6 +29,12 @@ export interface CanvasRect {
   height: number
 }
 
+export interface CanvasViewport {
+  x: number
+  y: number
+  zoom: number
+}
+
 export interface TerminalSessionConfig {
   id: string
   name: string
@@ -41,6 +47,8 @@ export interface TerminalSessionConfig {
   shellPath?: string
   order: number
   canvasRect: CanvasRect
+  inCanvas?: boolean
+  canvasCollapsed?: boolean
   createdAt: number
 }
 
@@ -58,6 +66,8 @@ export interface AgentEdge {
   id: string
   sourceId: string
   targetId: string
+  sourceHandle?: string
+  targetHandle?: string
   direction: 'unidirectional' | 'bidirectional'
   label?: string
 }
@@ -96,6 +106,7 @@ export interface WorkspaceSnapshot {
   viewMode: 'tabs' | 'canvas'
   sessions: TerminalSessionConfig[]
   edges: AgentEdge[]
+  canvasViewport?: CanvasViewport
   recentCwds: string[]
   activeSessionId?: string
 }

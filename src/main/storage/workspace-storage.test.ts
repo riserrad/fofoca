@@ -74,4 +74,67 @@ describe('WorkspaceStorage', () => {
     expect(loaded.edges).toHaveLength(1)
     expect(loaded.recentCwds).toEqual(['C:\\dev\\fofoca'])
   })
+
+  it('persists canvas mode, viewport, session canvas flags, handles, and filters self-loop edges', () => {
+    const dir = mkdtempSync(path.join(os.tmpdir(), 'fofoca-store-'))
+    tempDirs.push(dir)
+    const storage = new WorkspaceStorage(path.join(dir, 'workspace.json'))
+
+    storage.save({
+      version: 1,
+      locale: 'en-US',
+      viewMode: 'canvas',
+      canvasViewport: { x: 120, y: -40, zoom: 0.85 },
+      recentCwds: [],
+      edges: [
+        {
+          id: 'valid-edge',
+          sourceId: 's1',
+          targetId: 's2',
+          sourceHandle: 'right',
+          targetHandle: 'left',
+          direction: 'unidirectional',
+          label: 'review'
+        },
+        {
+          id: 'self-loop',
+          sourceId: 's1',
+          targetId: 's1',
+          direction: 'bidirectional'
+        }
+      ],
+      sessions: [
+        {
+          id: 's1',
+          name: 'Agent 1',
+          color: '#38bdf8',
+          harnessId: 'antigravity',
+          cwd: 'C:\\dev\\fofoca',
+          target: { kind: 'native' },
+          order: 0,
+          inCanvas: true,
+          canvasCollapsed: true,
+          canvasRect: { x: 64, y: 64, width: 520, height: 380 },
+          createdAt: 123456
+        }
+      ]
+    })
+
+    const loaded = storage.load()
+    expect(loaded.viewMode).toBe('canvas')
+    expect(loaded.canvasViewport).toEqual({ x: 120, y: -40, zoom: 0.85 })
+    expect(loaded.sessions[0].inCanvas).toBe(true)
+    expect(loaded.sessions[0].canvasCollapsed).toBe(true)
+    expect(loaded.edges).toEqual([
+      {
+        id: 'valid-edge',
+        sourceId: 's1',
+        targetId: 's2',
+        sourceHandle: 'right',
+        targetHandle: 'left',
+        direction: 'unidirectional',
+        label: 'review'
+      }
+    ])
+  })
 })

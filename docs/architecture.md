@@ -8,14 +8,19 @@ Fofoca separates OS/PTY orchestration (Main Process), secure IPC bridging (Prelo
 
 ```mermaid
 flowchart TB
-    subgraph Renderer["Renderer Process (React + Zustand + xterm.js)"]
+    subgraph Renderer["Renderer Process (React + Zustand + xterm.js + React Flow)"]
         Sidebar["VerticalTabsSidebar"]
         Launcher["NewInstanceModal"]
-        Stage["TerminalPane Stage (mounted instances)"]
+        Stage["TerminalPane Stage (Tabs View)"]
+        Canvas["CanvasView (@xyflow/react)"]
+        RegistryTerm["terminal-registry.ts (single xterm.js host per session)"]
         Store["useWorkspaceStore"]
         Sidebar --> Store
         Launcher --> Store
         Store --> Stage
+        Store --> Canvas
+        Stage --> RegistryTerm
+        Canvas --> RegistryTerm
     end
 
     subgraph Preload["Preload (contextIsolation: true)"]
@@ -52,6 +57,9 @@ flowchart TB
 - **HarnessRegistry (`src/main/harnesses/`)**:
   - Abstracts how each AI CLI or shell builds its `LaunchSpec` (`file`, `args`, `cwd`, `env`, `displayCommand`) across native OS targets and Windows WSL.
 
-- **Terminal Stage (`src/renderer/src/components/Terminal/TerminalPane.tsx`)**:
-  - Keeps all open `<TerminalPane />` instances mounted (toggling CSS visibility) so background TUIs like `agy` retain full screen state and scrollback.
+- **Terminal Stage & Registry (`src/renderer/src/components/Terminal/terminal-registry.ts`, `TerminalPane.tsx`)**:
+  - Maintains a single `@xterm/xterm` instance per `sessionId` and reparents its DOM host seamlessly between `TerminalPane` (Tabs mode) and `TerminalNode` (Canvas mode) without unmounting or losing TUI state and scrollback.
   - Uses `@xterm/addon-webgl` with automatic fallback to the standard canvas renderer if WebGL initialization fails or loses context.
+
+- **Interactive Canvas (`src/renderer/src/components/Canvas/CanvasView.tsx`)**:
+  - Built on `@xyflow/react` with opt-in session cards (draggable, resizable, collapsible), live interactive terminals, minimap/zoom controls, and unidirectional/bidirectional `AgentEdge` wires persisted in `WorkspaceStorage`.

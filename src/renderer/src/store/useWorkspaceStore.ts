@@ -1,6 +1,21 @@
+import {
+  connectOrPromoteEdge,
+  DEFAULT_CANVAS_NODE_HEIGHT,
+  DEFAULT_CANVAS_NODE_WIDTH,
+  type EdgeDirectionMode,
+  findAvailableCanvasRect,
+  MIN_CANVAS_NODE_HEIGHT,
+  MIN_CANVAS_NODE_WIDTH,
+  removeEdgeById,
+  setEdgeDirectionMode,
+  updateEdgeLabelById
+} from '@renderer/components/Canvas/edge-logic'
+import { disposeTerminal } from '@renderer/components/Terminal/terminal-registry'
 import type {
   AgentEdge,
   AppLocale,
+  CanvasRect,
+  CanvasViewport,
   HarnessId,
   RuntimeSessionState,
   SystemCapabilities,
@@ -32,22 +47,33 @@ interface WorkspaceStoreState {
   sessions: TerminalSessionConfig[]
   edges: AgentEdge[]
   viewMode: 'tabs' | 'canvas'
+  canvasViewport: CanvasViewport | null
+  sidebarCollapsed: boolean
   activeSessionId: string | null
   recentCwds: string[]
   runtimeById: Record<string, SessionRuntime>
   launcherOpen: boolean
   launcherDefaultHarness: HarnessId
+  launcherAddToCanvas: boolean
+  launcherCanvasPosition: { x: number; y: number } | null
+  canvasFocusRequest: { sessionId: string; nonce: number } | null
 
   hydrate: () => Promise<void>
   setLocale: (locale: AppLocale) => void
-  openLauncher: (defaultHarness?: HarnessId) => void
+  setViewMode: (viewMode: 'tabs' | 'canvas') => void
+  toggleSidebar: () => void
+  openLauncher: (
+    defaultHarness?: HarnessId,
+    options?: { addToCanvas?: boolean; canvasPosition?: { x: number; y: number } }
+  ) => void
   closeLauncher: () => void
   setActiveSession: (sessionId: string) => void
   cycleActiveSession: (direction: 1 | -1) => void
   activateSessionByIndex: (zeroBasedIndex: number) => void
 
   createAndStartSession: (
-    draft: Omit<TerminalSessionConfig, 'id' | 'order' | 'canvasRect' | 'createdAt'>
+    draft: Omit<TerminalSessionConfig, 'id' | 'order' | 'canvasRect' | 'createdAt'>,
+    options?: { addToCanvas?: boolean; canvasPosition?: { x: number; y: number } }
   ) => Promise<void>
   startSession: (sessionId: string, cols?: number, rows?: number) => Promise<void>
   startAllStoppedSessions: () => Promise<void>
@@ -57,6 +83,23 @@ interface WorkspaceStoreState {
   renameSession: (sessionId: string, name: string, role?: string) => void
   reorderSessions: (fromIndex: number, toIndex: number) => void
   addRecentCwd: (cwd: string) => void
+
+  addSessionToCanvas: (sessionId: string, position?: { x: number; y: number }) => void
+  removeSessionFromCanvas: (sessionId: string) => void
+  updateSessionCanvasRect: (sessionId: string, patch: Partial<CanvasRect>) => void
+  toggleSessionCanvasCollapsed: (sessionId: string) => void
+  openSessionInTabs: (sessionId: string) => void
+  requestCanvasFocus: (sessionId: string) => void
+  setCanvasViewport: (viewport: CanvasViewport) => void
+  connectEdge: (
+    sourceId: string,
+    targetId: string,
+    sourceHandle?: string,
+    targetHandle?: string
+  ) => void
+  setEdgeDirection: (edgeId: string, mode: EdgeDirectionMode) => void
+  updateEdgeLabel: (edgeId: string, label: string) => void
+  removeEdge: (edgeId: string) => void
 
   applyPtyStatus: (
     sessionId: string,
@@ -82,22 +125,12 @@ function scheduleWorkspaceSave(state: WorkspaceStoreState): void {
       viewMode: state.viewMode,
       sessions: state.sessions,
       edges: state.edges,
+      canvasViewport: state.canvasViewport ?? undefined,
       recentCwds: state.recentCwds,
       activeSessionId: state.activeSessionId ?? undefined
     }
     void window.fofoca.workspace.save(snapshot)
   }, 400)
-}
-
-function nextCanvasRect(index: number): TerminalSessionConfig['canvasRect'] {
-  const col = index % 3
-  const row = Math.floor(index / 3)
-  return {
-    x: 48 + col * 520,
-    y: 48 + row * 400,
-    width: 480,
-    height: 360
-  }
 }
 
 export const useWorkspaceStore = create<WorkspaceStoreState>((set, get) => ({
@@ -107,11 +140,16 @@ export const useWorkspaceStore = create<WorkspaceStoreState>((set, get) => ({
   sessions: [],
   edges: [],
   viewMode: 'tabs',
+  canvasViewport: null,
+  sidebarCollapsed: false,
   activeSessionId: null,
   recentCwds: [],
   runtimeById: {},
   launcherOpen: false,
   launcherDefaultHarness: 'antigravity',
+  launcherAddToCanvas: false,
+  launcherCanvasPosition: null,
+  canvasFocusRequest: null,
 
   hydrate: async () => {
     const [capabilities, snapshot] = await Promise.all([
@@ -120,6 +158,11 @@ export const useWorkspaceStore = create<WorkspaceStoreState>((set, get) => ({
     ])
 
     const sortedSessions = [...snapshot.sessions].sort((a, b) => a.order - b.order)
+    const sessionIds = new Set(sortedSessions.map((s) => s.id))
+    const validEdges = snapshot.edges.filter(
+      (e) => e.sourceId !== e.targetId && sessionIds.has(e.sourceId) && sessionIds.has(e.targetId)
+    )
+
     const runtimeById: Record<string, SessionRuntime> = {}
     for (const s of sortedSessions) {
       runtimeById[s.id] = {
@@ -143,8 +186,9 @@ export const useWorkspaceStore = create<WorkspaceStoreState>((set, get) => ({
       locale: snapshot.locale === 'pt-BR' ? 'pt-BR' : 'en-US',
       capabilities,
       sessions: sortedSessions,
-      edges: snapshot.edges,
-      viewMode: 'tabs',
+      edges: validEdges,
+      viewMode: snapshot.viewMode === 'canvas' ? 'canvas' : 'tabs',
+      canvasViewport: snapshot.canvasViewport ?? null,
       activeSessionId: activeId,
       recentCwds,
       runtimeById
@@ -156,12 +200,30 @@ export const useWorkspaceStore = create<WorkspaceStoreState>((set, get) => ({
     scheduleWorkspaceSave(get())
   },
 
-  openLauncher: (defaultHarness = 'antigravity') => {
-    set({ launcherOpen: true, launcherDefaultHarness: defaultHarness })
+  setViewMode: (viewMode) => {
+    set({ viewMode })
+    scheduleWorkspaceSave(get())
+  },
+
+  toggleSidebar: () => {
+    set((prev) => ({ sidebarCollapsed: !prev.sidebarCollapsed }))
+  },
+
+  openLauncher: (defaultHarness = 'antigravity', options) => {
+    set({
+      launcherOpen: true,
+      launcherDefaultHarness: defaultHarness,
+      launcherAddToCanvas: options?.addToCanvas ?? false,
+      launcherCanvasPosition: options?.canvasPosition ?? null
+    })
   },
 
   closeLauncher: () => {
-    set({ launcherOpen: false })
+    set({
+      launcherOpen: false,
+      launcherAddToCanvas: false,
+      launcherCanvasPosition: null
+    })
   },
 
   setActiveSession: (sessionId) => {
@@ -187,15 +249,21 @@ export const useWorkspaceStore = create<WorkspaceStoreState>((set, get) => ({
     scheduleWorkspaceSave(get())
   },
 
-  createAndStartSession: async (draft) => {
+  createAndStartSession: async (draft, options) => {
     const state = get()
     const id = crypto.randomUUID()
     const order = state.sessions.length
+    const addToCanvas = options?.addToCanvas ?? false
+    const canvasSessions = state.sessions.filter((s) => s.inCanvas)
+    const canvasRect = findAvailableCanvasRect(canvasSessions, options?.canvasPosition)
+
     const session: TerminalSessionConfig = {
       ...draft,
       id,
       order,
-      canvasRect: nextCanvasRect(order),
+      canvasRect,
+      inCanvas: addToCanvas,
+      canvasCollapsed: false,
       createdAt: Date.now()
     }
 
@@ -209,6 +277,11 @@ export const useWorkspaceStore = create<WorkspaceStoreState>((set, get) => ({
       activeSessionId: session.id,
       recentCwds: updatedRecent,
       launcherOpen: false,
+      launcherAddToCanvas: false,
+      launcherCanvasPosition: null,
+      canvasFocusRequest: addToCanvas
+        ? { sessionId: session.id, nonce: Date.now() }
+        : prev.canvasFocusRequest,
       runtimeById: {
         ...prev.runtimeById,
         [session.id]: {
@@ -313,6 +386,7 @@ export const useWorkspaceStore = create<WorkspaceStoreState>((set, get) => ({
   },
 
   removeSession: async (sessionId) => {
+    disposeTerminal(sessionId)
     await window.fofoca.pty.kill(sessionId)
 
     set((prev) => {
@@ -379,6 +453,164 @@ export const useWorkspaceStore = create<WorkspaceStoreState>((set, get) => ({
     if (!trimmed) return
     set((prev) => ({
       recentCwds: [trimmed, ...prev.recentCwds.filter((item) => item !== trimmed)].slice(0, 12)
+    }))
+    scheduleWorkspaceSave(get())
+  },
+
+  addSessionToCanvas: (sessionId, position) => {
+    const state = get()
+    const target = state.sessions.find((s) => s.id === sessionId)
+    if (!target) return
+
+    if (target.inCanvas) {
+      if (position) {
+        set((prev) => ({
+          activeSessionId: sessionId,
+          sessions: prev.sessions.map((s) =>
+            s.id === sessionId
+              ? {
+                  ...s,
+                  canvasRect: {
+                    ...s.canvasRect,
+                    x: Math.round(position.x),
+                    y: Math.round(position.y)
+                  }
+                }
+              : s
+          )
+        }))
+        scheduleWorkspaceSave(get())
+      } else {
+        get().requestCanvasFocus(sessionId)
+      }
+      return
+    }
+
+    const existingCanvasSessions = state.sessions.filter((s) => s.inCanvas)
+    const width =
+      target.canvasRect?.width && target.canvasRect.width >= MIN_CANVAS_NODE_WIDTH
+        ? target.canvasRect.width
+        : DEFAULT_CANVAS_NODE_WIDTH
+    const height =
+      target.canvasRect?.height && target.canvasRect.height >= MIN_CANVAS_NODE_HEIGHT
+        ? target.canvasRect.height
+        : DEFAULT_CANVAS_NODE_HEIGHT
+    const nextRect = findAvailableCanvasRect(existingCanvasSessions, position, width, height)
+
+    set((prev) => ({
+      activeSessionId: sessionId,
+      canvasFocusRequest: { sessionId, nonce: Date.now() },
+      sessions: prev.sessions.map((s) =>
+        s.id === sessionId
+          ? {
+              ...s,
+              inCanvas: true,
+              canvasCollapsed: false,
+              canvasRect: nextRect
+            }
+          : s
+      )
+    }))
+    scheduleWorkspaceSave(get())
+  },
+
+  removeSessionFromCanvas: (sessionId) => {
+    set((prev) => ({
+      sessions: prev.sessions.map((s) =>
+        s.id === sessionId
+          ? {
+              ...s,
+              inCanvas: false
+            }
+          : s
+      ),
+      edges: prev.edges.filter((e) => e.sourceId !== sessionId && e.targetId !== sessionId)
+    }))
+    scheduleWorkspaceSave(get())
+  },
+
+  updateSessionCanvasRect: (sessionId, patch) => {
+    set((prev) => ({
+      sessions: prev.sessions.map((s) => {
+        if (s.id !== sessionId) return s
+        return {
+          ...s,
+          canvasRect: {
+            x: patch.x !== undefined ? Math.round(patch.x) : s.canvasRect.x,
+            y: patch.y !== undefined ? Math.round(patch.y) : s.canvasRect.y,
+            width:
+              patch.width !== undefined
+                ? Math.max(MIN_CANVAS_NODE_WIDTH, Math.round(patch.width))
+                : s.canvasRect.width,
+            height:
+              patch.height !== undefined
+                ? Math.max(MIN_CANVAS_NODE_HEIGHT, Math.round(patch.height))
+                : s.canvasRect.height
+          }
+        }
+      })
+    }))
+    scheduleWorkspaceSave(get())
+  },
+
+  toggleSessionCanvasCollapsed: (sessionId) => {
+    set((prev) => ({
+      sessions: prev.sessions.map((s) =>
+        s.id === sessionId
+          ? {
+              ...s,
+              canvasCollapsed: !s.canvasCollapsed
+            }
+          : s
+      )
+    }))
+    scheduleWorkspaceSave(get())
+  },
+
+  openSessionInTabs: (sessionId) => {
+    set({
+      activeSessionId: sessionId,
+      viewMode: 'tabs'
+    })
+    scheduleWorkspaceSave(get())
+  },
+
+  requestCanvasFocus: (sessionId) => {
+    set({
+      activeSessionId: sessionId,
+      canvasFocusRequest: { sessionId, nonce: Date.now() }
+    })
+  },
+
+  setCanvasViewport: (canvasViewport) => {
+    set({ canvasViewport })
+    scheduleWorkspaceSave(get())
+  },
+
+  connectEdge: (sourceId, targetId, sourceHandle, targetHandle) => {
+    set((prev) => ({
+      edges: connectOrPromoteEdge(prev.edges, { sourceId, targetId, sourceHandle, targetHandle })
+    }))
+    scheduleWorkspaceSave(get())
+  },
+
+  setEdgeDirection: (edgeId, mode) => {
+    set((prev) => ({
+      edges: setEdgeDirectionMode(prev.edges, edgeId, mode)
+    }))
+    scheduleWorkspaceSave(get())
+  },
+
+  updateEdgeLabel: (edgeId, label) => {
+    set((prev) => ({
+      edges: updateEdgeLabelById(prev.edges, edgeId, label)
+    }))
+    scheduleWorkspaceSave(get())
+  },
+
+  removeEdge: (edgeId) => {
+    set((prev) => ({
+      edges: removeEdgeById(prev.edges, edgeId)
     }))
     scheduleWorkspaceSave(get())
   },
