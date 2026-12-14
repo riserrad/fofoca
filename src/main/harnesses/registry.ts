@@ -6,7 +6,7 @@ import type {
 } from '../../shared/types'
 import { AntigravityAdapter } from './antigravity-adapter'
 import { ShellAdapter } from './shell-adapter'
-import type { HarnessAdapter, LaunchSpec } from './types'
+import type { HarnessAdapter, LaunchSpec, McpLaunchContext } from './types'
 
 export class HarnessRegistry {
   private readonly adapters = new Map<HarnessId, HarnessAdapter>()
@@ -29,9 +29,15 @@ export class HarnessRegistry {
   buildLaunchSpec(
     config: TerminalSessionConfig,
     platform: NodeJS.Platform,
-    capabilities?: SystemCapabilities
+    capabilities?: SystemCapabilities,
+    mcpContext?: McpLaunchContext
   ): LaunchSpec {
-    return this.getAdapter(config.harnessId).buildLaunchSpec(config, platform, capabilities)
+    return this.getAdapter(config.harnessId).buildLaunchSpec(
+      config,
+      platform,
+      capabilities,
+      mcpContext
+    )
   }
 
   buildPreview(

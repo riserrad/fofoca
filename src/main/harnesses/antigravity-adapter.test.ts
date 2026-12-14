@@ -134,4 +134,34 @@ describe('AntigravityAdapter', () => {
     ])
     expect(shellQuotePosix("a'b")).toBe("'a'\\''b'")
   })
+
+  it('injects --add-dir, --settings, and AGY_CLI_OSC94=on when mcpContext is provided (native & WSL)', () => {
+    const nativeSpec = adapter.buildLaunchSpec(makeConfig(), 'win32', MOCK_CAPABILITIES, {
+      ephemeralDir: 'C:\\Temp\\fofoca-mcp\\sess-1',
+      settingsPath: 'C:\\Temp\\fofoca-mcp\\sess-1\\settings.json'
+    })
+    expect(nativeSpec.args).toEqual([
+      '--add-dir',
+      'C:\\Temp\\fofoca-mcp\\sess-1',
+      '--settings',
+      'C:\\Temp\\fofoca-mcp\\sess-1\\settings.json'
+    ])
+    expect(nativeSpec.env).toEqual({ AGY_CLI_OSC94: 'on' })
+
+    const wslSpec = adapter.buildLaunchSpec(
+      makeConfig({
+        cwd: '/home/dev/repo',
+        target: { kind: 'wsl', distro: 'Ubuntu-24.04' }
+      }),
+      'win32',
+      MOCK_CAPABILITIES,
+      {
+        ephemeralDir: "/mnt/c/Temp/my'dir/sess-1",
+        settingsPath: "/mnt/c/Temp/my'dir/sess-1/settings.json"
+      }
+    )
+    expect(wslSpec.args[7]).toBe(
+      "AGY_CLI_OSC94=on agy --add-dir '/mnt/c/Temp/my'\\''dir/sess-1' --settings '/mnt/c/Temp/my'\\''dir/sess-1/settings.json'"
+    )
+  })
 })

@@ -1,5 +1,10 @@
 import type { HarnessId, SystemCapabilities, TerminalSessionConfig } from '../../shared/types'
 
+export interface McpLaunchContext {
+  ephemeralDir: string
+  settingsPath: string
+}
+
 export interface LaunchSpec {
   file: string
   args: string[]
@@ -14,8 +19,7 @@ export interface HarnessAdapter {
   buildLaunchSpec(
     config: TerminalSessionConfig,
     platform: NodeJS.Platform,
-    capabilities?: SystemCapabilities
+    capabilities?: SystemCapabilities,
+    mcpContext?: McpLaunchContext
   ): LaunchSpec
-  // Reserved for Phase 3 (MCP inter-harness communication):
-  // buildCommunicationPatch?(agentId: string, mcpServerUrl: string): Partial<LaunchSpec>
 }
