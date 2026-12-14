@@ -1,13 +1,32 @@
 import path from 'node:path'
 import { app, BrowserWindow, shell } from 'electron'
 import { IPC_CHANNELS } from '../shared/ipc-channels'
+import type {
+  AgentEdge,
+  McpBrokerState,
+  McpSessionSummary,
+  SessionStatus,
+  TerminalSessionConfig
+} from '../shared/types'
 import { HarnessRegistry } from './harnesses/registry'
-import { registerIpcHandlers } from './ipc/register-ipc'
+import type { McpLaunchContext } from './harnesses/types'
+import { type McpLifecycleOrchestrator, registerIpcHandlers } from './ipc/register-ipc'
+import { EphemeralConfigManager, sweepOrphanedTempDirs } from './mcp/ephemeral-config'
+import { InboxStore } from './mcp/inbox-store'
+import { McpBroker } from './mcp/mcp-broker'
+import type { TopologySession } from './mcp/types'
+import { WakeupCoordinator } from './mcp/wakeup-coordinator'
 import { PtyManager } from './pty/pty-manager'
 import { WorkspaceStorage } from './storage/workspace-storage'
 import { probeSystemCapabilities } from './system/system-probe'
 
 let mainWindow: BrowserWindow | null = null
+
+function sendToRenderer(channel: string, payload: unknown): void {
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send(channel, payload)
+  }
+}
 
 function createMainWindow(): BrowserWindow {
   const win = new BrowserWindow({
@@ -53,26 +72,199 @@ function createMainWindow(): BrowserWindow {
 }
 
 const registry = new HarnessRegistry()
-const ptyManager = new PtyManager(registry, {
-  onData: (event) => {
-    if (mainWindow && !mainWindow.isDestroyed()) {
-      mainWindow.webContents.send(IPC_CHANNELS.PTY_DATA, event)
+const inboxStore = new InboxStore()
+const ephemeralConfig = new EphemeralConfigManager()
+
+let currentSessions: TerminalSessionConfig[] = []
+let currentEdges: AgentEdge[] = []
+const sessionStatuses = new Map<string, SessionStatus>()
+const sessionGenerations = new Map<string, number>()
+const pendingCleanups = new Map<string, Promise<void>>()
+
+let mcpBroker: McpBroker
+let wakeupCoordinator: WakeupCoordinator
+let ptyManager: PtyManager
+
+function buildTopologySessions(): TopologySession[] {
+  return currentSessions.map((session) => ({
+    id: session.id,
+    name: session.name,
+    role: session.role,
+    harnessId: session.harnessId,
+    status: sessionStatuses.get(session.id) ?? 'exited'
+  }))
+}
+
+function getMcpBrokerState(): McpBrokerState {
+  const sessions: Record<string, McpSessionSummary> = {}
+  for (const session of currentSessions) {
+    if (session.harnessId !== 'antigravity') {
+      continue
     }
+    const wake = wakeupCoordinator.getSessionSummary(session.id)
+    sessions[session.id] = {
+      sessionId: session.id,
+      unreadCount: inboxStore.getUnreadCount(session.id),
+      pendingWakeup: wake.pendingWakeup,
+      wakeupBlockedReason: wake.wakeupBlockedReason
+    }
+  }
+
+  return {
+    status: mcpBroker.getStatus(),
+    port: mcpBroker.getPort(),
+    errorMessage: mcpBroker.getErrorMessage(),
+    autoWakeEnabled: wakeupCoordinator.isAutoWakeEnabled(),
+    sessions
+  }
+}
+
+function broadcastMcpState(): void {
+  sendToRenderer(IPC_CHANNELS.MCP_STATE_CHANGED, getMcpBrokerState())
+}
+
+function syncTopology(sessions: TerminalSessionConfig[], edges: AgentEdge[]): void {
+  currentSessions = sessions
+  currentEdges = edges
+  mcpBroker.updateTopology(buildTopologySessions(), currentEdges)
+  broadcastMcpState()
+}
+
+async function cleanupSessionMcp(sessionId: string): Promise<void> {
+  const prev = pendingCleanups.get(sessionId) ?? Promise.resolve()
+  const next = prev
+    .catch(() => {})
+    .then(async () => {
+      await mcpBroker.revokeToken(sessionId)
+      inboxStore.clearSession(sessionId)
+      wakeupCoordinator.clearSession(sessionId)
+      await ephemeralConfig.cleanupSession(sessionId)
+      broadcastMcpState()
+    })
+  pendingCleanups.set(sessionId, next)
+  await next
+  if (pendingCleanups.get(sessionId) === next) {
+    pendingCleanups.delete(sessionId)
+  }
+}
+
+async function prepareSessionLaunch(
+  config: TerminalSessionConfig
+): Promise<McpLaunchContext | undefined> {
+  const gen = (sessionGenerations.get(config.id) ?? 0) + 1
+  sessionGenerations.set(config.id, gen)
+
+  await cleanupSessionMcp(config.id)
+
+  if (config.harnessId !== 'antigravity') {
+    return undefined
+  }
+
+  const endpointUrl = mcpBroker.getEndpointUrl()
+  if (!endpointUrl) {
+    return undefined
+  }
+
+  const token = mcpBroker.issueToken(config.id)
+  const provisioned = await ephemeralConfig.provisionSession({
+    sessionId: config.id,
+    endpointUrl,
+    token,
+    target: config.target,
+    extraArgs: config.antigravity?.extraArgs
+  })
+
+  return {
+    settingsPath: provisioned.agySettingsPath,
+    bridgeConfigPath: provisioned.bridgeConfigPath
+  }
+}
+
+ptyManager = new PtyManager(registry, {
+  onData: (event) => {
+    sendToRenderer(IPC_CHANNELS.PTY_DATA, event)
   },
   onStatus: (event) => {
-    if (mainWindow && !mainWindow.isDestroyed()) {
-      mainWindow.webContents.send(IPC_CHANNELS.PTY_STATUS, event)
-    }
+    sessionStatuses.set(event.sessionId, event.status)
+    wakeupCoordinator.updateSessionStatus(event.sessionId, event.status, event.needsInput)
+    mcpBroker.updateTopology(buildTopologySessions(), currentEdges)
+    sendToRenderer(IPC_CHANNELS.PTY_STATUS, event)
+  },
+  onUserInput: (event) => {
+    wakeupCoordinator.updateUserInput(event.sessionId, {
+      userInputDirty: event.userInputDirty,
+      lastUserWriteAt: event.lastUserWriteAt
+    })
   },
   onExit: (event) => {
-    if (mainWindow && !mainWindow.isDestroyed()) {
-      mainWindow.webContents.send(IPC_CHANNELS.PTY_EXIT, event)
-    }
+    const genAtExit = sessionGenerations.get(event.sessionId)
+    sendToRenderer(IPC_CHANNELS.PTY_EXIT, event)
+    // Avoid cleaning up if a restart already incremented the session generation
+    queueMicrotask(() => {
+      if (sessionGenerations.get(event.sessionId) === genAtExit) {
+        void cleanupSessionMcp(event.sessionId)
+      }
+    })
   }
 })
 
+wakeupCoordinator = new WakeupCoordinator({
+  getUnreadCount: (sessionId) => inboxStore.getUnreadCount(sessionId),
+  getUnreadSenderNames: (sessionId) => inboxStore.getUnreadSenderNames(sessionId),
+  writeSystem: (sessionId, data) => ptyManager.writeSystem(sessionId, data),
+  onStateChanged: () => broadcastMcpState()
+})
+
+mcpBroker = new McpBroker({
+  inboxStore,
+  onWakeupRequested: (sessionId) => wakeupCoordinator.requestWakeup(sessionId),
+  getWakeupBlockedReason: (sessionId) =>
+    wakeupCoordinator.getSessionSummary(sessionId).wakeupBlockedReason,
+  onInboxRead: (sessionId) => wakeupCoordinator.onInboxRead(sessionId),
+  onEdgeActivity: (event) => sendToRenderer(IPC_CHANNELS.MCP_EDGE_ACTIVITY, event),
+  onStateChanged: () => broadcastMcpState()
+})
+
+const mcpOrchestrator: McpLifecycleOrchestrator = {
+  getState: () => getMcpBrokerState(),
+  syncTopology: (sessions, edges) => syncTopology(sessions, edges),
+  setAutoWake: (enabled) => {
+    wakeupCoordinator.setAutoWakeEnabled(enabled)
+    return getMcpBrokerState()
+  },
+  wakeSession: (sessionId) => wakeupCoordinator.triggerManualWake(sessionId),
+  prepareSessionLaunch: (config) => prepareSessionLaunch(config),
+  cleanupSession: (sessionId) => cleanupSessionMcp(sessionId)
+}
+
+let teardownPromise: Promise<void> | null = null
+
+function runTeardown(): Promise<void> {
+  if (!teardownPromise) {
+    teardownPromise = (async () => {
+      ptyManager.killAll()
+      wakeupCoordinator.dispose()
+      await mcpBroker.stop()
+      await ephemeralConfig.cleanupAll()
+    })()
+  }
+  return teardownPromise
+}
+
 app.whenReady().then(async () => {
+  await sweepOrphanedTempDirs()
+
   const storage = new WorkspaceStorage(path.join(app.getPath('userData'), 'fofoca-workspace.json'))
+  const snapshot = storage.load()
+
+  wakeupCoordinator.setAutoWakeEnabled(snapshot.mcpAutoWake ?? true)
+  syncTopology(snapshot.sessions, snapshot.edges)
+
+  try {
+    await mcpBroker.start()
+  } catch (err) {
+    console.error('[Fofoca] Failed to start local MCP broker:', err)
+  }
 
   // Warm system probe early so the Launcher opens instantaneously
   void probeSystemCapabilities()
@@ -81,7 +273,8 @@ app.whenReady().then(async () => {
     getWindow: () => mainWindow,
     ptyManager,
     registry,
-    storage
+    storage,
+    mcp: mcpOrchestrator
   })
 
   mainWindow = createMainWindow()
@@ -93,13 +286,27 @@ app.whenReady().then(async () => {
   })
 })
 
-app.on('before-quit', () => {
-  ptyManager.killAll()
+app.on('before-quit', (event) => {
+  if (!teardownPromise) {
+    event.preventDefault()
+    void runTeardown().finally(() => {
+      app.exit(0)
+    })
+  }
 })
 
 app.on('window-all-closed', () => {
-  ptyManager.killAll()
-  if (process.platform !== 'darwin') {
-    app.quit()
-  }
+  void runTeardown().finally(() => {
+    if (process.platform !== 'darwin') {
+      app.quit()
+    }
+  })
 })
+
+for (const signal of ['SIGINT', 'SIGTERM'] as const) {
+  process.on(signal, () => {
+    void runTeardown().finally(() => {
+      process.exit(0)
+    })
+  })
+}

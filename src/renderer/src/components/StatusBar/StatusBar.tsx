@@ -10,7 +10,9 @@ export function StatusBar(): React.JSX.Element {
   const edges = useWorkspaceStore((s) => s.edges)
   const viewMode = useWorkspaceStore((s) => s.viewMode)
   const runtimeById = useWorkspaceStore((s) => s.runtimeById)
+  const mcpState = useWorkspaceStore((s) => s.mcpState)
   const setLocale = useWorkspaceStore((s) => s.setLocale)
+  const setMcpAutoWake = useWorkspaceStore((s) => s.setMcpAutoWake)
 
   const counts = useMemo(() => {
     let running = 0
@@ -71,6 +73,57 @@ export function StatusBar(): React.JSX.Element {
             <span className="text-amber-400">{t('statusbar.agyMissing')}</span>
           )}
         </span>
+
+        <span className="hidden text-slate-600 sm:inline">|</span>
+
+        <span
+          title={
+            mcpState.status === 'running' && mcpState.port
+              ? t('statusbar.mcpTooltipRunning', { port: mcpState.port })
+              : mcpState.status === 'error'
+                ? t('statusbar.mcpTooltipError', { message: mcpState.errorMessage || '' })
+                : t('statusbar.mcpStopped')
+          }
+          className="inline-flex items-center gap-1.5"
+        >
+          <span
+            className={`h-1.5 w-1.5 rounded-full ${
+              mcpState.status === 'running'
+                ? 'bg-emerald-400'
+                : mcpState.status === 'error'
+                  ? 'bg-rose-400'
+                  : 'bg-slate-600'
+            }`}
+          />
+          <span
+            className={
+              mcpState.status === 'running'
+                ? 'font-mono text-emerald-300'
+                : mcpState.status === 'error'
+                  ? 'text-rose-300'
+                  : 'text-slate-500'
+            }
+          >
+            {mcpState.status === 'running' && mcpState.port
+              ? t('statusbar.mcpRunning', { port: mcpState.port })
+              : mcpState.status === 'error'
+                ? t('statusbar.mcpError')
+                : t('statusbar.mcpStopped')}
+          </span>
+        </span>
+
+        <button
+          type="button"
+          onClick={() => void setMcpAutoWake(!mcpState.autoWakeEnabled)}
+          title={t('statusbar.autoWakeTooltip')}
+          className={`rounded border px-1.5 py-0.5 text-[10px] font-medium transition ${
+            mcpState.autoWakeEnabled
+              ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20'
+              : 'border-amber-500/35 bg-amber-500/10 text-amber-300 hover:bg-amber-500/20'
+          }`}
+        >
+          {mcpState.autoWakeEnabled ? t('statusbar.autoWakeOn') : t('statusbar.autoWakePaused')}
+        </button>
       </div>
 
       <div className="flex items-center gap-3">

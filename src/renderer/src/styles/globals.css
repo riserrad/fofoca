@@ -122,3 +122,17 @@ body,
   stroke-dasharray: 6 4;
   animation: fofoca-edge-flow 0.9s linear infinite;
 }
+
+@keyframes fofoca-edge-pulse-anim {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.55;
+  }
+}
+
+.fofoca-edge-pulse {
+  animation: fofoca-edge-pulse-anim 0.45s ease-in-out infinite;
+}

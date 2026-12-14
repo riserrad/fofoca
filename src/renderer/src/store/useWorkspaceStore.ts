@@ -18,6 +18,7 @@ import type {
   CanvasRect,
   CanvasViewport,
   HarnessId,
+  McpBrokerState,
   RuntimeSessionState,
   SystemCapabilities,
   TerminalSessionConfig,
@@ -58,6 +59,9 @@ interface WorkspaceStoreState {
   launcherAddToCanvas: boolean
   launcherCanvasPosition: { x: number; y: number } | null
   canvasFocusRequest: { sessionId: string; nonce: number } | null
+  mcpAutoWake: boolean
+  mcpState: McpBrokerState
+  pulsingEdgeIds: Record<string, number>
 
   hydrate: () => Promise<void>
   setLocale: (locale: AppLocale) => void
@@ -117,9 +121,19 @@ interface WorkspaceStoreState {
     errorMessage?: string
   ) => void
   applyPtyExit: (sessionId: string, exitCode: number, signal?: number) => void
+  setMcpAutoWake: (enabled: boolean) => Promise<void>
+  wakeMcpSession: (sessionId: string) => Promise<void>
+  applyMcpState: (state: McpBrokerState) => void
+  triggerEdgeActivity: (edgeId: string) => void
 }
 
 let saveTimer: ReturnType<typeof setTimeout> | null = null
+const edgePulseTimers = new Map<string, ReturnType<typeof setTimeout>>()
+
+function syncMcpTopology(state: WorkspaceStoreState): void {
+  if (!state.hydrated) return
+  void window.fofoca.mcp.syncTopology(state.sessions, state.edges)
+}
 
 function scheduleWorkspaceSave(state: WorkspaceStoreState): void {
   if (!state.hydrated) return
@@ -135,7 +149,8 @@ function scheduleWorkspaceSave(state: WorkspaceStoreState): void {
       edges: state.edges,
       canvasViewport: state.canvasViewport ?? undefined,
       recentCwds: state.recentCwds,
-      activeSessionId: state.activeSessionId ?? undefined
+      activeSessionId: state.activeSessionId ?? undefined,
+      mcpAutoWake: state.mcpAutoWake
     }
     void window.fofoca.workspace.save(snapshot)
   }, 400)
@@ -158,11 +173,19 @@ export const useWorkspaceStore = create<WorkspaceStoreState>((set, get) => ({
   launcherAddToCanvas: false,
   launcherCanvasPosition: null,
   canvasFocusRequest: null,
+  mcpAutoWake: true,
+  mcpState: {
+    status: 'stopped',
+    autoWakeEnabled: true,
+    sessions: {}
+  },
+  pulsingEdgeIds: {},
 
   hydrate: async () => {
-    const [capabilities, snapshot] = await Promise.all([
+    const [capabilities, snapshot, mcpState] = await Promise.all([
       window.fofoca.system.getCapabilities(),
-      window.fofoca.workspace.load()
+      window.fofoca.workspace.load(),
+      window.fofoca.mcp.getState()
     ])
 
     const sortedSessions = [...snapshot.sessions].sort((a, b) => a.order - b.order)
@@ -189,6 +212,8 @@ export const useWorkspaceStore = create<WorkspaceStoreState>((set, get) => ({
     const recentCwds =
       snapshot.recentCwds.length > 0 ? snapshot.recentCwds : [capabilities.defaultCwd]
 
+    const mcpAutoWake = typeof snapshot.mcpAutoWake === 'boolean' ? snapshot.mcpAutoWake : true
+
     set({
       hydrated: true,
       locale: snapshot.locale === 'pt-BR' ? 'pt-BR' : 'en-US',
@@ -199,8 +224,12 @@ export const useWorkspaceStore = create<WorkspaceStoreState>((set, get) => ({
       canvasViewport: snapshot.canvasViewport ?? null,
       activeSessionId: activeId,
       recentCwds,
-      runtimeById
+      runtimeById,
+      mcpAutoWake,
+      mcpState
     })
+
+    syncMcpTopology(get())
   },
 
   setLocale: (locale) => {
@@ -301,6 +330,7 @@ export const useWorkspaceStore = create<WorkspaceStoreState>((set, get) => ({
       }
     }))
 
+    syncMcpTopology(get())
     scheduleWorkspaceSave(get())
     await get().startSession(session.id)
   },
@@ -420,6 +450,7 @@ export const useWorkspaceStore = create<WorkspaceStoreState>((set, get) => ({
       }
     })
 
+    syncMcpTopology(get())
     scheduleWorkspaceSave(get())
   },
 
@@ -437,6 +468,7 @@ export const useWorkspaceStore = create<WorkspaceStoreState>((set, get) => ({
           : s
       )
     }))
+    syncMcpTopology(get())
     scheduleWorkspaceSave(get())
   },
 
@@ -453,6 +485,7 @@ export const useWorkspaceStore = create<WorkspaceStoreState>((set, get) => ({
         sessions: next.map((s, order) => ({ ...s, order }))
       }
     })
+    syncMcpTopology(get())
     scheduleWorkspaceSave(get())
   },
 
@@ -534,6 +567,7 @@ export const useWorkspaceStore = create<WorkspaceStoreState>((set, get) => ({
       ),
       edges: prev.edges.filter((e) => e.sourceId !== sessionId && e.targetId !== sessionId)
     }))
+    syncMcpTopology(get())
     scheduleWorkspaceSave(get())
   },
 
@@ -599,6 +633,7 @@ export const useWorkspaceStore = create<WorkspaceStoreState>((set, get) => ({
     set((prev) => ({
       edges: connectOrPromoteEdge(prev.edges, { sourceId, targetId, sourceHandle, targetHandle })
     }))
+    syncMcpTopology(get())
     scheduleWorkspaceSave(get())
   },
 
@@ -611,6 +646,7 @@ export const useWorkspaceStore = create<WorkspaceStoreState>((set, get) => ({
         targetHandle
       })
     }))
+    syncMcpTopology(get())
     scheduleWorkspaceSave(get())
   },
 
@@ -618,6 +654,7 @@ export const useWorkspaceStore = create<WorkspaceStoreState>((set, get) => ({
     set((prev) => ({
       edges: setEdgeDirectionMode(prev.edges, edgeId, mode)
     }))
+    syncMcpTopology(get())
     scheduleWorkspaceSave(get())
   },
 
@@ -625,6 +662,7 @@ export const useWorkspaceStore = create<WorkspaceStoreState>((set, get) => ({
     set((prev) => ({
       edges: updateEdgeLabelById(prev.edges, edgeId, label)
     }))
+    syncMcpTopology(get())
     scheduleWorkspaceSave(get())
   },
 
@@ -632,6 +670,7 @@ export const useWorkspaceStore = create<WorkspaceStoreState>((set, get) => ({
     set((prev) => ({
       edges: removeEdgeById(prev.edges, edgeId)
     }))
+    syncMcpTopology(get())
     scheduleWorkspaceSave(get())
   },
 
@@ -671,5 +710,54 @@ export const useWorkspaceStore = create<WorkspaceStoreState>((set, get) => ({
         }
       }
     })
+  },
+
+  setMcpAutoWake: async (enabled) => {
+    const nextState = await window.fofoca.mcp.setAutoWake(enabled)
+    set({
+      mcpAutoWake: nextState.autoWakeEnabled,
+      mcpState: nextState
+    })
+    scheduleWorkspaceSave(get())
+  },
+
+  wakeMcpSession: async (sessionId) => {
+    await window.fofoca.mcp.wakeSession(sessionId)
+  },
+
+  applyMcpState: (mcpState) => {
+    set({
+      mcpState,
+      mcpAutoWake: mcpState.autoWakeEnabled
+    })
+  },
+
+  triggerEdgeActivity: (edgeId) => {
+    const existingTimer = edgePulseTimers.get(edgeId)
+    if (existingTimer) {
+      clearTimeout(existingTimer)
+    }
+
+    const pulseToken = Date.now() + Math.random()
+    set((prev) => ({
+      pulsingEdgeIds: {
+        ...prev.pulsingEdgeIds,
+        [edgeId]: pulseToken
+      }
+    }))
+
+    const timer = setTimeout(() => {
+      edgePulseTimers.delete(edgeId)
+      set((prev) => {
+        if (prev.pulsingEdgeIds[edgeId] !== pulseToken) {
+          return prev
+        }
+        const next = { ...prev.pulsingEdgeIds }
+        delete next[edgeId]
+        return { pulsingEdgeIds: next }
+      })
+    }, 1500)
+
+    edgePulseTimers.set(edgeId, timer)
   }
 }))

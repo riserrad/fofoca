@@ -24,7 +24,8 @@ describe('WorkspaceStorage', () => {
       viewMode: 'tabs',
       sessions: [],
       edges: [],
-      recentCwds: []
+      recentCwds: [],
+      mcpAutoWake: true
     })
   })
 
@@ -136,5 +137,37 @@ describe('WorkspaceStorage', () => {
         label: 'review'
       }
     ])
+  })
+
+  it('preserves mcpAutoWake when explicitly set to false and defaults to true when omitted', () => {
+    const dir = mkdtempSync(path.join(os.tmpdir(), 'fofoca-store-'))
+    tempDirs.push(dir)
+    const file = path.join(dir, 'workspace.json')
+    const storage = new WorkspaceStorage(file)
+
+    storage.save({
+      version: 1,
+      locale: 'en-US',
+      viewMode: 'tabs',
+      sessions: [],
+      edges: [],
+      recentCwds: [],
+      mcpAutoWake: false
+    })
+    expect(storage.load().mcpAutoWake).toBe(false)
+
+    writeFileSync(
+      file,
+      JSON.stringify({
+        version: 1,
+        locale: 'en-US',
+        viewMode: 'tabs',
+        sessions: [],
+        edges: [],
+        recentCwds: []
+      }),
+      'utf8'
+    )
+    expect(storage.load().mcpAutoWake).toBe(true)
   })
 })

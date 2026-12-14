@@ -9,7 +9,8 @@ export function createDefaultWorkspaceSnapshot(): WorkspaceSnapshot {
     viewMode: 'tabs',
     sessions: [],
     edges: [],
-    recentCwds: []
+    recentCwds: [],
+    mcpAutoWake: true
   }
 }
 
@@ -102,7 +103,8 @@ export class WorkspaceStorage {
           ? parsed.recentCwds.filter((cwd): cwd is string => typeof cwd === 'string')
           : [],
         activeSessionId:
-          typeof parsed.activeSessionId === 'string' ? parsed.activeSessionId : undefined
+          typeof parsed.activeSessionId === 'string' ? parsed.activeSessionId : undefined,
+        mcpAutoWake: typeof parsed.mcpAutoWake === 'boolean' ? parsed.mcpAutoWake : true
       }
       if (canvasViewport) {
         snapshot.canvasViewport = canvasViewport
@@ -126,7 +128,8 @@ export class WorkspaceStorage {
       sessions: Array.isArray(snapshot.sessions) ? snapshot.sessions : [],
       edges: normalizeEdges(snapshot.edges),
       recentCwds: Array.isArray(snapshot.recentCwds) ? snapshot.recentCwds.slice(0, 12) : [],
-      activeSessionId: snapshot.activeSessionId
+      activeSessionId: snapshot.activeSessionId,
+      mcpAutoWake: typeof snapshot.mcpAutoWake === 'boolean' ? snapshot.mcpAutoWake : true
     }
     if (canvasViewport) {
       normalized.canvasViewport = canvasViewport

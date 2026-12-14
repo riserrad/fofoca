@@ -159,7 +159,27 @@ export const enUS = {
   'statusbar.shortcutSwitch': '{mod}+1..9 Switch',
   'statusbar.shortcutClose': '{mod}+W Close',
   'statusbar.shortcutSearch': '{mod}+Shift+F Search',
-  'statusbar.languageTooltip': 'Switch UI language (EN / PT-BR)'
+  'statusbar.languageTooltip': 'Switch UI language (EN / PT-BR)',
+  'statusbar.mcpRunning': 'MCP :{port}',
+  'statusbar.mcpStopped': 'MCP: off',
+  'statusbar.mcpError': 'MCP: error',
+  'statusbar.mcpTooltipRunning': 'Local MCP Broker listening on 127.0.0.1:{port}',
+  'statusbar.mcpTooltipError': 'MCP Broker error: {message}',
+  'statusbar.autoWakeOn': 'Auto-wake: ON',
+  'statusbar.autoWakePaused': 'Auto-wake: Paused',
+  'statusbar.autoWakeTooltip':
+    'Toggle automatic wake-up notifications when idle agents receive MCP messages',
+
+  // MCP Observability
+  'mcp.unreadBadgeTooltip': '{count} unread MCP message(s)',
+  'mcp.wakeButton': 'Wake',
+  'mcp.wakeTooltip': 'Send wake-up prompt now ({reason})',
+  'mcp.reason.autoWakeDisabled': 'auto-wake paused',
+  'mcp.reason.busy': 'agent is busy',
+  'mcp.reason.needsInput': 'waiting for user input',
+  'mcp.reason.userTyping': 'user typing in prompt',
+  'mcp.reason.cooldown': 'input cooldown',
+  'mcp.reason.sessionUnavailable': 'session not ready'
 } as const
 
 export type TranslationKey = keyof typeof enUS

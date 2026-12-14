@@ -1,6 +1,6 @@
 import os from 'node:os'
 import type { SystemCapabilities, TerminalSessionConfig } from '../../shared/types'
-import type { HarnessAdapter, LaunchSpec } from './types'
+import type { HarnessAdapter, LaunchSpec, McpLaunchContext } from './types'
 
 export function shellQuotePosix(arg: string): string {
   if (/^[a-zA-Z0-9_./:=+-]+$/.test(arg)) {
@@ -73,61 +73,71 @@ export class AntigravityAdapter implements HarnessAdapter {
   readonly id = 'antigravity' as const
   readonly displayName = 'Antigravity CLI'
 
-  buildAgyArgs(config: TerminalSessionConfig): string[] {
+  buildAgyArgs(config: TerminalSessionConfig, mcpContext?: McpLaunchContext): string[] {
     const opts = config.antigravity
-    if (!opts) {
-      return []
-    }
-
     const args: string[] = []
 
-    if (opts.model?.trim()) {
-      args.push('--model', opts.model.trim())
-    }
-    if (opts.mode && opts.mode !== 'default') {
-      args.push('--mode', opts.mode)
-    }
-    if (opts.effort && opts.effort !== 'default') {
-      args.push('--effort', opts.effort)
-    }
-    if (opts.addDirs && opts.addDirs.length > 0) {
-      for (const dir of opts.addDirs) {
-        const trimmed = dir.trim()
-        if (trimmed) {
-          args.push('--add-dir', trimmed)
+    if (opts) {
+      if (opts.model?.trim()) {
+        args.push('--model', opts.model.trim())
+      }
+      if (opts.mode && opts.mode !== 'default') {
+        args.push('--mode', opts.mode)
+      }
+      if (opts.effort && opts.effort !== 'default') {
+        args.push('--effort', opts.effort)
+      }
+      if (opts.addDirs && opts.addDirs.length > 0) {
+        for (const dir of opts.addDirs) {
+          const trimmed = dir.trim()
+          if (trimmed) {
+            args.push('--add-dir', trimmed)
+          }
         }
       }
-    }
-    if (opts.continueLast) {
-      args.push('--continue')
-    }
-    if (opts.sandbox) {
-      args.push('--sandbox')
-    }
-    if (opts.skipPermissions) {
-      args.push('--dangerously-skip-permissions')
-    }
-    if (opts.initialPrompt?.trim()) {
-      args.push('--prompt-interactive', opts.initialPrompt.trim())
-    }
-    if (opts.extraArgs) {
-      args.push(...splitExtraArgs(opts.extraArgs))
+      if (opts.continueLast) {
+        args.push('--continue')
+      }
+      if (opts.sandbox) {
+        args.push('--sandbox')
+      }
+      if (opts.skipPermissions) {
+        args.push('--dangerously-skip-permissions')
+      }
+      if (opts.initialPrompt?.trim()) {
+        args.push('--prompt-interactive', opts.initialPrompt.trim())
+      }
+      if (opts.extraArgs) {
+        args.push(...splitExtraArgs(opts.extraArgs))
+      }
     }
 
-    // Phase 3 hook: inject ephemeral MCP settings via `--settings <temp-mcp-json>` here.
+    if (mcpContext) {
+      args.push('--settings', mcpContext.settingsPath)
+    }
+
     return args
   }
 
   buildLaunchSpec(
     config: TerminalSessionConfig,
     platform: NodeJS.Platform,
-    capabilities?: SystemCapabilities
+    capabilities?: SystemCapabilities,
+    mcpContext?: McpLaunchContext
   ): LaunchSpec {
-    const agyArgs = this.buildAgyArgs(config)
+    const agyArgs = this.buildAgyArgs(config, mcpContext)
     const targetCwd = config.cwd?.trim() || os.homedir()
 
     if (config.target.kind === 'wsl') {
-      const innerCommand = ['agy', ...agyArgs].map(shellQuotePosix).join(' ')
+      const commandParts = ['agy', ...agyArgs].map(shellQuotePosix)
+      if (mcpContext) {
+        commandParts.unshift(
+          'AGY_CLI_OSC94=on',
+          `FOFOCA_MCP_BRIDGE_CONFIG=${shellQuotePosix(mcpContext.bridgeConfigPath)}`,
+          'WSLENV=ELECTRON_RUN_AS_NODE:FOFOCA_MCP_BRIDGE_CONFIG'
+        )
+      }
+      const innerCommand = commandParts.join(' ')
       const wslArgs = ['-d', config.target.distro]
       if (targetCwd) {
         wslArgs.push('--cd', targetCwd)
@@ -145,13 +155,18 @@ export class AntigravityAdapter implements HarnessAdapter {
 
     const resolvedBinary =
       capabilities?.antigravity.path || (platform === 'win32' ? 'agy.exe' : 'agy')
-    const displayExe = platform === 'win32' ? 'agy' : 'agy'
+    const displayExe = 'agy'
 
     return {
       file: resolvedBinary,
       args: agyArgs,
       cwd: targetCwd,
-      env: {},
+      env: mcpContext
+        ? {
+            AGY_CLI_OSC94: 'on',
+            FOFOCA_MCP_BRIDGE_CONFIG: mcpContext.bridgeConfigPath
+          }
+        : {},
       displayCommand: formatDisplayCommand(displayExe, agyArgs)
     }
   }

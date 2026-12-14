@@ -134,4 +134,32 @@ describe('AntigravityAdapter', () => {
     ])
     expect(shellQuotePosix("a'b")).toBe("'a'\\''b'")
   })
+
+  it('injects --settings and FOFOCA_MCP_BRIDGE_CONFIG without --add-dir when mcpContext is provided (native & WSL)', () => {
+    const nativeSpec = adapter.buildLaunchSpec(makeConfig(), 'win32', MOCK_CAPABILITIES, {
+      settingsPath: 'C:\\Temp\\fofoca-mcp\\sess-1\\settings.json',
+      bridgeConfigPath: 'C:\\Temp\\fofoca-mcp\\sess-1\\bridge-config.json'
+    })
+    expect(nativeSpec.args).toEqual(['--settings', 'C:\\Temp\\fofoca-mcp\\sess-1\\settings.json'])
+    expect(nativeSpec.env).toEqual({
+      AGY_CLI_OSC94: 'on',
+      FOFOCA_MCP_BRIDGE_CONFIG: 'C:\\Temp\\fofoca-mcp\\sess-1\\bridge-config.json'
+    })
+
+    const wslSpec = adapter.buildLaunchSpec(
+      makeConfig({
+        cwd: '/home/dev/repo',
+        target: { kind: 'wsl', distro: 'Ubuntu-24.04' }
+      }),
+      'win32',
+      MOCK_CAPABILITIES,
+      {
+        settingsPath: "/mnt/c/Temp/my'dir/sess-1/settings.json",
+        bridgeConfigPath: "C:\\Temp\\my'dir\\sess-1\\bridge-config.json"
+      }
+    )
+    expect(wslSpec.args[7]).toBe(
+      "AGY_CLI_OSC94=on FOFOCA_MCP_BRIDGE_CONFIG='C:\\Temp\\my'\\''dir\\sess-1\\bridge-config.json' WSLENV=ELECTRON_RUN_AS_NODE:FOFOCA_MCP_BRIDGE_CONFIG agy --settings '/mnt/c/Temp/my'\\''dir/sess-1/settings.json'"
+    )
+  })
 })

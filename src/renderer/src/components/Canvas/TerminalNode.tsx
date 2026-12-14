@@ -1,3 +1,4 @@
+import { McpSessionBadge } from '@renderer/components/shared/McpSessionBadge'
 import { StatusDot } from '@renderer/components/shared/StatusDot'
 import { TerminalViewport } from '@renderer/components/Terminal/TerminalViewport'
 import { fitTerminal } from '@renderer/components/Terminal/terminal-registry'
@@ -208,6 +209,8 @@ export function TerminalNode({
             className="nodrag flex shrink-0 items-center gap-0.5"
             onMouseDown={(e) => e.stopPropagation()}
           >
+            <McpSessionBadge sessionId={session.id} />
+
             <button
               type="button"
               onClick={handleStartOrRestart}

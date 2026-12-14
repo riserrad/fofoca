@@ -10,6 +10,14 @@ export default defineConfig({
       alias: {
         '@shared': resolve('src/shared')
       }
+    },
+    build: {
+      rollupOptions: {
+        input: {
+          index: resolve('src/main/index.ts'),
+          'wsl-stdio-bridge': resolve('src/main/mcp/wsl-stdio-bridge.ts')
+        }
+      }
     }
   },
   preload: {

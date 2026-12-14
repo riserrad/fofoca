@@ -1,3 +1,4 @@
+import { McpSessionBadge } from '@renderer/components/shared/McpSessionBadge'
 import { useT } from '@renderer/i18n'
 import { type SessionRuntime, useWorkspaceStore } from '@renderer/store/useWorkspaceStore'
 import type { TerminalSessionConfig } from '@shared/types'
@@ -131,6 +132,8 @@ export function SessionHeader({
       </div>
 
       <div className="flex shrink-0 items-center gap-1">
+        <McpSessionBadge sessionId={session.id} />
+
         <button
           type="button"
           onClick={onToggleSearch}
