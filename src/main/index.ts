@@ -14,6 +14,7 @@ import { type McpLifecycleOrchestrator, registerIpcHandlers } from './ipc/regist
 import { EphemeralConfigManager, sweepOrphanedTempDirs } from './mcp/ephemeral-config'
 import { InboxStore } from './mcp/inbox-store'
 import { McpBroker } from './mcp/mcp-broker'
+import { isMcpCapableHarness } from './mcp/topology-graph'
 import type { TopologySession } from './mcp/types'
 import { WakeupCoordinator } from './mcp/wakeup-coordinator'
 import { PtyManager } from './pty/pty-manager'
@@ -98,7 +99,7 @@ function buildTopologySessions(): TopologySession[] {
 function getMcpBrokerState(): McpBrokerState {
   const sessions: Record<string, McpSessionSummary> = {}
   for (const session of currentSessions) {
-    if (session.harnessId !== 'antigravity') {
+    if (!isMcpCapableHarness(session.harnessId)) {
       continue
     }
     const wake = wakeupCoordinator.getSessionSummary(session.id)
@@ -156,7 +157,7 @@ async function prepareSessionLaunch(
 
   await cleanupSessionMcp(config.id)
 
-  if (config.harnessId !== 'antigravity') {
+  if (!isMcpCapableHarness(config.harnessId)) {
     return undefined
   }
 
@@ -166,6 +167,19 @@ async function prepareSessionLaunch(
   }
 
   const token = mcpBroker.issueToken(config.id)
+  if (config.harnessId === 'claude-code') {
+    const provisioned = await ephemeralConfig.provisionClaudeSession({
+      sessionId: config.id,
+      endpointUrl,
+      token,
+      target: config.target
+    })
+    return {
+      mcpConfigPath: provisioned.claudeMcpConfigPath,
+      bridgeConfigPath: provisioned.bridgeConfigPath
+    }
+  }
+
   const provisioned = await ephemeralConfig.provisionSession({
     sessionId: config.id,
     endpointUrl,

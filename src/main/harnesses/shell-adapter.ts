@@ -1,6 +1,6 @@
 import os from 'node:os'
 import type { SystemCapabilities, TerminalSessionConfig } from '../../shared/types'
-import { formatDisplayCommand } from './antigravity-adapter'
+import { formatDisplayCommand } from './arg-utils'
 import type { HarnessAdapter, LaunchSpec } from './types'
 
 export class ShellAdapter implements HarnessAdapter {

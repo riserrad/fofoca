@@ -1,4 +1,4 @@
-import { Bot, Plus, Terminal as TerminalIcon } from 'lucide-react'
+import { Bot, Plus, Sparkles, Terminal as TerminalIcon } from 'lucide-react'
 import type React from 'react'
 import { useEffect } from 'react'
 import { CanvasView } from './components/Canvas/CanvasView'
@@ -147,6 +147,14 @@ export function App(): React.JSX.Element {
                 >
                   <Plus className="h-4 w-4" />
                   <span>{t('app.newAntigravity')}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openLauncher('claude-code')}
+                  className="flex items-center gap-2 rounded-lg border border-orange-500/50 bg-orange-500/15 px-4 py-2.5 text-xs font-semibold text-orange-200 transition hover:bg-orange-500/25"
+                >
+                  <Sparkles className="h-4 w-4 text-orange-400" />
+                  <span>{t('app.newClaudeCode')}</span>
                 </button>
                 <button
                   type="button"

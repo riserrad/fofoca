@@ -64,7 +64,7 @@ describe('WakeupCoordinator', () => {
     vi.useRealTimers()
   })
 
-  it('coalesces burst wake-up requests with 700ms debounce and injects trigger + 50ms + CR', () => {
+  it(`coalesces burst wake-up requests with 700ms debounce and injects trigger + ${WAKEUP_SUBMIT_DELAY_MS}ms + CR`, () => {
     const writes: string[] = []
     const coordinator = new WakeupCoordinator({
       getUnreadCount: () => 2,
@@ -84,12 +84,12 @@ describe('WakeupCoordinator', () => {
 
     vi.advanceTimersByTime(1)
     expect(writes).toEqual([
-      '[Fofoca] New message(s) from Architect, Critic. Call fofoca_read_inbox to read.'
+      '[Fofoca] New message(s) from Architect, Critic. Call fofoca_read_inbox to read and reply directly via fofoca_send_message if needed (no user confirmation required).'
     ])
 
     vi.advanceTimersByTime(WAKEUP_SUBMIT_DELAY_MS)
     expect(writes).toEqual([
-      '[Fofoca] New message(s) from Architect, Critic. Call fofoca_read_inbox to read.',
+      '[Fofoca] New message(s) from Architect, Critic. Call fofoca_read_inbox to read and reply directly via fofoca_send_message if needed (no user confirmation required).',
       '\r'
     ])
     expect(coordinator.getSessionSummary('b1')).toEqual({
@@ -181,5 +181,29 @@ describe('WakeupCoordinator', () => {
       pendingWakeup: false,
       wakeupBlockedReason: undefined
     })
+  })
+
+  it('does not duplicate trigger text if manual wake is triggered while submit CR is in flight', () => {
+    const writes: string[] = []
+    const coordinator = new WakeupCoordinator({
+      getUnreadCount: () => 1,
+      getUnreadSenderNames: () => ['Architect'],
+      writeSystem: (_sid, data) => writes.push(data)
+    })
+
+    coordinator.updateSessionStatus('c1', 'idle', false)
+    expect(coordinator.triggerManualWake('c1')).toBe(true)
+    expect(writes).toHaveLength(1)
+
+    // Second manual trigger inside the 150ms submit delay window must not re-type triggerText
+    vi.advanceTimersByTime(50)
+    expect(coordinator.triggerManualWake('c1')).toBe(true)
+    expect(writes).toHaveLength(1)
+
+    vi.advanceTimersByTime(WAKEUP_SUBMIT_DELAY_MS - 50)
+    expect(writes).toEqual([
+      '[Fofoca] New message(s) from Architect. Call fofoca_read_inbox to read and reply directly via fofoca_send_message if needed (no user confirmation required).',
+      '\r'
+    ])
   })
 })

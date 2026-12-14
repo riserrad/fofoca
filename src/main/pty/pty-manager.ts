@@ -177,6 +177,37 @@ function resolveSafeNativeCwd(requestedCwd: string): string {
   return os.homedir()
 }
 
+/**
+ * Formats a `.cmd` / `.bat` invocation for `cmd.exe /d /s /c "..."` so Windows ConPTY
+ * `CreateProcessW` can spawn npm global batch shims (e.g. `claude.cmd`) safely even when
+ * paths or arguments contain spaces.
+ */
+export function buildCmdExeBatchCommandLine(file: string, args: string[]): string {
+  const quoteWinArg = (arg: string): string => {
+    if (arg.length > 0 && !/[\s"&|<>^()%!]/.test(arg)) {
+      return arg
+    }
+    let escaped = '"'
+    let backslashes = 0
+    for (const ch of arg) {
+      if (ch === '\\') {
+        backslashes++
+      } else if (ch === '"') {
+        escaped += `${'\\'.repeat(backslashes * 2 + 1)}"`
+        backslashes = 0
+      } else {
+        escaped += '\\'.repeat(backslashes) + ch
+        backslashes = 0
+      }
+    }
+    escaped += `${'\\'.repeat(backslashes * 2)}"`
+    return escaped
+  }
+
+  const inner = [quoteWinArg(file), ...args.map(quoteWinArg)].join(' ')
+  return `/d /s /c "${inner}"`
+}
+
 export class PtyManager {
   private readonly sessions = new Map<string, ManagedPty>()
 
@@ -208,7 +239,16 @@ export class PtyManager {
 
     let ptyProcess: pty.IPty
     try {
-      ptyProcess = pty.spawn(spec.file, spec.args, {
+      const isWinBatch =
+        process.platform === 'win32' &&
+        config.target.kind === 'native' &&
+        /\.(cmd|bat)$/i.test(spec.file)
+      const spawnFile = isWinBatch ? process.env.ComSpec || 'cmd.exe' : spec.file
+      const spawnArgs: string[] | string = isWinBatch
+        ? buildCmdExeBatchCommandLine(spec.file, spec.args)
+        : spec.args
+
+      ptyProcess = pty.spawn(spawnFile, spawnArgs, {
         name: 'xterm-256color',
         cols: safeCols,
         rows: safeRows,

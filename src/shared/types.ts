@@ -1,4 +1,4 @@
-export type HarnessId = 'antigravity' | 'shell'
+export type HarnessId = 'antigravity' | 'claude-code' | 'shell'
 
 export type AppLocale = 'en-US' | 'pt-BR'
 
@@ -18,6 +18,21 @@ export interface AntigravityOptions {
   addDirs?: string[]
   continueLast?: boolean
   sandbox?: boolean
+  skipPermissions?: boolean
+  extraArgs?: string
+}
+
+export type ClaudeCodeMode = 'default' | 'plan' | 'acceptEdits' | 'auto' | 'dontAsk'
+
+export type ClaudeCodeEffort = 'default' | 'low' | 'medium' | 'high' | 'xhigh' | 'max'
+
+export interface ClaudeCodeOptions {
+  model?: string
+  mode?: ClaudeCodeMode
+  effort?: ClaudeCodeEffort
+  initialPrompt?: string
+  addDirs?: string[]
+  continueLast?: boolean
   skipPermissions?: boolean
   extraArgs?: string
 }
@@ -44,6 +59,7 @@ export interface TerminalSessionConfig {
   cwd: string
   target: ExecutionTarget
   antigravity?: AntigravityOptions
+  claudeCode?: ClaudeCodeOptions
   shellPath?: string
   order: number
   canvasRect: CanvasRect
@@ -92,6 +108,11 @@ export interface SystemCapabilities {
     available: boolean
     path?: string
     models: AgyModelInfo[]
+  }
+  claudeCode: {
+    available: boolean
+    binaryPath?: string
+    version?: string
   }
   shells: ShellOption[]
   wsl: {

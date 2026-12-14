@@ -3,6 +3,8 @@ import { AGENT_COLORS, useWorkspaceStore } from '@renderer/store/useWorkspaceSto
 import type {
   AntigravityEffort,
   AntigravityMode,
+  ClaudeCodeEffort,
+  ClaudeCodeMode,
   ExecutionTarget,
   HarnessId,
   TerminalSessionConfig
@@ -15,6 +17,7 @@ import {
   FolderOpen,
   Play,
   Plus,
+  Sparkles,
   Terminal as TerminalIcon,
   X
 } from 'lucide-react'
@@ -28,6 +31,8 @@ const ROLE_PRESET_KEYS = [
   'launcher.rolePresets.researcher',
   'launcher.rolePresets.tester'
 ] as const
+
+const CLAUDE_MODEL_ALIASES = ['sonnet', 'opus', 'haiku'] as const
 
 export function NewInstanceModal(): React.JSX.Element | null {
   const { t } = useT()
@@ -49,10 +54,12 @@ export function NewInstanceModal(): React.JSX.Element | null {
   const [targetKind, setTargetKind] = useState<'native' | 'wsl'>('native')
   const [wslDistro, setWslDistro] = useState('')
 
-  // Antigravity options
-  const [model, setModel] = useState('')
-  const [mode, setMode] = useState<AntigravityMode>('default')
-  const [effort, setEffort] = useState<AntigravityEffort>('default')
+  // Agent options (Antigravity & Claude Code)
+  const [agyModel, setAgyModel] = useState('')
+  const [claudeModel, setClaudeModel] = useState('')
+  const [agyMode, setAgyMode] = useState<AntigravityMode>('default')
+  const [claudeMode, setClaudeMode] = useState<ClaudeCodeMode>('default')
+  const [effort, setEffort] = useState<AntigravityEffort & ClaudeCodeEffort>('default')
   const [initialPrompt, setInitialPrompt] = useState('')
   const [addDirInput, setAddDirInput] = useState('')
   const [addDirs, setAddDirs] = useState<string[]>([])
@@ -70,24 +77,36 @@ export function NewInstanceModal(): React.JSX.Element | null {
 
   const rolePresets = useMemo(() => ROLE_PRESET_KEYS.map((key) => t(key)), [t])
 
-  const effortOptions: Array<{ value: AntigravityEffort; label: string }> = useMemo(
-    () => [
-      { value: 'default', label: t('launcher.effortDefault') },
-      { value: 'low', label: 'Low' },
-      { value: 'medium', label: 'Medium' },
-      { value: 'high', label: 'High' },
-      { value: 'xhigh', label: 'XHigh' },
-      { value: 'max', label: 'Max' }
-    ],
-    [t]
-  )
+  const effortOptions: Array<{ value: AntigravityEffort & ClaudeCodeEffort; label: string }> =
+    useMemo(
+      () => [
+        { value: 'default', label: t('launcher.effortDefault') },
+        { value: 'low', label: 'Low' },
+        { value: 'medium', label: 'Medium' },
+        { value: 'high', label: 'High' },
+        { value: 'xhigh', label: 'XHigh' },
+        { value: 'max', label: 'Max' }
+      ],
+      [t]
+    )
 
-  const modeOptions: Array<{ value: AntigravityMode; label: string }> = useMemo(
+  const agyModeOptions: Array<{ value: AntigravityMode; label: string }> = useMemo(
     () => [
       { value: 'default', label: t('launcher.modeDefault') },
       { value: 'plan', label: 'Plan' },
       { value: 'accept-edits', label: 'Accept Edits' },
       { value: 'auto', label: 'Auto' }
+    ],
+    [t]
+  )
+
+  const claudeModeOptions: Array<{ value: ClaudeCodeMode; label: string }> = useMemo(
+    () => [
+      { value: 'default', label: t('launcher.modeDefault') },
+      { value: 'plan', label: 'Plan' },
+      { value: 'acceptEdits', label: 'Accept Edits' },
+      { value: 'auto', label: 'Auto' },
+      { value: 'dontAsk', label: "Don't Ask" }
     ],
     [t]
   )
@@ -98,17 +117,19 @@ export function NewInstanceModal(): React.JSX.Element | null {
     const nextIndex = sessions.length + 1
     setHarnessId(defaultHarness)
     setName(
-      defaultHarness === 'antigravity'
-        ? `${t('launcher.defaultAgentPrefix')} ${nextIndex}`
-        : `${t('launcher.defaultShellPrefix')} ${nextIndex}`
+      defaultHarness === 'shell'
+        ? `${t('launcher.defaultShellPrefix')} ${nextIndex}`
+        : `${t('launcher.defaultAgentPrefix')} ${nextIndex}`
     )
     setRole('')
     setColor(AGENT_COLORS[sessions.length % AGENT_COLORS.length])
     setCwd(recentCwds[0] || capabilities?.defaultCwd || '')
     setTargetKind('native')
     setWslDistro(capabilities?.wsl.distros[0] ?? '')
-    setModel('')
-    setMode('default')
+    setAgyModel('')
+    setClaudeModel('')
+    setAgyMode('default')
+    setClaudeMode('default')
     setEffort('default')
     setInitialPrompt('')
     setAddDirInput('')
@@ -150,13 +171,26 @@ export function NewInstanceModal(): React.JSX.Element | null {
       antigravity:
         harnessId === 'antigravity'
           ? {
-              model: model || undefined,
-              mode,
+              model: agyModel || undefined,
+              mode: agyMode,
               effort,
               initialPrompt: initialPrompt.trim() || undefined,
               addDirs,
               continueLast,
               sandbox,
+              skipPermissions,
+              extraArgs: extraArgs.trim() || undefined
+            }
+          : undefined,
+      claudeCode:
+        harnessId === 'claude-code'
+          ? {
+              model: claudeModel.trim() || undefined,
+              mode: claudeMode,
+              effort,
+              initialPrompt: initialPrompt.trim() || undefined,
+              addDirs,
+              continueLast,
               skipPermissions,
               extraArgs: extraArgs.trim() || undefined
             }
@@ -174,8 +208,10 @@ export function NewInstanceModal(): React.JSX.Element | null {
     cwd,
     targetKind,
     wslDistro,
-    model,
-    mode,
+    agyModel,
+    claudeModel,
+    agyMode,
+    claudeMode,
     effort,
     initialPrompt,
     addDirs,
@@ -205,12 +241,27 @@ export function NewInstanceModal(): React.JSX.Element | null {
   const wslSupported = capabilities?.wsl.supported ?? false
   const wslInstalled = capabilities?.wsl.installed ?? false
   const agyAvailable = capabilities?.antigravity.available ?? false
+  const claudeAvailable = capabilities?.claudeCode.available ?? false
+  const isAgentHarness = harnessId === 'antigravity' || harnessId === 'claude-code'
   const platformLabel =
     capabilities?.platform === 'win32'
       ? 'Windows'
       : capabilities?.platform === 'darwin'
         ? 'macOS'
         : capabilities?.platform || 'OS'
+
+  const handleSelectHarness = (nextHarness: HarnessId): void => {
+    setHarnessId(nextHarness)
+    const agentPrefix = t('launcher.defaultAgentPrefix')
+    const shellPrefix = t('launcher.defaultShellPrefix')
+    if (nextHarness === 'shell') {
+      if (name.startsWith(`${agentPrefix} `)) {
+        setName(name.replace(agentPrefix, shellPrefix))
+      }
+    } else if (name.startsWith(`${shellPrefix} `)) {
+      setName(name.replace(shellPrefix, agentPrefix))
+    }
+  }
 
   const handlePickFolder = async (): Promise<void> => {
     const selected = await window.fofoca.system.pickFolder(cwd || undefined)
@@ -237,9 +288,6 @@ export function NewInstanceModal(): React.JSX.Element | null {
       canvasPosition: canvasPosition ?? undefined
     })
   }
-
-  const agentPrefix = t('launcher.defaultAgentPrefix')
-  const shellPrefix = t('launcher.defaultShellPrefix')
 
   return (
     <div
@@ -282,46 +330,58 @@ export function NewInstanceModal(): React.JSX.Element | null {
             <div className="mb-1.5 block text-xs font-medium text-slate-300">
               {t('launcher.harness')}
             </div>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
               <button
                 type="button"
-                onClick={() => {
-                  setHarnessId('antigravity')
-                  if (name.startsWith(`${shellPrefix} `)) {
-                    setName(name.replace(shellPrefix, agentPrefix))
-                  }
-                }}
-                className={`flex items-center gap-2.5 rounded-lg border px-3.5 py-2.5 text-left transition ${
+                onClick={() => handleSelectHarness('antigravity')}
+                className={`flex items-center gap-2.5 rounded-lg border px-3 py-2.5 text-left transition ${
                   harnessId === 'antigravity'
                     ? 'border-sky-500/80 bg-sky-500/10 text-slate-100'
                     : 'border-slate-800 bg-slate-900/60 text-slate-400 hover:border-slate-700 hover:text-slate-200'
                 }`}
               >
-                <Bot className="h-4 w-4 text-sky-400" />
-                <div>
-                  <div className="text-xs font-semibold">{t('launcher.agyTitle')}</div>
-                  <div className="text-[11px] text-slate-400">{t('launcher.agySubtitle')}</div>
+                <Bot className="h-4 w-4 shrink-0 text-sky-400" />
+                <div className="min-w-0">
+                  <div className="truncate text-xs font-semibold">{t('launcher.agyTitle')}</div>
+                  <div className="truncate text-[11px] text-slate-400">
+                    {t('launcher.agySubtitle')}
+                  </div>
                 </div>
               </button>
 
               <button
                 type="button"
-                onClick={() => {
-                  setHarnessId('shell')
-                  if (name.startsWith(`${agentPrefix} `)) {
-                    setName(name.replace(agentPrefix, shellPrefix))
-                  }
-                }}
-                className={`flex items-center gap-2.5 rounded-lg border px-3.5 py-2.5 text-left transition ${
+                onClick={() => handleSelectHarness('claude-code')}
+                className={`flex items-center gap-2.5 rounded-lg border px-3 py-2.5 text-left transition ${
+                  harnessId === 'claude-code'
+                    ? 'border-orange-500/80 bg-orange-500/10 text-slate-100'
+                    : 'border-slate-800 bg-slate-900/60 text-slate-400 hover:border-slate-700 hover:text-slate-200'
+                }`}
+              >
+                <Sparkles className="h-4 w-4 shrink-0 text-orange-400" />
+                <div className="min-w-0">
+                  <div className="truncate text-xs font-semibold">{t('launcher.claudeTitle')}</div>
+                  <div className="truncate text-[11px] text-slate-400">
+                    {t('launcher.claudeSubtitle')}
+                  </div>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handleSelectHarness('shell')}
+                className={`flex items-center gap-2.5 rounded-lg border px-3 py-2.5 text-left transition ${
                   harnessId === 'shell'
                     ? 'border-sky-500/80 bg-sky-500/10 text-slate-100'
                     : 'border-slate-800 bg-slate-900/60 text-slate-400 hover:border-slate-700 hover:text-slate-200'
                 }`}
               >
-                <TerminalIcon className="h-4 w-4 text-slate-300" />
-                <div>
-                  <div className="text-xs font-semibold">{t('launcher.shellTitle')}</div>
-                  <div className="text-[11px] text-slate-400">{t('launcher.shellSubtitle')}</div>
+                <TerminalIcon className="h-4 w-4 shrink-0 text-slate-300" />
+                <div className="min-w-0">
+                  <div className="truncate text-xs font-semibold">{t('launcher.shellTitle')}</div>
+                  <div className="truncate text-[11px] text-slate-400">
+                    {t('launcher.shellSubtitle')}
+                  </div>
                 </div>
               </button>
             </div>
@@ -331,6 +391,16 @@ export function NewInstanceModal(): React.JSX.Element | null {
                 <AlertTriangle className="h-4 w-4 shrink-0 text-amber-400" />
                 <span>
                   {t('launcher.agyNotFoundPrefix')} <code>agy</code>{' '}
+                  {t('launcher.agyNotFoundSuffix')}
+                </span>
+              </div>
+            )}
+
+            {harnessId === 'claude-code' && targetKind === 'native' && !claudeAvailable && (
+              <div className="mt-2 flex items-center gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">
+                <AlertTriangle className="h-4 w-4 shrink-0 text-amber-400" />
+                <span>
+                  {t('launcher.agyNotFoundPrefix')} <code>claude</code>{' '}
                   {t('launcher.agyNotFoundSuffix')}
                 </span>
               </div>
@@ -540,64 +610,134 @@ export function NewInstanceModal(): React.JSX.Element | null {
               </div>
             )}
 
-          {/* Antigravity Options */}
-          {harnessId === 'antigravity' && (
+          {/* Agent Options (Antigravity & Claude Code) */}
+          {isAgentHarness && (
             <div className="space-y-3 rounded-lg border border-slate-800/90 bg-[#0b0e14]/70 p-3.5">
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <div>
                   <label
-                    htmlFor="fofoca-agy-model"
+                    htmlFor="fofoca-agent-model"
                     className="mb-1 block text-[11px] font-medium text-slate-300"
                   >
                     {t('launcher.model')}
                   </label>
-                  <select
-                    id="fofoca-agy-model"
-                    value={model}
-                    onChange={(e) => setModel(e.target.value)}
-                    className="w-full rounded-lg border border-slate-700/80 bg-[#111622] px-2.5 py-1.5 text-xs text-slate-100 outline-none focus:border-sky-500"
-                  >
-                    <option value="">{t('launcher.modelDefault')}</option>
-                    {capabilities?.antigravity.models.map((m) => (
-                      <option key={m.id} value={m.id}>
-                        {m.label}
-                      </option>
-                    ))}
-                  </select>
+                  {harnessId === 'antigravity' ? (
+                    <select
+                      id="fofoca-agent-model"
+                      value={agyModel}
+                      onChange={(e) => setAgyModel(e.target.value)}
+                      className="w-full rounded-lg border border-slate-700/80 bg-[#111622] px-2.5 py-1.5 text-xs text-slate-100 outline-none focus:border-sky-500"
+                    >
+                      <option value="">{t('launcher.modelDefault')}</option>
+                      {capabilities?.antigravity.models.map((m) => (
+                        <option key={m.id} value={m.id}>
+                          {m.label}
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <>
+                      <input
+                        id="fofoca-agent-model"
+                        type="text"
+                        list="fofoca-claude-models"
+                        value={claudeModel}
+                        onChange={(e) => setClaudeModel(e.target.value)}
+                        placeholder={t('launcher.claudeModelPlaceholder')}
+                        className="w-full rounded-lg border border-slate-700/80 bg-[#111622] px-2.5 py-1.5 text-xs text-slate-100 outline-none focus:border-orange-500"
+                      />
+                      <datalist id="fofoca-claude-models">
+                        {CLAUDE_MODEL_ALIASES.map((alias) => (
+                          <option key={alias} value={alias} />
+                        ))}
+                      </datalist>
+                      <div className="mt-1.5 flex flex-wrap gap-1">
+                        <button
+                          type="button"
+                          onClick={() => setClaudeModel('')}
+                          className={`rounded px-1.5 py-0.5 text-[10px] transition ${
+                            claudeModel.trim() === ''
+                              ? 'bg-orange-500/25 text-orange-200'
+                              : 'bg-slate-800/80 text-slate-400 hover:text-slate-200'
+                          }`}
+                        >
+                          {t('launcher.modeDefault')}
+                        </button>
+                        {CLAUDE_MODEL_ALIASES.map((alias) => (
+                          <button
+                            key={alias}
+                            type="button"
+                            onClick={() =>
+                              setClaudeModel(claudeModel.trim() === alias ? '' : alias)
+                            }
+                            className={`rounded px-1.5 py-0.5 font-mono text-[10px] transition ${
+                              claudeModel.trim() === alias
+                                ? 'bg-orange-500/25 text-orange-200'
+                                : 'bg-slate-800/80 text-slate-400 hover:text-slate-200'
+                            }`}
+                          >
+                            {alias}
+                          </button>
+                        ))}
+                      </div>
+                    </>
+                  )}
                 </div>
 
                 <div>
                   <label
-                    htmlFor="fofoca-agy-mode"
+                    htmlFor="fofoca-agent-mode"
                     className="mb-1 block text-[11px] font-medium text-slate-300"
                   >
-                    {t('launcher.mode')}
+                    {t('launcher.mode')}{' '}
+                    {harnessId === 'claude-code' && (
+                      <span className="font-mono text-[10px] text-slate-500">
+                        (--permission-mode)
+                      </span>
+                    )}
                   </label>
-                  <select
-                    id="fofoca-agy-mode"
-                    value={mode}
-                    onChange={(e) => setMode(e.target.value as AntigravityMode)}
-                    className="w-full rounded-lg border border-slate-700/80 bg-[#111622] px-2.5 py-1.5 text-xs text-slate-100 outline-none focus:border-sky-500"
-                  >
-                    {modeOptions.map((opt) => (
-                      <option key={opt.value} value={opt.value}>
-                        {opt.label}
-                      </option>
-                    ))}
-                  </select>
+                  {harnessId === 'antigravity' ? (
+                    <select
+                      id="fofoca-agent-mode"
+                      value={agyMode}
+                      onChange={(e) => setAgyMode(e.target.value as AntigravityMode)}
+                      className="w-full rounded-lg border border-slate-700/80 bg-[#111622] px-2.5 py-1.5 text-xs text-slate-100 outline-none focus:border-sky-500"
+                    >
+                      {agyModeOptions.map((opt) => (
+                        <option key={opt.value} value={opt.value}>
+                          {opt.label}
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <select
+                      id="fofoca-agent-mode"
+                      value={claudeMode}
+                      onChange={(e) => setClaudeMode(e.target.value as ClaudeCodeMode)}
+                      className="w-full rounded-lg border border-slate-700/80 bg-[#111622] px-2.5 py-1.5 text-xs text-slate-100 outline-none focus:border-orange-500"
+                    >
+                      {claudeModeOptions.map((opt) => (
+                        <option key={opt.value} value={opt.value}>
+                          {opt.label}
+                        </option>
+                      ))}
+                    </select>
+                  )}
                 </div>
 
                 <div>
                   <label
-                    htmlFor="fofoca-agy-effort"
+                    htmlFor="fofoca-agent-effort"
                     className="mb-1 block text-[11px] font-medium text-slate-300"
                   >
                     {t('launcher.effort')}
                   </label>
                   <select
-                    id="fofoca-agy-effort"
+                    id="fofoca-agent-effort"
                     value={effort}
-                    onChange={(e) => setEffort(e.target.value as AntigravityEffort)}
+                    onChange={(e) =>
+                      setEffort(e.target.value as AntigravityEffort & ClaudeCodeEffort)
+                    }
                     className="w-full rounded-lg border border-slate-700/80 bg-[#111622] px-2.5 py-1.5 text-xs text-slate-100 outline-none focus:border-sky-500"
                   >
                     {effortOptions.map((opt) => (
@@ -611,14 +751,18 @@ export function NewInstanceModal(): React.JSX.Element | null {
 
               <div>
                 <label
-                  htmlFor="fofoca-agy-prompt"
+                  htmlFor="fofoca-agent-prompt"
                   className="mb-1 block text-[11px] font-medium text-slate-300"
                 >
                   {t('launcher.initialPrompt')}{' '}
-                  <span className="text-slate-500">(--prompt-interactive)</span>
+                  <span className="text-slate-500">
+                    {harnessId === 'claude-code'
+                      ? t('launcher.claudeInitialPromptHint')
+                      : '(--prompt-interactive)'}
+                  </span>
                 </label>
                 <textarea
-                  id="fofoca-agy-prompt"
+                  id="fofoca-agent-prompt"
                   rows={2}
                   value={initialPrompt}
                   onChange={(e) => setInitialPrompt(e.target.value)}
@@ -639,7 +783,11 @@ export function NewInstanceModal(): React.JSX.Element | null {
                   ) : (
                     <ChevronRight className="h-3.5 w-3.5" />
                   )}
-                  <span>{t('launcher.advancedToggle')}</span>
+                  <span>
+                    {harnessId === 'claude-code'
+                      ? t('launcher.claudeAdvancedToggle')
+                      : t('launcher.advancedToggle')}
+                  </span>
                 </button>
 
                 {advancedOpen && (
@@ -654,15 +802,17 @@ export function NewInstanceModal(): React.JSX.Element | null {
                         />
                         <span>{t('launcher.continueLast')}</span>
                       </label>
-                      <label className="flex cursor-pointer items-center gap-1.5">
-                        <input
-                          type="checkbox"
-                          checked={sandbox}
-                          onChange={(e) => setSandbox(e.target.checked)}
-                          className="accent-sky-500"
-                        />
-                        <span>{t('launcher.sandbox')}</span>
-                      </label>
+                      {harnessId === 'antigravity' && (
+                        <label className="flex cursor-pointer items-center gap-1.5">
+                          <input
+                            type="checkbox"
+                            checked={sandbox}
+                            onChange={(e) => setSandbox(e.target.checked)}
+                            className="accent-sky-500"
+                          />
+                          <span>{t('launcher.sandbox')}</span>
+                        </label>
+                      )}
                       <label className="flex cursor-pointer items-center gap-1.5 text-amber-300">
                         <input
                           type="checkbox"
@@ -676,14 +826,14 @@ export function NewInstanceModal(): React.JSX.Element | null {
 
                     <div>
                       <label
-                        htmlFor="fofoca-agy-adddir"
+                        htmlFor="fofoca-agent-adddir"
                         className="mb-1 block text-[11px] font-medium text-slate-300"
                       >
                         {t('launcher.addDirs')}
                       </label>
                       <div className="flex gap-2">
                         <input
-                          id="fofoca-agy-adddir"
+                          id="fofoca-agent-adddir"
                           type="text"
                           value={addDirInput}
                           onChange={(e) => setAddDirInput(e.target.value)}
@@ -730,17 +880,21 @@ export function NewInstanceModal(): React.JSX.Element | null {
 
                     <div>
                       <label
-                        htmlFor="fofoca-agy-extra"
+                        htmlFor="fofoca-agent-extra"
                         className="mb-1 block text-[11px] font-medium text-slate-300"
                       >
                         {t('launcher.extraArgs')}
                       </label>
                       <input
-                        id="fofoca-agy-extra"
+                        id="fofoca-agent-extra"
                         type="text"
                         value={extraArgs}
                         onChange={(e) => setExtraArgs(e.target.value)}
-                        placeholder={t('launcher.extraArgsPlaceholder')}
+                        placeholder={
+                          harnessId === 'claude-code'
+                            ? t('launcher.claudeExtraArgsPlaceholder')
+                            : t('launcher.extraArgsPlaceholder')
+                        }
                         className="w-full rounded border border-slate-700 bg-[#111622] px-2.5 py-1 font-mono text-xs text-slate-100 outline-none focus:border-sky-500"
                       />
                     </div>

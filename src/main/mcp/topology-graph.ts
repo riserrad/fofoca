@@ -1,8 +1,12 @@
-import type { AgentEdge } from '../../shared/types'
+import type { AgentEdge, HarnessId } from '../../shared/types'
 import type { PeerInfo, ResolveTargetResult, TopologySession } from './types'
 
+export function isMcpCapableHarness(harnessId: HarnessId): boolean {
+  return harnessId === 'antigravity' || harnessId === 'claude-code'
+}
+
 export function isEligibleMcpSession(session: TopologySession): boolean {
-  return session.harnessId === 'antigravity'
+  return isMcpCapableHarness(session.harnessId)
 }
 
 function buildEligibleSessionMap(

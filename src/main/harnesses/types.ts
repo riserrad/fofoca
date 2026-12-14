@@ -1,8 +1,9 @@
 import type { HarnessId, SystemCapabilities, TerminalSessionConfig } from '../../shared/types'
 
 export interface McpLaunchContext {
-  settingsPath: string
-  bridgeConfigPath: string
+  settingsPath?: string
+  bridgeConfigPath?: string
+  mcpConfigPath?: string
 }
 
 export interface LaunchSpec {

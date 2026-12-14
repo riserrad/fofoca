@@ -1,12 +1,15 @@
+import { getHarnessShortLabel } from '@renderer/components/shared/HarnessBadge'
 import { StatusDot } from '@renderer/components/shared/StatusDot'
 import { useT } from '@renderer/i18n'
 import { useWorkspaceStore } from '@renderer/store/useWorkspaceStore'
+import type { HarnessId } from '@shared/types'
 import { Panel, useReactFlow, useViewport } from '@xyflow/react'
 import {
   Bot,
   Maximize,
   Plus,
   Search,
+  Sparkles,
   Terminal as TerminalIcon,
   ZoomIn,
   ZoomOut
@@ -100,7 +103,7 @@ export function CanvasToolbar({ nodeCount, edgeCount }: CanvasToolbarProps): Rea
     setSearch('')
   }
 
-  const handleCreateNew = (harness: 'antigravity' | 'shell'): void => {
+  const handleCreateNew = (harness: HarnessId): void => {
     setPickerOpen(false)
     setSearch('')
     openLauncher(harness, {
@@ -184,7 +187,7 @@ export function CanvasToolbar({ nodeCount, edgeCount }: CanvasToolbarProps): Rea
                                 {session.name}
                               </span>
                               <span className="rounded bg-slate-800 px-1 py-0.5 text-[9px] text-slate-400">
-                                {session.harnessId === 'antigravity' ? 'agy' : 'shell'}
+                                {getHarnessShortLabel(session.harnessId)}
                               </span>
                               {session.role && (
                                 <span className="truncate rounded bg-violet-500/15 px-1 py-0.5 text-[9px] text-violet-300">
@@ -209,21 +212,29 @@ export function CanvasToolbar({ nodeCount, edgeCount }: CanvasToolbarProps): Rea
                 <div className="mb-2 text-[11px] font-semibold tracking-wide text-slate-400 uppercase">
                   {t('canvas.createNewOnCanvas')}
                 </div>
-                <div className="grid grid-cols-2 gap-1.5">
+                <div className="grid grid-cols-3 gap-1.5">
                   <button
                     type="button"
                     onClick={() => handleCreateNew('antigravity')}
-                    className="flex items-center justify-center gap-1.5 rounded-lg bg-sky-500 px-2.5 py-2 text-xs font-semibold text-slate-950 transition hover:bg-sky-400"
+                    className="flex items-center justify-center gap-1 rounded-lg bg-sky-500 px-2 py-2 text-xs font-semibold text-slate-950 transition hover:bg-sky-400"
                   >
-                    <Bot className="h-3.5 w-3.5" />
+                    <Bot className="h-3.5 w-3.5 shrink-0" />
                     <span className="truncate">{t('canvas.newAntigravityShort')}</span>
                   </button>
                   <button
                     type="button"
-                    onClick={() => handleCreateNew('shell')}
-                    className="flex items-center justify-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800/80 px-2.5 py-2 text-xs font-medium text-slate-200 transition hover:bg-slate-700"
+                    onClick={() => handleCreateNew('claude-code')}
+                    className="flex items-center justify-center gap-1 rounded-lg border border-orange-500/50 bg-orange-500/15 px-2 py-2 text-xs font-semibold text-orange-200 transition hover:bg-orange-500/25"
                   >
-                    <TerminalIcon className="h-3.5 w-3.5" />
+                    <Sparkles className="h-3.5 w-3.5 shrink-0 text-orange-400" />
+                    <span className="truncate">{t('canvas.newClaudeShort')}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleCreateNew('shell')}
+                    className="flex items-center justify-center gap-1 rounded-lg border border-slate-700 bg-slate-800/80 px-2 py-2 text-xs font-medium text-slate-200 transition hover:bg-slate-700"
+                  >
+                    <TerminalIcon className="h-3.5 w-3.5 shrink-0" />
                     <span className="truncate">{t('canvas.newShellShort')}</span>
                   </button>
                 </div>

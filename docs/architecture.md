@@ -29,8 +29,8 @@ flowchart TB
 
     subgraph Main["Main Process (Electron / Node.js)"]
         Ipc["register-ipc.ts"]
-        Probe["SystemProbe (agy, models, shells, WSL)"]
-        Registry["HarnessRegistry (Antigravity, Shell)"]
+        Probe["SystemProbe (agy, claude, models, shells, WSL)"]
+        Registry["HarnessRegistry (Antigravity, Claude Code, Shell)"]
         Pty["PtyManager (node-pty + 16ms batching + ring buffer)"]
         Storage["WorkspaceStorage (atomic JSON)"]
         Ipc --> Probe
@@ -55,7 +55,7 @@ flowchart TB
   - Terminates process trees cleanly on session close and `before-quit` (`taskkill.exe /PID <pid> /T /F` fallback on Windows).
 
 - **HarnessRegistry (`src/main/harnesses/`)**:
-  - Abstracts how each AI CLI or shell builds its `LaunchSpec` (`file`, `args`, `cwd`, `env`, `displayCommand`) across native OS targets and Windows WSL.
+  - Abstracts how each AI CLI or shell builds its `LaunchSpec` (`file`, `args`, `cwd`, `env`, `displayCommand`) across native OS targets and Windows WSL (`antigravity-adapter.ts`, `claude-code-adapter.ts`, `shell-adapter.ts`, `registry.ts`).
 
 - **Terminal Stage & Registry (`src/renderer/src/components/Terminal/terminal-registry.ts`, `TerminalPane.tsx`)**:
   - Maintains a single `@xterm/xterm` instance per `sessionId` and reparents its DOM host seamlessly between `TerminalPane` (Tabs mode) and `TerminalNode` (Canvas mode) without unmounting or losing TUI state and scrollback.
@@ -66,5 +66,7 @@ flowchart TB
 
 - **Local MCP Broker & Idle-TUI Wake-up (`src/main/mcp/`)**:
   - `McpBroker` hosts a Streamable HTTP MCP server on `127.0.0.1:0` with per-session 256-bit Bearer tokens, `Origin`/`Host` validation, and 3 Canvas-scoped tools (`fofoca_list_peers`, `fofoca_send_message`, `fofoca_read_inbox`) backed by `InboxStore` and `topology-graph.ts`.
-  - `EphemeralConfigManager` provisions a managed global `agy` plugin (`~/.gemini/config/plugins/fofoca/`, native and WSL2) with `tools.<tool>.eager: true` and per-session `bridge-config.json` + `--settings` (read-only merge) passed via `FOFOCA_MCP_BRIDGE_CONFIG` (`wsl-stdio-bridge.js` with `ELECTRON_RUN_AS_NODE=1` and inert mode outside Fofoca).
+  - `EphemeralConfigManager` provisions:
+    - **Antigravity (`agy`)**: a managed global `agy` plugin (`~/.gemini/config/plugins/fofoca/`, native and WSL2) with `tools.<tool>.eager: true` and per-session `bridge-config.json` + `--settings` (read-only merge) passed via `FOFOCA_MCP_BRIDGE_CONFIG` (`wsl-stdio-bridge.js` with `ELECTRON_RUN_AS_NODE=1` and inert mode outside Fofoca).
+    - **Claude Code (`claude`)**: a per-session ephemeral `claude-mcp-config.json` (Streamable HTTP on native and WSL mirrored networking, or `wsl-stdio-bridge.js` stdio bridge on WSL NAT) injected by `ClaudeCodeAdapter` (`claude-code-adapter.ts`) via `--mcp-config <path>` and `--allowedTools mcp__fofoca__*` without mutating global Claude config.
   - `WakeupCoordinator` pairs `AGY_CLI_OSC94=on` (`OSC 9;4` parsing) and `PtyManager` user-input tracking (`userInputDirty`, 3500 ms cooldown, 700 ms debounce) with a manual Wake button and `StatusBar` Auto-wake toggle.

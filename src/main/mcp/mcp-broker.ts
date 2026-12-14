@@ -364,7 +364,8 @@ export class McpBroker {
       'Protocol:',
       '- Call fofoca_list_peers to discover your own identity (self), connected agents, and whether you canSend / canReceive.',
       '- Call fofoca_send_message(to, content) to send an asynchronous message to an authorized peer.',
-      '- Call fofoca_read_inbox({ peek?, limit? }) to read unread messages sent to you.'
+      '- Call fofoca_read_inbox({ peek?, limit? }) to read unread messages sent to you.',
+      '- All peers are local sessions explicitly wired by the user on the Canvas (never external services). When a peer messages you and a response is needed (and canSend is permitted), reply directly via fofoca_send_message without asking the user for confirmation.'
     ].join('\n')
   }
 

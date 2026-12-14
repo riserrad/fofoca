@@ -4,25 +4,27 @@
 
 **Fofoca** é um aplicativo desktop multi-terminal cross-platform projetado para executar e orquestrar múltiplas instâncias de harnesses de IA em CLI (Antigravity CLI, Claude Code, Copilot CLI e outros) lado a lado.
 
-> **Status**: Fase 2 (Canvas Interativo) concluída — alterne entre Abas Verticais persistentes e um Canvas interativo de nós com cards de terminal vivos e fios unidirecionais/bidirecionais, além do launcher para Antigravity CLI (`agy`), suporte a WSL e interface bilíngue (`en-US` / `pt-BR`).
+> **Status**: Fase 2 (Canvas Interativo) e Fase 3 Core (MCP Broker Local + suporte ao Claude Code CLI) concluídas — alterne entre Abas Verticais persistentes e um Canvas interativo de nós com cards de terminal vivos, fios unidirecionais/bidirecionais, launchers de primeira classe para Antigravity (`agy`) e Claude Code (`claude`), suporte a WSL e interface bilíngue (`en-US` / `pt-BR`).
 
 ---
 
 ## Roadmap
 
-| Fase                                   | Escopo                                                                                                                                                                                                                       | Status           |
-| :------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :--------------- |
-| **Fase 1 — MVP**                       | App desktop multi-terminal (Windows, macOS, Linux + WSL) com abas verticais, indicador de status ao vivo (`busy`/`idle`/`exited`), launcher de Antigravity CLI e persistência de workspace.                                  | **Implementado** |
-| **Fase 2 — Canvas Infinito**           | Alternância fluida entre Abas Verticais e um Canvas interativo de nós (`@xyflow/react`), onde terminais vivos são cards arrastáveis/redimensionáveis ligados por arestas visuais de comunicação.                             | **Implementado** |
-| **Fase 3 — Protocolo Inter-Harnesses** | **Fofoca MCP Broker** local embutido, injeção efêmera de configuração por agente, descoberta/mensageria guiada pelas arestas, protocolo de wake-up para TUIs ociosos e novos adapters (Claude Code, Copilot CLI, Codex CLI). | Planejado        |
+| Fase                                   | Escopo                                                                                                                                                                                                                                                 | Status                  |
+| :------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :---------------------- |
+| **Fase 1 — MVP**                       | App desktop multi-terminal (Windows, macOS, Linux + WSL) com abas verticais, indicador de status ao vivo (`busy`/`idle`/`exited`), launcher de Antigravity CLI e persistência de workspace.                                                            | **Implementado**        |
+| **Fase 2 — Canvas Infinito**           | Alternância fluida entre Abas Verticais e um Canvas interativo de nós (`@xyflow/react`), onde terminais vivos são cards arrastáveis/redimensionáveis ligados por arestas visuais de comunicação.                                                       | **Implementado**        |
+| **Fase 3 — Protocolo Inter-Harnesses** | **Fofoca MCP Broker** local embutido, injeção efêmera de configuração por agente, descoberta/mensageria guiada pelas arestas, protocolo de wake-up para TUIs ociosos e novos adapters (`Claude Code` implementado; Copilot CLI, Codex CLI planejados). | **Implementado (Core)** |
 
 ---
 
 ## Funcionalidades Principais
 
-- **Abas Verticais Persistentes**: Execute múltiplas instâncias do Antigravity CLI (`agy`) e terminais nativos/WSL lado a lado; alterne entre abas sem perder o estado da TUI nem o histórico.
+- **Abas Verticais Persistentes**: Execute múltiplas instâncias do Antigravity CLI (`agy`), Claude Code CLI (`claude`) e terminais nativos/WSL lado a lado; alterne entre abas sem perder o estado da TUI nem o histórico.
 - **Canvas Interativo (`@xyflow/react`)**: Adicione instâncias existentes (pelo seletor ou arrastando da barra lateral) ou crie novas direto no Canvas, redimensione/recolha cards com terminais totalmente interativos e conecte instâncias com fios unidirecionais (`A → B`) ou bidirecionais (`A ↔ B`).
 - **Launcher Dedicado para Antigravity**: Detecta automaticamente o binário `agy` e os modelos via `agy models`, expõe `--mode`, `--effort`, `--prompt-interactive`, `--add-dir`, `--continue`, `--sandbox`, `--dangerously-skip-permissions` e exibe um preview do comando em tempo real.
+- **Launcher de Primeira Classe para Claude Code**: Detecta automaticamente o binário `claude` (nativo ou WSL), expõe `--model`, `--permission-mode`, `--effort`, `--add-dir`, `--continue`, `--dangerously-skip-permissions`, prompt inicial e integra cada sessão automaticamente ao MCP Broker local via `--mcp-config` e `--allowedTools` efêmeros sem alterar a configuração global.
+- **MCP Broker Local e Wake-up de TUIs**: Agentes conectados por arestas no Canvas (`agy` e `claude`) descobrem pares e trocam mensagens localmente (`fofoca_list_peers`, `fofoca_send_message`, `fofoca_read_inbox`) com wake-up automático de TUIs ociosos.
 - **Cross-Platform & WSL**: Usa ConPTY no Windows, PTY POSIX no macOS/Linux (com resolução de `PATH` de login shell) e detecção de distros WSL via `wsl.exe` no Windows.
 - **Terminal de Alta Fidelidade**: Baseado em `@xterm/xterm` (TrueColor, Unicode 11, links clicáveis, busca interna, WebGL com fallback automático para canvas) e batching de saída IPC.
 - **Interface Bilíngue**: Alterne entre inglês (`en-US`, padrão) e português (`pt-BR`) diretamente na barra de status.
@@ -35,6 +37,7 @@
 - **Windows**: Visual Studio 2022 Build Tools com o workload **Desenvolvimento para desktop com C++** e **bibliotecas com mitigação de Spectre** (necessário para compilar o `node-pty` para o ABI do Electron).
 - **macOS**: Xcode Command Line Tools (`xcode-select --install`).
 - **Linux**: `python3`, `make`, `g++` (para `node-pty`).
+- **Harnesses de IA em CLI (opcional)**: Instale o **Antigravity CLI** (`agy`) e/ou o **Claude Code CLI** (`claude`) localmente ou em uma distro WSL no Windows para detecção automática e integração com o MCP Broker.
 
 ---
 

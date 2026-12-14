@@ -5,6 +5,7 @@ import type {
   TerminalSessionConfig
 } from '../../shared/types'
 import { AntigravityAdapter } from './antigravity-adapter'
+import { ClaudeCodeAdapter } from './claude-code-adapter'
 import { ShellAdapter } from './shell-adapter'
 import type { HarnessAdapter, LaunchSpec, McpLaunchContext } from './types'
 
@@ -13,8 +14,10 @@ export class HarnessRegistry {
 
   constructor() {
     const antigravity = new AntigravityAdapter()
+    const claudeCode = new ClaudeCodeAdapter()
     const shell = new ShellAdapter()
     this.adapters.set(antigravity.id, antigravity)
+    this.adapters.set(claudeCode.id, claudeCode)
     this.adapters.set(shell.id, shell)
   }
 

@@ -1,73 +1,9 @@
 import os from 'node:os'
 import type { SystemCapabilities, TerminalSessionConfig } from '../../shared/types'
+import { formatDisplayCommand, shellQuotePosix, splitExtraArgs } from './arg-utils'
 import type { HarnessAdapter, LaunchSpec, McpLaunchContext } from './types'
 
-export function shellQuotePosix(arg: string): string {
-  if (/^[a-zA-Z0-9_./:=+-]+$/.test(arg)) {
-    return arg
-  }
-  return `'${arg.replace(/'/g, `'\\''`)}'`
-}
-
-export function formatDisplayCommand(executable: string, args: string[]): string {
-  const formatPart = (part: string): string => {
-    if (part.length === 0) return '""'
-    if (/[\s"'$`\\]/.test(part)) {
-      return `"${part.replace(/"/g, '\\"')}"`
-    }
-    return part
-  }
-  return [formatPart(executable), ...args.map(formatPart)].join(' ')
-}
-
-export function splitExtraArgs(raw?: string): string[] {
-  if (!raw?.trim()) {
-    return []
-  }
-
-  const tokens: string[] = []
-  let current = ''
-  let quote: '"' | "'" | null = null
-  let escaping = false
-
-  for (const ch of raw.trim()) {
-    if (escaping) {
-      current += ch
-      escaping = false
-      continue
-    }
-    if (ch === '\\' && quote !== "'") {
-      escaping = true
-      continue
-    }
-    if (quote) {
-      if (ch === quote) {
-        quote = null
-      } else {
-        current += ch
-      }
-      continue
-    }
-    if (ch === '"' || ch === "'") {
-      quote = ch
-      continue
-    }
-    if (/\s/.test(ch)) {
-      if (current.length > 0) {
-        tokens.push(current)
-        current = ''
-      }
-      continue
-    }
-    current += ch
-  }
-
-  if (current.length > 0) {
-    tokens.push(current)
-  }
-
-  return tokens
-}
+export { formatDisplayCommand, shellQuotePosix, splitExtraArgs }
 
 export class AntigravityAdapter implements HarnessAdapter {
   readonly id = 'antigravity' as const
@@ -112,7 +48,7 @@ export class AntigravityAdapter implements HarnessAdapter {
       }
     }
 
-    if (mcpContext) {
+    if (mcpContext?.settingsPath) {
       args.push('--settings', mcpContext.settingsPath)
     }
 
@@ -130,7 +66,7 @@ export class AntigravityAdapter implements HarnessAdapter {
 
     if (config.target.kind === 'wsl') {
       const commandParts = ['agy', ...agyArgs].map(shellQuotePosix)
-      if (mcpContext) {
+      if (mcpContext?.bridgeConfigPath) {
         commandParts.unshift(
           'AGY_CLI_OSC94=on',
           `FOFOCA_MCP_BRIDGE_CONFIG=${shellQuotePosix(mcpContext.bridgeConfigPath)}`,
@@ -161,7 +97,7 @@ export class AntigravityAdapter implements HarnessAdapter {
       file: resolvedBinary,
       args: agyArgs,
       cwd: targetCwd,
-      env: mcpContext
+      env: mcpContext?.bridgeConfigPath
         ? {
             AGY_CLI_OSC94: 'on',
             FOFOCA_MCP_BRIDGE_CONFIG: mcpContext.bridgeConfigPath

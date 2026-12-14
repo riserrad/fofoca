@@ -1,3 +1,4 @@
+import { HarnessBadge } from '@renderer/components/shared/HarnessBadge'
 import { McpSessionBadge } from '@renderer/components/shared/McpSessionBadge'
 import { StatusDot } from '@renderer/components/shared/StatusDot'
 import { TerminalViewport } from '@renderer/components/Terminal/TerminalViewport'
@@ -5,18 +6,7 @@ import { fitTerminal } from '@renderer/components/Terminal/terminal-registry'
 import { useT } from '@renderer/i18n'
 import { useWorkspaceStore } from '@renderer/store/useWorkspaceStore'
 import { Handle, type Node, type NodeProps, NodeResizer, Position } from '@xyflow/react'
-import {
-  Bot,
-  ChevronDown,
-  ChevronUp,
-  Maximize2,
-  Network,
-  Play,
-  RotateCw,
-  Square,
-  Terminal as TerminalIcon,
-  X
-} from 'lucide-react'
+import { ChevronDown, ChevronUp, Maximize2, Network, Play, RotateCw, Square, X } from 'lucide-react'
 import type React from 'react'
 import { useMemo, useState } from 'react'
 import { MIN_CANVAS_NODE_HEIGHT, MIN_CANVAS_NODE_WIDTH } from './edge-logic'
@@ -176,20 +166,7 @@ export function TerminalNode({
               </span>
             )}
 
-            <span
-              className={`inline-flex shrink-0 items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-medium ${
-                session.harnessId === 'antigravity'
-                  ? 'bg-sky-500/15 text-sky-300'
-                  : 'bg-slate-700/60 text-slate-300'
-              }`}
-            >
-              {session.harnessId === 'antigravity' ? (
-                <Bot className="h-2.5 w-2.5" />
-              ) : (
-                <TerminalIcon className="h-2.5 w-2.5" />
-              )}
-              <span>{session.harnessId === 'antigravity' ? 'agy' : 'shell'}</span>
-            </span>
+            <HarnessBadge harnessId={session.harnessId} shrink />
 
             {session.role && (
               <span className="hidden truncate rounded bg-violet-500/15 px-1.5 py-0.5 text-[10px] font-medium text-violet-300 sm:inline">

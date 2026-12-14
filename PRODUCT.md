@@ -17,12 +17,12 @@
 
 ## 3. Current Stage & Next Milestone (`v0.1`)
 
-- **Current Stage:** Pre-release (`Phase 1 — MVP` and `Phase 2 — Interactive Canvas` implemented; `Phase 3 — Inter-Harness Protocol` planned; no public `v0.1` release yet).
-- **Implemented Today:** Persistent Vertical Tabs + Interactive Node Canvas (`@xyflow/react`) sharing live PTYs, visual agent wiring (`A → B` / `A ↔ B`), dedicated Antigravity CLI (`agy`) launcher, native/WSL shells, activity status (`busy`/`idle`/`exited`), workspace persistence, and bilingual UI (`en-US` + `pt-BR`).
+- **Current Stage:** Pre-release (`Phase 1 — MVP`, `Phase 2 — Interactive Canvas`, and `Phase 3 Core — Local MCP Broker & Claude Code Adapter` implemented; no public `v0.1` release yet).
+- **Implemented Today:** Persistent Vertical Tabs + Interactive Node Canvas (`@xyflow/react`) sharing live PTYs, visual agent wiring (`A → B` / `A ↔ B`), first-class launchers for Antigravity CLI (`agy`) and Claude Code CLI (`claude`), native/WSL shells, activity status (`busy`/`idle`/`exited`), embedded local MCP Broker (`fofoca_list_peers`, `fofoca_send_message`, `fofoca_read_inbox`) with ephemeral per-session config injection and idle-TUI wake-up, workspace persistence, and bilingual UI (`en-US` + `pt-BR`).
 - **Mandatory `v0.1` Launch Goals:**
   1. **Cross-platform stability & distribution:** Reliable packaged installers and polished PTY + Tabs/Canvas stability across Windows (ConPTY + WSL), macOS, and Linux.
-  2. **Multi-harness breadth:** Add 1–2 first-class CLI harness adapters beyond Antigravity CLI (e.g., Claude Code, Codex CLI, or GitHub Copilot CLI).
-  3. **Phase 3 MVP (Local Inter-Harness MCP Broker):** Embedded local MCP Broker with ephemeral per-session config injection, edge-scoped peer discovery/messaging (`fofoca_list_peers`, `fofoca_send_message`, `fofoca_read_inbox`), and a safe idle-TUI wake-up mechanism.
+  2. **Multi-harness breadth (partially delivered):** First-class Claude Code CLI (`claude`) adapter delivered alongside `agy`; optionally add 1 more CLI harness adapter (e.g., Codex CLI or GitHub Copilot CLI).
+  3. **Phase 3 MVP (Local Inter-Harness MCP Broker — delivered):** Embedded local MCP Broker with ephemeral per-session config injection, edge-scoped peer discovery/messaging (`fofoca_list_peers`, `fofoca_send_message`, `fofoca_read_inbox`), and idle-TUI wake-up.
 - **Deferred Past `v0.1` (unless directly unblocking a `v0.1` goal):** Workspace/session template marketplaces, plugin ecosystems, custom theme builders, bespoke git/diff UIs, or remote/multi-machine orchestration.
 
 ## 4. Architecture & Maintenance Constraints
@@ -38,7 +38,7 @@
 
 Any proposed feature idea must be **cut or deferred** if it:
 
-1. **Does not advance a mandatory `v0.1` goal** (cross-platform stability/distribution, 1–2 additional harnesses, or Phase 3 local MCP Broker MVP).
+1. **Does not advance a mandatory `v0.1` goal** (cross-platform stability/distribution, additional harness breadth, or hardening the Phase 3 local MCP Broker).
 2. **Breaks cross-platform parity** or requires heavy OS-specific workarounds without delivering core value.
 3. **Duplicates capabilities the underlying CLIs or editors already handle well** (e.g., building a bespoke diff editor or custom chat UI instead of delegating to the terminal/harness).
 4. **Increases zero-config friction:** Users should be able to launch Fofoca and spin up installed CLI harnesses in under 1 minute without manual config hacks.
