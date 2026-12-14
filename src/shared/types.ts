@@ -55,6 +55,7 @@ export interface TerminalSessionConfig {
 export interface RuntimeSessionState {
   sessionId: string
   status: SessionStatus
+  needsInput?: boolean
   pid?: number
   exitCode?: number
   signal?: number
@@ -109,6 +110,7 @@ export interface WorkspaceSnapshot {
   canvasViewport?: CanvasViewport
   recentCwds: string[]
   activeSessionId?: string
+  mcpAutoWake?: boolean
 }
 
 export interface LaunchPreview {
@@ -126,6 +128,7 @@ export interface PtyDataEvent {
 export interface PtyStatusEvent {
   sessionId: string
   status: SessionStatus
+  needsInput?: boolean
   pid?: number
   lastActivityAt?: number
   errorMessage?: string
@@ -135,4 +138,32 @@ export interface PtyExitEvent {
   sessionId: string
   exitCode: number
   signal?: number
+}
+
+export type WakeupBlockedReason =
+  'auto-wake-disabled' | 'busy' | 'needs-input' | 'user-typing' | 'cooldown' | 'session-unavailable'
+
+export interface McpSessionSummary {
+  sessionId: string
+  unreadCount: number
+  pendingWakeup: boolean
+  wakeupBlockedReason?: WakeupBlockedReason
+}
+
+export type McpBrokerStatus = 'stopped' | 'running' | 'error'
+
+export interface McpBrokerState {
+  status: McpBrokerStatus
+  port?: number
+  errorMessage?: string
+  autoWakeEnabled: boolean
+  sessions: Record<string, McpSessionSummary>
+}
+
+export interface McpEdgeActivityEvent {
+  edgeId: string
+  fromSessionId: string
+  toSessionId: string
+  messageId: string
+  timestamp: number
 }

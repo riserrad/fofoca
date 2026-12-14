@@ -1,7 +1,10 @@
 import { contextBridge, type IpcRendererEvent, ipcRenderer } from 'electron'
 import { IPC_CHANNELS } from '../shared/ipc-channels'
 import type {
+  AgentEdge,
   LaunchPreview,
+  McpBrokerState,
+  McpEdgeActivityEvent,
   PtyDataEvent,
   PtyExitEvent,
   PtyStatusEvent,
@@ -33,6 +36,14 @@ export interface FofocaApi {
   workspace: {
     load: () => Promise<WorkspaceSnapshot>
     save: (snapshot: WorkspaceSnapshot) => Promise<void>
+  }
+  mcp: {
+    getState: () => Promise<McpBrokerState>
+    syncTopology: (sessions: TerminalSessionConfig[], edges: AgentEdge[]) => Promise<void>
+    setAutoWake: (enabled: boolean) => Promise<McpBrokerState>
+    wakeSession: (sessionId: string) => Promise<boolean>
+    onStateChanged: (cb: (state: McpBrokerState) => void) => () => void
+    onEdgeActivity: (cb: (event: McpEdgeActivityEvent) => void) => () => void
   }
 }
 
@@ -74,6 +85,23 @@ const api: FofocaApi = {
   workspace: {
     load: () => ipcRenderer.invoke(IPC_CHANNELS.WORKSPACE_LOAD),
     save: (snapshot) => ipcRenderer.invoke(IPC_CHANNELS.WORKSPACE_SAVE, snapshot)
+  },
+  mcp: {
+    getState: () => ipcRenderer.invoke(IPC_CHANNELS.MCP_GET_STATE),
+    syncTopology: (sessions, edges) =>
+      ipcRenderer.invoke(IPC_CHANNELS.MCP_SYNC_TOPOLOGY, { sessions, edges }),
+    setAutoWake: (enabled) => ipcRenderer.invoke(IPC_CHANNELS.MCP_SET_AUTO_WAKE, enabled),
+    wakeSession: (sessionId) => ipcRenderer.invoke(IPC_CHANNELS.MCP_WAKE_SESSION, sessionId),
+    onStateChanged: (cb) => {
+      const listener = (_event: IpcRendererEvent, payload: McpBrokerState) => cb(payload)
+      ipcRenderer.on(IPC_CHANNELS.MCP_STATE_CHANGED, listener)
+      return () => ipcRenderer.removeListener(IPC_CHANNELS.MCP_STATE_CHANGED, listener)
+    },
+    onEdgeActivity: (cb) => {
+      const listener = (_event: IpcRendererEvent, payload: McpEdgeActivityEvent) => cb(payload)
+      ipcRenderer.on(IPC_CHANNELS.MCP_EDGE_ACTIVITY, listener)
+      return () => ipcRenderer.removeListener(IPC_CHANNELS.MCP_EDGE_ACTIVITY, listener)
+    }
   }
 }
 
