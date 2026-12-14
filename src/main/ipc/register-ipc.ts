@@ -1,20 +1,36 @@
 import { type BrowserWindow, dialog, ipcMain, shell } from 'electron'
 import { IPC_CHANNELS } from '../../shared/ipc-channels'
-import type { TerminalSessionConfig, WorkspaceSnapshot } from '../../shared/types'
+import type {
+  AgentEdge,
+  McpBrokerState,
+  TerminalSessionConfig,
+  WorkspaceSnapshot
+} from '../../shared/types'
 import type { HarnessRegistry } from '../harnesses/registry'
+import type { McpLaunchContext } from '../harnesses/types'
 import type { PtyManager } from '../pty/pty-manager'
 import type { WorkspaceStorage } from '../storage/workspace-storage'
 import { probeSystemCapabilities } from '../system/system-probe'
+
+export interface McpLifecycleOrchestrator {
+  getState: () => McpBrokerState
+  syncTopology: (sessions: TerminalSessionConfig[], edges: AgentEdge[]) => void
+  setAutoWake: (enabled: boolean) => McpBrokerState
+  wakeSession: (sessionId: string) => boolean
+  prepareSessionLaunch: (config: TerminalSessionConfig) => Promise<McpLaunchContext | undefined>
+  cleanupSession: (sessionId: string) => Promise<void>
+}
 
 interface RegisterIpcDependencies {
   getWindow: () => BrowserWindow | null
   ptyManager: PtyManager
   registry: HarnessRegistry
   storage: WorkspaceStorage
+  mcp: McpLifecycleOrchestrator
 }
 
 export function registerIpcHandlers(deps: RegisterIpcDependencies): void {
-  const { getWindow, ptyManager, registry, storage } = deps
+  const { getWindow, ptyManager, registry, storage, mcp } = deps
 
   ipcMain.handle(IPC_CHANNELS.SYSTEM_CAPABILITIES, async (_event, forceRefresh?: boolean) => {
     return probeSystemCapabilities(Boolean(forceRefresh))
@@ -61,12 +77,24 @@ export function registerIpcHandlers(deps: RegisterIpcDependencies): void {
     IPC_CHANNELS.PTY_SPAWN,
     async (_event, payload: { config: TerminalSessionConfig; cols: number; rows: number }) => {
       const capabilities = await probeSystemCapabilities()
-      return ptyManager.spawn(payload.config, payload.cols, payload.rows, capabilities)
+      const mcpContext = await mcp.prepareSessionLaunch(payload.config)
+      try {
+        return ptyManager.spawn(
+          payload.config,
+          payload.cols,
+          payload.rows,
+          capabilities,
+          mcpContext
+        )
+      } catch (err) {
+        await mcp.cleanupSession(payload.config.id)
+        throw err
+      }
     }
   )
 
   ipcMain.on(IPC_CHANNELS.PTY_WRITE, (_event, payload: { sessionId: string; data: string }) => {
-    ptyManager.write(payload.sessionId, payload.data)
+    ptyManager.write(payload.sessionId, payload.data, 'user')
   })
 
   ipcMain.on(
@@ -78,6 +106,7 @@ export function registerIpcHandlers(deps: RegisterIpcDependencies): void {
 
   ipcMain.handle(IPC_CHANNELS.PTY_KILL, async (_event, sessionId: string) => {
     ptyManager.kill(sessionId)
+    await mcp.cleanupSession(sessionId)
   })
 
   ipcMain.handle(IPC_CHANNELS.PTY_GET_BUFFER, async (_event, sessionId: string) => {
@@ -90,5 +119,24 @@ export function registerIpcHandlers(deps: RegisterIpcDependencies): void {
 
   ipcMain.handle(IPC_CHANNELS.WORKSPACE_SAVE, async (_event, snapshot: WorkspaceSnapshot) => {
     storage.save(snapshot)
+  })
+
+  ipcMain.handle(IPC_CHANNELS.MCP_GET_STATE, async () => {
+    return mcp.getState()
+  })
+
+  ipcMain.handle(
+    IPC_CHANNELS.MCP_SYNC_TOPOLOGY,
+    async (_event, payload: { sessions: TerminalSessionConfig[]; edges: AgentEdge[] }) => {
+      mcp.syncTopology(payload.sessions, payload.edges)
+    }
+  )
+
+  ipcMain.handle(IPC_CHANNELS.MCP_SET_AUTO_WAKE, async (_event, enabled: boolean) => {
+    return mcp.setAutoWake(Boolean(enabled))
+  })
+
+  ipcMain.handle(IPC_CHANNELS.MCP_WAKE_SESSION, async (_event, sessionId: string) => {
+    return mcp.wakeSession(sessionId)
   })
 }

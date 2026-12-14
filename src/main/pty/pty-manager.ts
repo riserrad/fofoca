@@ -243,6 +243,7 @@ export class PtyManager {
     })
 
     ptyProcess.onExit(({ exitCode, signal }) => {
+      if (managed.disposed) return
       this.cleanupSession(managed, true)
       this.emitStatus({
         sessionId: config.id,
