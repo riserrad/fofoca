@@ -3,7 +3,9 @@ import type { WakeupDispatchStatus } from './mcp-broker'
 
 export const WAKEUP_DEBOUNCE_MS = 700
 export const WAKEUP_USER_COOLDOWN_MS = 3500
-export const WAKEUP_SUBMIT_DELAY_MS = 50
+// Ink-based TUIs (e.g. Claude Code) may treat text + CR arriving within ~50-100ms as a paste
+// with an embedded newline rather than a prompt submission; 150ms clears the paste window.
+export const WAKEUP_SUBMIT_DELAY_MS = 150
 
 export interface WakeupCoordinatorDeps {
   getUnreadCount: (sessionId: string) => number
@@ -293,13 +295,14 @@ export class WakeupCoordinator {
       return false
     }
 
+    if (state.submitTimer) {
+      return true
+    }
+
     const senderNames = this.deps.getUnreadSenderNames(sessionId)
-    const triggerText = `[Fofoca] New message(s) from ${formatSenderList(senderNames)}. Call fofoca_read_inbox to read.`
+    const triggerText = `[Fofoca] New message(s) from ${formatSenderList(senderNames)}. Call fofoca_read_inbox to read and reply directly via fofoca_send_message if needed (no user confirmation required).`
 
     this.deps.writeSystem(sessionId, triggerText)
-    if (state.submitTimer) {
-      clearTimeout(state.submitTimer)
-    }
     state.submitTimer = setTimeout(() => {
       state.submitTimer = null
       this.deps.writeSystem(sessionId, '\r')

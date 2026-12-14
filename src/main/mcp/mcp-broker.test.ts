@@ -2,8 +2,10 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { AgentEdge, McpEdgeActivityEvent } from '../../shared/types'
+import { InboxStore } from './inbox-store'
 import { McpBroker } from './mcp-broker'
 import type { TopologySession } from './types'
+import { WAKEUP_DEBOUNCE_MS, WAKEUP_SUBMIT_DELAY_MS, WakeupCoordinator } from './wakeup-coordinator'
 
 async function connectMcpClient(url: string, token: string): Promise<Client> {
   const client = new Client({ name: 'test-client', version: '0.1.0' })
@@ -117,6 +119,7 @@ describe('McpBroker', () => {
     expect(instructions).toContain('fofoca_list_peers')
     expect(instructions).toContain('fofoca_send_message')
     expect(instructions).toContain('fofoca_read_inbox')
+    expect(instructions).toContain('without asking the user for confirmation')
 
     // List peers from A
     const peersA = parseToolJson<{
@@ -216,5 +219,122 @@ describe('McpBroker', () => {
       body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' })
     })
     expect(afterRevoke.status).toBe(401)
+  })
+
+  it('supports inter-harness (agy <-> claude) and homogeneous (claude <-> claude) E2E wakeup + inbox flow', async () => {
+    const ptyWrites: Array<{ sessionId: string; data: string }> = []
+    const inboxStore = new InboxStore()
+    let coordinator!: WakeupCoordinator
+
+    coordinator = new WakeupCoordinator({
+      getUnreadCount: (sid) => inboxStore.getUnreadCount(sid),
+      getUnreadSenderNames: (sid) => inboxStore.getUnreadSenderNames(sid),
+      writeSystem: (sessionId, data) => {
+        ptyWrites.push({ sessionId, data })
+      }
+    })
+
+    broker = new McpBroker({
+      inboxStore,
+      onWakeupRequested: (sid) => coordinator.requestWakeup(sid),
+      getWakeupBlockedReason: (sid) => coordinator.getSessionSummary(sid).wakeupBlockedReason,
+      onInboxRead: (sid) => coordinator.onInboxRead(sid)
+    })
+
+    const sessions: TopologySession[] = [
+      { id: 'agy-1', name: 'Architect', role: 'Lead', harnessId: 'antigravity', status: 'idle' },
+      { id: 'claude-1', name: 'ClaudeA', role: 'Dev', harnessId: 'claude-code', status: 'idle' },
+      {
+        id: 'claude-2',
+        name: 'ClaudeB',
+        role: 'Reviewer',
+        harnessId: 'claude-code',
+        status: 'idle'
+      }
+    ]
+    const edges: AgentEdge[] = [
+      { id: 'e-agy-c1', sourceId: 'agy-1', targetId: 'claude-1', direction: 'bidirectional' },
+      { id: 'e-c1-c2', sourceId: 'claude-1', targetId: 'claude-2', direction: 'unidirectional' }
+    ]
+    broker.updateTopology(sessions, edges)
+    coordinator.updateSessionStatus('agy-1', 'idle', false)
+    coordinator.updateSessionStatus('claude-1', 'idle', false)
+    coordinator.updateSessionStatus('claude-2', 'idle', false)
+
+    const port = await broker.start()
+    const endpoint = `http://127.0.0.1:${port}/mcp`
+    const clientAgy = await connectMcpClient(endpoint, broker.issueToken('agy-1'))
+    const clientClaude1 = await connectMcpClient(endpoint, broker.issueToken('claude-1'))
+    const clientClaude2 = await connectMcpClient(endpoint, broker.issueToken('claude-2'))
+    clients.push(clientAgy, clientClaude1, clientClaude2)
+
+    // 1. Heterogeneous: agy-1 -> claude-1 triggers automatic wakeup (text + 150ms + \r)
+    const sendAgyToClaude = parseToolJson<{ wakeUpStatus: string }>(
+      await clientAgy.callTool({
+        name: 'fofoca_send_message',
+        arguments: { to: 'ClaudeA', content: 'Review PR #31' }
+      })
+    )
+    expect(sendAgyToClaude.wakeUpStatus).toBe('scheduled')
+
+    await new Promise((resolve) =>
+      setTimeout(resolve, WAKEUP_DEBOUNCE_MS + WAKEUP_SUBMIT_DELAY_MS + 100)
+    )
+    expect(ptyWrites.filter((w) => w.sessionId === 'claude-1')).toEqual([
+      {
+        sessionId: 'claude-1',
+        data: '[Fofoca] New message(s) from Architect. Call fofoca_read_inbox to read and reply directly via fofoca_send_message if needed (no user confirmation required).'
+      },
+      { sessionId: 'claude-1', data: '\r' }
+    ])
+
+    // claude-1 reads inbox and replies back to agy-1 over bidirectional edge
+    const claude1Inbox = parseToolJson<{
+      unreadRemaining: number
+      messages: Array<{ content: string }>
+    }>(await clientClaude1.callTool({ name: 'fofoca_read_inbox', arguments: {} }))
+    expect(claude1Inbox.messages).toHaveLength(1)
+    expect(claude1Inbox.unreadRemaining).toBe(0)
+    expect(coordinator.getSessionSummary('claude-1').pendingWakeup).toBe(false)
+
+    // 2. Homogeneous: claude-1 -> claude-2 (unidirectional), with claude-2 busy -> manual wake
+    coordinator.updateSessionStatus('claude-2', 'busy', false)
+    const sendC1ToC2 = parseToolJson<{ wakeUpStatus: string }>(
+      await clientClaude1.callTool({
+        name: 'fofoca_send_message',
+        arguments: { to: 'ClaudeB', content: 'Check tests' }
+      })
+    )
+    expect(sendC1ToC2.wakeUpStatus).toBe('blocked')
+    expect(coordinator.getSessionSummary('claude-2')).toEqual({
+      pendingWakeup: true,
+      wakeupBlockedReason: 'busy'
+    })
+
+    // claude-2 -> claude-1 is blocked on unidirectional edge
+    const blockedReply = await clientClaude2.callTool({
+      name: 'fofoca_send_message',
+      arguments: { to: 'ClaudeA', content: 'Blocked reply' }
+    })
+    expect(blockedReply.isError).toBe(true)
+
+    // Manual "Acordar" submits trigger + \r to claude-2
+    expect(coordinator.triggerManualWake('claude-2')).toBe(true)
+    await new Promise((resolve) => setTimeout(resolve, WAKEUP_SUBMIT_DELAY_MS + 50))
+    expect(ptyWrites.filter((w) => w.sessionId === 'claude-2')).toEqual([
+      {
+        sessionId: 'claude-2',
+        data: '[Fofoca] New message(s) from ClaudeA. Call fofoca_read_inbox to read and reply directly via fofoca_send_message if needed (no user confirmation required).'
+      },
+      { sessionId: 'claude-2', data: '\r' }
+    ])
+
+    const claude2Inbox = parseToolJson<{
+      unreadRemaining: number
+      messages: Array<{ content: string }>
+    }>(await clientClaude2.callTool({ name: 'fofoca_read_inbox', arguments: {} }))
+    expect(claude2Inbox.messages).toHaveLength(1)
+    expect(claude2Inbox.unreadRemaining).toBe(0)
+    coordinator.dispose()
   })
 })
