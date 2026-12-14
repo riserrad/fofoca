@@ -6,25 +6,26 @@ This file is the canonical instruction source for all AI coding agents working i
 
 **Fofoca** is a cross-platform desktop multi-terminal orchestrator (Windows, macOS, Linux + Windows WSL) built with **Electron + `electron-vite` + React 19 + TypeScript + Tailwind CSS v4 + Zustand + `@xterm/xterm` + `node-pty`**.
 
-- **Phase 1 (Current MVP)**: Multi-terminal desktop app with persistent vertical tabs, Antigravity CLI (`agy`) launcher, native/WSL shells, activity status (`busy`/`idle`/`exited`), and bilingual UI (`en-US` default + `pt-BR`).
-- **Phase 2 (Planned)**: Interactive infinite Canvas (`@xyflow/react`) sharing live PTYs with Vertical Tabs and visual communication edges (`AgentEdge`).
-- **Phase 3 (Planned)**: Embedded local MCP Broker, ephemeral per-agent config injection, edge-scoped messaging, idle-TUI wake-up mechanism, and additional harness adapters (Claude Code, Copilot CLI, Codex CLI).
+- **Phase 1 (Implemented)**: Multi-terminal desktop app with persistent vertical tabs, Antigravity CLI (`agy`) launcher, native/WSL shells, activity status (`busy`/`idle`/`exited`), and bilingual UI (`en-US` default + `pt-BR`).
+- **Phase 2 (Implemented)**: Interactive infinite Canvas (`@xyflow/react`) sharing live PTYs with Vertical Tabs and visual communication edges (`AgentEdge`).
+- **Phase 3 (Core Implemented)**: Embedded local MCP Broker (`src/main/mcp/`), ephemeral per-agent config injection, edge-scoped messaging, idle-TUI wake-up mechanism, and first-class `ClaudeCodeAdapter` (`claude`) alongside `agy` (future adapters planned: Copilot CLI, Codex CLI).
 
 ---
 
 ## 2. Architecture Map
 
-| Directory             | Responsibility                                                                                                                                       |
-| :-------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/shared/`         | Canonical types (`types.ts`) and typed IPC channel constants (`ipc-channels.ts`). Keep `canvasRect`, `edges[]`, and `viewMode` intact for Phase 2/3. |
-| `src/main/index.ts`   | Electron `BrowserWindow` lifecycle and global `before-quit` / `window-all-closed` PTY teardown.                                                      |
-| `src/main/ipc/`       | `ipcMain` handlers (`register-ipc.ts`).                                                                                                              |
-| `src/main/system/`    | `SystemProbe` (`agy` detection, `agy models`, shell detection, macOS/Linux login-shell `PATH`, UTF-16LE `wsl.exe` parsing).                          |
-| `src/main/harnesses/` | Extensible `HarnessAdapter` implementations (`antigravity-adapter.ts`, `shell-adapter.ts`, `registry.ts`).                                           |
-| `src/main/pty/`       | `PtyManager` wrapping `node-pty` (16 ms IPC output batching, 64 KB ring buffer, `busy`/`idle` tracker, process-tree kill).                           |
-| `src/main/storage/`   | Atomic JSON persistence (`userData/fofoca-workspace.json`).                                                                                          |
-| `src/preload/`        | `contextBridge` exposing `window.fofoca`.                                                                                                            |
-| `src/renderer/src/`   | React UI (`store/useWorkspaceStore.ts`, `i18n/`, `components/Sidebar/`, `Terminal/`, `Launcher/`, `StatusBar/`).                                     |
+| Directory             | Responsibility                                                                                                                                         |
+| :-------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/shared/`         | Canonical types (`types.ts`) and typed IPC channel constants (`ipc-channels.ts`). Keep `canvasRect`, `edges[]`, and `viewMode` intact for Phase 2/3.   |
+| `src/main/index.ts`   | Electron `BrowserWindow` lifecycle and global `before-quit` / `window-all-closed` PTY teardown.                                                        |
+| `src/main/ipc/`       | `ipcMain` handlers (`register-ipc.ts`).                                                                                                                |
+| `src/main/system/`    | `SystemProbe` (`agy` and `claude` detection, `agy models`, shell detection, macOS/Linux login-shell `PATH`, UTF-16LE `wsl.exe` parsing).               |
+| `src/main/harnesses/` | Extensible `HarnessAdapter` implementations (`antigravity-adapter.ts`, `claude-code-adapter.ts`, `shell-adapter.ts`, `registry.ts`).                   |
+| `src/main/mcp/`       | Embedded local `McpBroker` (`127.0.0.1`), `EphemeralConfigManager`, `InboxStore`, `topology-graph.ts`, `WakeupCoordinator`, and `wsl-stdio-bridge.ts`. |
+| `src/main/pty/`       | `PtyManager` wrapping `node-pty` (16 ms IPC output batching, 64 KB ring buffer, `busy`/`idle` tracker, process-tree kill).                             |
+| `src/main/storage/`   | Atomic JSON persistence (`userData/fofoca-workspace.json`).                                                                                            |
+| `src/preload/`        | `contextBridge` exposing `window.fofoca`.                                                                                                              |
+| `src/renderer/src/`   | React UI (`store/useWorkspaceStore.ts`, `i18n/`, `components/Sidebar/`, `Terminal/`, `Launcher/`, `StatusBar/`).                                       |
 
 ---
 
