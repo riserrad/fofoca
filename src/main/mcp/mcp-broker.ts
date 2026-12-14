@@ -358,26 +358,31 @@ export class McpBroker {
     await transport.handleRequest(req, res, parsedBody)
   }
 
-  private buildInstructionsForSession(callerSessionId: string): string {
-    const selfSession = this.sessions.find((s) => s.id === callerSessionId)
-    const selfSummary = selfSession
-      ? `You are "${selfSession.name}" (id: ${selfSession.id}${selfSession.role ? `, role: ${selfSession.role}` : ''}).`
-      : `You are session "${callerSessionId}".`
-
+  private buildInstructions(): string {
     return [
-      selfSummary,
       'You are connected to the Fofoca local MCP broker for inter-agent Canvas communication.',
       'Protocol:',
-      '- Call fofoca_list_peers to discover connected agents and whether you canSend / canReceive.',
+      '- Call fofoca_list_peers to discover your own identity (self), connected agents, and whether you canSend / canReceive.',
       '- Call fofoca_send_message(to, content) to send an asynchronous message to an authorized peer.',
       '- Call fofoca_read_inbox({ peek?, limit? }) to read unread messages sent to you.'
     ].join('\n')
   }
 
+  private getSelfSummary(callerSessionId: string): { id: string; name?: string; role?: string } {
+    const selfSession = this.sessions.find((s) => s.id === callerSessionId)
+    return selfSession
+      ? {
+          id: selfSession.id,
+          name: selfSession.name,
+          role: selfSession.role
+        }
+      : { id: callerSessionId }
+  }
+
   private createMcpServerForSession(callerSessionId: string): McpServer {
     const server = new McpServer(
       { name: 'fofoca-broker', version: '0.1.0' },
-      { instructions: this.buildInstructionsForSession(callerSessionId) }
+      { instructions: this.buildInstructions() }
     )
 
     server.registerTool(
@@ -388,16 +393,9 @@ export class McpBroker {
         inputSchema: {}
       },
       async () => {
-        const selfSession = this.sessions.find((s) => s.id === callerSessionId)
         const peers = getPeersForSession(callerSessionId, this.sessions, this.edges)
         const payload = {
-          self: selfSession
-            ? {
-                id: selfSession.id,
-                name: selfSession.name,
-                role: selfSession.role
-              }
-            : { id: callerSessionId },
+          self: this.getSelfSummary(callerSessionId),
           peers
         }
         return {
@@ -510,6 +508,7 @@ export class McpBroker {
         }
 
         const payload = {
+          self: this.getSelfSummary(callerSessionId),
           messages,
           unreadRemaining
         }

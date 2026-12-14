@@ -6,7 +6,9 @@ import path from 'node:path'
 import type { ExecutionTarget } from '../../shared/types'
 import {
   buildWslStdioBridgeSpec,
+  defaultWslRunner,
   resolveWslBridgeScriptPath,
+  type WslCommandRunner,
   type WslNetworkMode,
   windowsPathToWsl
 } from './wsl-bridge-probe'
@@ -23,22 +25,31 @@ export interface ProvisionSessionInput {
 export interface ProvisionedSessionConfig {
   sessionId: string
   ephemeralDir: string
-  mcpConfigPath: string
   settingsPath: string
-  bridgeConfigPath?: string
-  agyEphemeralDir: string
+  bridgeConfigPath: string
   agySettingsPath: string
-  transportMode: 'http' | 'wsl-mirrored' | 'wsl-nat-stdio'
+  globalPluginDir: string
+  transportMode: 'stdio' | 'wsl-stdio'
 }
 
 export interface EphemeralConfigManagerOptions {
   baseDir?: string
+  globalPluginDir?: string
   userSettingsPath?: string
   electronExecPath?: string
   bridgeScriptPath?: string
+  wslRunner?: WslCommandRunner
 }
 
 const DEFAULT_BASE_DIR = path.join(os.tmpdir(), 'fofoca-mcp')
+const DEFAULT_GLOBAL_PLUGIN_DIR = path.join(os.homedir(), '.gemini', 'config', 'plugins', 'fofoca')
+const FOFOCA_PLUGIN_NAME = 'fofoca'
+const FOFOCA_PLUGIN_SERVER_NAME = 'broker'
+const EAGER_TOOLS = {
+  fofoca_list_peers: { eager: true },
+  fofoca_send_message: { eager: true },
+  fofoca_read_inbox: { eager: true }
+} as const
 const RETRYABLE_RM_CODES = new Set(['EPERM', 'EBUSY', 'ENOTEMPTY'])
 
 function sanitizeSessionId(sessionId: string): string {
@@ -106,7 +117,7 @@ function mergeStringArray(existing: unknown, additions: string[]): string[] {
 export function buildMergedEphemeralSettings(params: {
   userSettingsPath: string
   extraArgsSettingsPath?: string
-  trustedWorkspacePath: string
+  trustedWorkspacePath?: string
 }): Record<string, unknown> {
   const userSettings = readJsonObjectSafe(params.userSettingsPath)
   const extraSettings = params.extraArgsSettingsPath
@@ -133,6 +144,7 @@ export function buildMergedEphemeralSettings(params: {
 
   const combinedAllow = mergeStringArray(userPerms.allow, [
     ...mergeStringArray(extraPerms.allow, []),
+    'mcp(fofoca_broker/*)',
     'mcp(fofoca/*)'
   ])
 
@@ -142,11 +154,13 @@ export function buildMergedEphemeralSettings(params: {
     allow: combinedAllow
   }
 
-  const combinedWorkspaces = mergeStringArray(userSettings.trustedWorkspaces, [
-    ...mergeStringArray(extraSettings.trustedWorkspaces, []),
-    params.trustedWorkspacePath
-  ])
-  merged.trustedWorkspaces = combinedWorkspaces
+  if (params.trustedWorkspacePath) {
+    const combinedWorkspaces = mergeStringArray(userSettings.trustedWorkspaces, [
+      ...mergeStringArray(extraSettings.trustedWorkspaces, []),
+      params.trustedWorkspacePath
+    ])
+    merged.trustedWorkspaces = combinedWorkspaces
+  }
 
   return merged
 }
@@ -199,98 +213,139 @@ export async function sweepOrphanedTempDirs(
 }
 
 /**
- * Manages isolated per-session ephemeral MCP and settings files for `agy`.
+ * Manages isolated per-session ephemeral bridge/settings files and the managed global
+ * `fofoca` plugin for `agy`.
  */
 export class EphemeralConfigManager {
   readonly baseDir: string
   readonly runRootDir: string
+  readonly globalPluginDir: string
   private readonly userSettingsPath: string
   private readonly electronExecPath: string
   private readonly bridgeScriptPath: string
+  private readonly wslRunner: WslCommandRunner
   private readonly sessionDirs = new Map<string, string>()
+  private nativePluginProvisioned = false
+  private readonly wslDistrosProvisioned = new Set<string>()
 
   constructor(options: EphemeralConfigManagerOptions = {}) {
     this.baseDir = options.baseDir ?? DEFAULT_BASE_DIR
     this.runRootDir = path.join(this.baseDir, `${process.pid}-${randomUUID()}`)
+    this.globalPluginDir = options.globalPluginDir ?? DEFAULT_GLOBAL_PLUGIN_DIR
     this.userSettingsPath =
       options.userSettingsPath ??
       path.join(os.homedir(), '.gemini', 'antigravity-cli', 'settings.json')
     this.electronExecPath = options.electronExecPath ?? process.execPath
     this.bridgeScriptPath = options.bridgeScriptPath ?? resolveWslBridgeScriptPath()
+    this.wslRunner = options.wslRunner ?? defaultWslRunner
   }
 
-  provisionSession(input: ProvisionSessionInput): ProvisionedSessionConfig {
-    const ephemeralDir = path.join(this.runRootDir, sanitizeSessionId(input.sessionId))
-    const agentsDir = path.join(ephemeralDir, '.agents')
-    mkdirSync(agentsDir, { recursive: true })
-    this.sessionDirs.set(input.sessionId, ephemeralDir)
-
-    const mcpConfigPath = path.join(agentsDir, 'mcp_config.json')
-    const settingsPath = path.join(ephemeralDir, 'settings.json')
-
-    const isWsl = input.target.kind === 'wsl'
-    const useNatBridge = isWsl && input.wslNetworkMode !== 'mirrored'
-
-    let bridgeConfigPath: string | undefined
-    let mcpServerEntry: Record<string, unknown>
-    let transportMode: ProvisionedSessionConfig['transportMode']
-
-    if (useNatBridge) {
-      transportMode = 'wsl-nat-stdio'
-      bridgeConfigPath = path.join(ephemeralDir, 'bridge-config.json')
-      writeFileSync(
-        bridgeConfigPath,
-        JSON.stringify({ endpointUrl: input.endpointUrl, token: input.token }, null, 2),
-        { encoding: 'utf8', mode: 0o600 }
-      )
-      const stdioSpec = buildWslStdioBridgeSpec({
-        electronExecPath: this.electronExecPath,
-        bridgeScriptWinPath: this.bridgeScriptPath,
-        bridgeConfigWinPath: bridgeConfigPath
-      })
-      mcpServerEntry = {
-        command: stdioSpec.command,
-        args: stdioSpec.args,
-        env: stdioSpec.env,
-        eager: true
-      }
-    } else {
-      transportMode = isWsl ? 'wsl-mirrored' : 'http'
-      mcpServerEntry = {
-        type: 'http',
-        url: input.endpointUrl,
-        headers: {
-          Authorization: `Bearer ${input.token}`
-        },
-        eager: true
-      }
+  ensureNativeGlobalPlugin(): void {
+    if (this.nativePluginProvisioned) {
+      return
     }
-
+    mkdirSync(this.globalPluginDir, { recursive: true })
     writeFileSync(
-      mcpConfigPath,
-      JSON.stringify({ mcpServers: { fofoca: mcpServerEntry } }, null, 2),
+      path.join(this.globalPluginDir, 'plugin.json'),
+      JSON.stringify({ name: FOFOCA_PLUGIN_NAME }, null, 2),
       'utf8'
     )
+    writeFileSync(
+      path.join(this.globalPluginDir, 'mcp_config.json'),
+      JSON.stringify(
+        {
+          mcpServers: {
+            [FOFOCA_PLUGIN_SERVER_NAME]: {
+              command: this.electronExecPath,
+              args: [this.bridgeScriptPath],
+              env: {
+                ELECTRON_RUN_AS_NODE: '1'
+              },
+              tools: EAGER_TOOLS
+            }
+          }
+        },
+        null,
+        2
+      ),
+      'utf8'
+    )
+    this.nativePluginProvisioned = true
+  }
 
-    const agyEphemeralDir = isWsl ? windowsPathToWsl(ephemeralDir) : ephemeralDir
+  async ensureWslGlobalPlugin(distro: string): Promise<void> {
+    if (this.wslDistrosProvisioned.has(distro)) {
+      return
+    }
+    const stdioSpec = buildWslStdioBridgeSpec({
+      electronExecPath: this.electronExecPath,
+      bridgeScriptWinPath: this.bridgeScriptPath
+    })
+    const pluginJson = JSON.stringify({ name: FOFOCA_PLUGIN_NAME }, null, 2)
+    const mcpConfigJson = JSON.stringify(
+      {
+        mcpServers: {
+          [FOFOCA_PLUGIN_SERVER_NAME]: {
+            command: stdioSpec.command,
+            args: stdioSpec.args,
+            env: stdioSpec.env,
+            tools: EAGER_TOOLS
+          }
+        }
+      },
+      null,
+      2
+    )
+    const pluginB64 = Buffer.from(pluginJson, 'utf8').toString('base64')
+    const mcpConfigB64 = Buffer.from(mcpConfigJson, 'utf8').toString('base64')
+    const cmd = [
+      'set -e',
+      'dir="$HOME/.gemini/config/plugins/fofoca"',
+      'mkdir -p "$dir"',
+      `printf %s '${pluginB64}' | base64 -d > "$dir/plugin.json"`,
+      `printf %s '${mcpConfigB64}' | base64 -d > "$dir/mcp_config.json"`
+    ].join(' && ')
+    await this.wslRunner(distro, cmd, 5000)
+    this.wslDistrosProvisioned.add(distro)
+  }
+
+  async provisionSession(input: ProvisionSessionInput): Promise<ProvisionedSessionConfig> {
+    const ephemeralDir = path.join(this.runRootDir, sanitizeSessionId(input.sessionId))
+    mkdirSync(ephemeralDir, { recursive: true })
+    this.sessionDirs.set(input.sessionId, ephemeralDir)
+
+    const bridgeConfigPath = path.join(ephemeralDir, 'bridge-config.json')
+    const settingsPath = path.join(ephemeralDir, 'settings.json')
+
+    writeFileSync(
+      bridgeConfigPath,
+      JSON.stringify({ endpointUrl: input.endpointUrl, token: input.token }, null, 2),
+      { encoding: 'utf8', mode: 0o600 }
+    )
+
+    const isWsl = input.target.kind === 'wsl'
+    if (input.target.kind === 'wsl') {
+      await this.ensureWslGlobalPlugin(input.target.distro)
+    } else {
+      this.ensureNativeGlobalPlugin()
+    }
+
     const agySettingsPath = isWsl ? windowsPathToWsl(settingsPath) : settingsPath
 
     const mergedSettings = buildMergedEphemeralSettings({
       userSettingsPath: this.userSettingsPath,
-      extraArgsSettingsPath: extractSettingsPathFromExtraArgs(input.extraArgs),
-      trustedWorkspacePath: agyEphemeralDir
+      extraArgsSettingsPath: extractSettingsPathFromExtraArgs(input.extraArgs)
     })
     writeFileSync(settingsPath, JSON.stringify(mergedSettings, null, 2), 'utf8')
 
     return {
       sessionId: input.sessionId,
       ephemeralDir,
-      mcpConfigPath,
       settingsPath,
       bridgeConfigPath,
-      agyEphemeralDir,
       agySettingsPath,
-      transportMode
+      globalPluginDir: this.globalPluginDir,
+      transportMode: isWsl ? 'wsl-stdio' : 'stdio'
     }
   }
 
@@ -306,5 +361,16 @@ export class EphemeralConfigManager {
   async cleanupAll(): Promise<void> {
     this.sessionDirs.clear()
     await rmWithRetry(this.runRootDir)
+    if (this.nativePluginProvisioned) {
+      this.nativePluginProvisioned = false
+      await rmWithRetry(this.globalPluginDir)
+    }
+    const distros = Array.from(this.wslDistrosProvisioned)
+    this.wslDistrosProvisioned.clear()
+    await Promise.allSettled(
+      distros.map((distro) =>
+        this.wslRunner(distro, 'rm -rf "$HOME/.gemini/config/plugins/fofoca"', 5000)
+      )
+    )
   }
 }

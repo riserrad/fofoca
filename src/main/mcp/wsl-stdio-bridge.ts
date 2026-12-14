@@ -1,8 +1,9 @@
 /**
- * Standalone stdio <-> Streamable HTTP MCP bridge for WSL2 NAT fallback.
+ * Standalone stdio <-> Streamable HTTP MCP bridge for Fofoca managed global plugin.
  * Uses only Node.js built-ins so it runs via `ELECTRON_RUN_AS_NODE=1` without external deps.
+ * Falls back to an inert MCP server (0 tools) when launched outside an active Fofoca session.
  */
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import http from 'node:http'
 import process from 'node:process'
 import readline from 'node:readline'
@@ -12,23 +13,31 @@ interface BridgeConfig {
   token: string
 }
 
-function parseConfigPath(argv: string[]): string {
+function resolveConfigPath(argv: string[], env: NodeJS.ProcessEnv): string | undefined {
   const idx = argv.indexOf('--config')
-  if (idx === -1 || !argv[idx + 1]) {
-    throw new Error('Missing required --config <path> argument')
+  if (idx !== -1 && argv[idx + 1]?.trim()) {
+    return argv[idx + 1].trim()
   }
-  return argv[idx + 1]
+  const fromEnv = env.FOFOCA_MCP_BRIDGE_CONFIG?.trim()
+  return fromEnv || undefined
 }
 
-function loadBridgeConfig(configPath: string): BridgeConfig {
-  const raw = readFileSync(configPath, 'utf8')
-  const parsed = JSON.parse(raw) as Partial<BridgeConfig>
-  if (!parsed.endpointUrl || !parsed.token) {
-    throw new Error('Invalid bridge config: endpointUrl and token are required')
+function loadBridgeConfig(configPath: string | undefined): BridgeConfig | null {
+  if (!configPath || !existsSync(configPath)) {
+    return null
   }
-  return {
-    endpointUrl: parsed.endpointUrl,
-    token: parsed.token
+  try {
+    const raw = readFileSync(configPath, 'utf8')
+    const parsed = JSON.parse(raw) as Partial<BridgeConfig>
+    if (!parsed.endpointUrl || !parsed.token) {
+      return null
+    }
+    return {
+      endpointUrl: parsed.endpointUrl,
+      token: parsed.token
+    }
+  } catch {
+    return null
   }
 }
 
@@ -104,18 +113,116 @@ function postJsonRpc(
   })
 }
 
-async function main(): Promise<void> {
-  const configPath = parseConfigPath(process.argv.slice(2))
+function deleteMcpSession(endpoint: URL, token: string, mcpSessionId: string): Promise<void> {
+  return new Promise((resolve) => {
+    const req = http.request(
+      {
+        hostname: endpoint.hostname,
+        port: endpoint.port,
+        path: `${endpoint.pathname}${endpoint.search}`,
+        method: 'DELETE',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'mcp-session-id': mcpSessionId
+        },
+        timeout: 1000
+      },
+      (res) => {
+        res.resume()
+        res.on('end', resolve)
+      }
+    )
+    req.on('timeout', () => {
+      req.destroy()
+      resolve()
+    })
+    req.on('error', () => resolve())
+    req.end()
+  })
+}
+
+function handleInertRequest(
+  parsed: { id?: unknown; method?: unknown },
+  writeLine: (jsonText: string) => void
+): void {
+  if (parsed.id === undefined) {
+    return
+  }
+  const id = parsed.id
+  const method = typeof parsed.method === 'string' ? parsed.method : ''
+
+  if (method === 'initialize') {
+    writeLine(
+      JSON.stringify({
+        jsonrpc: '2.0',
+        id,
+        result: {
+          protocolVersion: '2024-11-05',
+          capabilities: { tools: {} },
+          serverInfo: { name: 'fofoca-broker', version: '0.1.0' }
+        }
+      })
+    )
+    return
+  }
+
+  if (method === 'tools/list') {
+    writeLine(
+      JSON.stringify({
+        jsonrpc: '2.0',
+        id,
+        result: { tools: [] }
+      })
+    )
+    return
+  }
+
+  if (method === 'tools/call') {
+    writeLine(
+      JSON.stringify({
+        jsonrpc: '2.0',
+        id,
+        error: {
+          code: -32000,
+          message: 'Fofoca MCP bridge is inactive outside a Fofoca session'
+        }
+      })
+    )
+    return
+  }
+
+  writeLine(
+    JSON.stringify({
+      jsonrpc: '2.0',
+      id,
+      result: {}
+    })
+  )
+}
+
+export interface BridgeSessionOptions {
+  argv?: string[]
+  env?: NodeJS.ProcessEnv
+  writeLine?: (jsonText: string) => void
+}
+
+export interface BridgeSession {
+  readonly isInert: boolean
+  getMcpSessionId: () => string | undefined
+  handleLine: (line: string) => Promise<void>
+  close: () => Promise<void>
+}
+
+export function createBridgeSession(options: BridgeSessionOptions = {}): BridgeSession {
+  const argv = options.argv ?? process.argv.slice(2)
+  const env = options.env ?? process.env
+  const writeLine = options.writeLine ?? writeStdoutLine
+
+  const configPath = resolveConfigPath(argv, env)
   const config = loadBridgeConfig(configPath)
-  const endpoint = new URL(config.endpointUrl)
+  const endpoint = config ? new URL(config.endpointUrl) : null
 
   let mcpSessionId: string | undefined
-  let queue = Promise.resolve()
-
-  const rl = readline.createInterface({
-    input: process.stdin,
-    crlfDelay: Number.POSITIVE_INFINITY
-  })
 
   const handleLine = async (line: string): Promise<void> => {
     const trimmed = line.trim()
@@ -123,13 +230,19 @@ async function main(): Promise<void> {
       return
     }
 
-    let requestId: unknown
+    let parsed: { id?: unknown; method?: unknown }
     try {
-      const parsed = JSON.parse(trimmed) as { id?: unknown }
-      requestId = parsed.id
+      parsed = JSON.parse(trimmed) as { id?: unknown; method?: unknown }
     } catch {
       return
     }
+
+    if (!config || !endpoint) {
+      handleInertRequest(parsed, writeLine)
+      return
+    }
+
+    const requestId = parsed.id
 
     try {
       const res = await postJsonRpc(endpoint, config.token, mcpSessionId, trimmed)
@@ -143,7 +256,7 @@ async function main(): Promise<void> {
 
       if (res.statusCode >= 400) {
         if (requestId !== undefined) {
-          writeStdoutLine(
+          writeLine(
             JSON.stringify({
               jsonrpc: '2.0',
               id: requestId,
@@ -159,14 +272,14 @@ async function main(): Promise<void> {
 
       if (res.contentType.includes('text/event-stream')) {
         for (const payload of extractSseDataLines(res.body)) {
-          writeStdoutLine(payload)
+          writeLine(payload)
         }
       } else {
-        writeStdoutLine(res.body)
+        writeLine(res.body)
       }
     } catch (err) {
       if (requestId !== undefined) {
-        writeStdoutLine(
+        writeLine(
           JSON.stringify({
             jsonrpc: '2.0',
             id: requestId,
@@ -180,14 +293,39 @@ async function main(): Promise<void> {
     }
   }
 
+  const close = async (): Promise<void> => {
+    if (config && endpoint && mcpSessionId) {
+      await deleteMcpSession(endpoint, config.token, mcpSessionId)
+    }
+  }
+
+  return {
+    isInert: !config || !endpoint,
+    getMcpSessionId: () => mcpSessionId,
+    handleLine,
+    close
+  }
+}
+
+async function main(): Promise<void> {
+  const session = createBridgeSession()
+  let queue = Promise.resolve()
+
+  const rl = readline.createInterface({
+    input: process.stdin,
+    crlfDelay: Number.POSITIVE_INFINITY
+  })
+
   rl.on('line', (line) => {
-    queue = queue.then(() => handleLine(line))
+    queue = queue.then(() => session.handleLine(line))
   })
 
   rl.on('close', () => {
-    void queue.finally(() => {
-      process.exit(0)
-    })
+    void queue
+      .then(() => session.close())
+      .finally(() => {
+        process.exit(0)
+      })
   })
 }
 

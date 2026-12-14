@@ -16,7 +16,6 @@ import { InboxStore } from './mcp/inbox-store'
 import { McpBroker } from './mcp/mcp-broker'
 import type { TopologySession } from './mcp/types'
 import { WakeupCoordinator } from './mcp/wakeup-coordinator'
-import { WslBridgeProbe } from './mcp/wsl-bridge-probe'
 import { PtyManager } from './pty/pty-manager'
 import { WorkspaceStorage } from './storage/workspace-storage'
 import { probeSystemCapabilities } from './system/system-probe'
@@ -75,7 +74,6 @@ function createMainWindow(): BrowserWindow {
 const registry = new HarnessRegistry()
 const inboxStore = new InboxStore()
 const ephemeralConfig = new EphemeralConfigManager()
-const wslBridgeProbe = new WslBridgeProbe()
 
 let currentSessions: TerminalSessionConfig[] = []
 let currentEdges: AgentEdge[] = []
@@ -163,29 +161,22 @@ async function prepareSessionLaunch(
   }
 
   const endpointUrl = mcpBroker.getEndpointUrl()
-  const port = mcpBroker.getPort()
-  if (!endpointUrl || port === undefined) {
+  if (!endpointUrl) {
     return undefined
   }
 
-  const wslNetworkMode =
-    config.target.kind === 'wsl'
-      ? await wslBridgeProbe.probeWslLoopback(config.target.distro, port, mcpBroker.instanceId)
-      : undefined
-
   const token = mcpBroker.issueToken(config.id)
-  const provisioned = ephemeralConfig.provisionSession({
+  const provisioned = await ephemeralConfig.provisionSession({
     sessionId: config.id,
     endpointUrl,
     token,
     target: config.target,
-    wslNetworkMode,
     extraArgs: config.antigravity?.extraArgs
   })
 
   return {
-    ephemeralDir: provisioned.agyEphemeralDir,
-    settingsPath: provisioned.agySettingsPath
+    settingsPath: provisioned.agySettingsPath,
+    bridgeConfigPath: provisioned.bridgeConfigPath
   }
 }
 

@@ -50,7 +50,7 @@ export function resolveWslBridgeScriptPath(baseDir = __dirname): string {
   return sibling
 }
 
-function defaultWslRunner(
+export function defaultWslRunner(
   distro: string,
   command: string,
   timeoutMs: number
@@ -136,14 +136,20 @@ export interface WslStdioBridgeSpec {
 export function buildWslStdioBridgeSpec(params: {
   electronExecPath: string
   bridgeScriptWinPath: string
-  bridgeConfigWinPath: string
+  bridgeConfigWinPath?: string
 }): WslStdioBridgeSpec {
+  const args = params.bridgeConfigWinPath
+    ? [params.bridgeScriptWinPath, '--config', params.bridgeConfigWinPath]
+    : [params.bridgeScriptWinPath]
+
   return {
     command: windowsPathToWsl(params.electronExecPath),
-    args: [params.bridgeScriptWinPath, '--config', params.bridgeConfigWinPath],
+    args,
     env: {
       ELECTRON_RUN_AS_NODE: '1',
-      WSLENV: 'ELECTRON_RUN_AS_NODE'
+      WSLENV: params.bridgeConfigWinPath
+        ? 'ELECTRON_RUN_AS_NODE'
+        : 'ELECTRON_RUN_AS_NODE:FOFOCA_MCP_BRIDGE_CONFIG'
     }
   }
 }

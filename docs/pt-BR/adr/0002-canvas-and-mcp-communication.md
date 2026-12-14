@@ -14,12 +14,14 @@ Na Fase 2, o usuário alterna entre Abas Verticais e um Canvas interativo conect
 1. **Modelo de Estado Único (`src/shared/types.ts`)**:
    - Cada `TerminalSessionConfig` armazena `canvasRect` e `WorkspaceSnapshot` inclui `viewMode`, `edges: AgentEdge[]` e `mcpAutoWake`.
    - Alternar entre Abas Verticais e Canvas reutiliza exatamente os mesmos PTYs vivos sem reiniciar processos.
-2. **Injeção Efêmera de MCP por Instância (`agy`)**:
-   - Validado empiricamente no `agy.exe`: `--settings` não aceita `mcpServers`. O Fofoca provisiona um diretório temporário isolado (`os.tmpdir()/fofoca-mcp/<pid>-<runId>/<sessionId>/`) contendo `.agents/mcp_config.json` (servidor `"fofoca"`, `eager: true`) e um `settings.json` efêmero mesclando _read-only_ o `settings.json` do usuário (`~/.gemini/antigravity-cli/settings.json` e eventual `--settings` de `extraArgs`) com `permissions.allow += "mcp(fofoca/*)"` e `trustedWorkspaces += <ephemeralDir>`, injetados via `--add-dir` + `--settings`.
-   - As configurações globais (`~/.gemini`) e o `cwd` permanecem intocados, e uma varredura no startup remove diretórios órfãos de PIDs mortos.
-3. **Broker Streamable HTTP Local e Ponte Windows ↔ WSL2**:
-   - `McpBroker` (`src/main/mcp/mcp-broker.ts`) escuta exclusivamente em `127.0.0.1:0` via `@modelcontextprotocol/sdk` (`McpServer` + `StreamableHTTPServerTransport`), com Bearer tokens de 256 bits por sessão (`crypto.timingSafeEqual`) e validação de `Host`/`Origin` contra DNS rebinding.
-   - Em alvos WSL2, `WslBridgeProbe` testa `127.0.0.1:<porta>/health` (modo Mirrored) e faz fallback automático em modo NAT para `wsl-stdio-bridge.ts` via WSL interop (`ELECTRON_RUN_AS_NODE=1` + `WSLENV`) com `bridge-config.json` (`0600`, sem segredos em `argv`).
+2. **Plugin Global Gerenciado e Settings Efêmeros por Instância (`agy`)**:
+   - Configs MCP de workspace no `agy` sofrem de condição de corrida no Turno 1 (conectados assincronamente após `resolve_agent_config`), e `eager: true` na raiz do servidor é ignorado se não for declarado por tool (`tools.<tool>.eager: true`).
+   - O Fofoca provisiona um plugin global gerenciado em `~/.gemini/config/plugins/fofoca/` (`plugin.json` + `mcp_config.json` com servidor `"broker"` e `tools.<tool>.eager: true` nas 3 tools), que o `agy` conecta no boot do TUI para disponibilizar as tools já no Turno 1.
+   - Cada sessão `antigravity` recebe um diretório temporário isolado (`os.tmpdir()/fofoca-mcp/<pid>-<runId>/<sessionId>/`) contendo `bridge-config.json` (`0600`) e um `settings.json` efêmero (merge _read-only_ das configurações do usuário + `--settings` de `extraArgs`, adicionando `permissions.allow += ["mcp(fofoca_broker/*)", "mcp(fofoca/*)"]`), injetados via `--settings` e `FOFOCA_MCP_BRIDGE_CONFIG` sem `--add-dir` e sem mutar `cwd` nem `~/.gemini/config/mcp_config.json`.
+   - Quando o `agy` roda fora do Fofoca (sem `FOFOCA_MCP_BRIDGE_CONFIG`), o `wsl-stdio-bridge.ts` opera em **modo inerte** (0 tools, `tools/list` vazio), e `cleanupAll()` remove o plugin gerenciado no encerramento limpo.
+3. **Broker Streamable HTTP Local e Ponte Unificada `stdio -> HTTP`**:
+   - `McpBroker` (`src/main/mcp/mcp-broker.ts`) escuta exclusivamente em `127.0.0.1:0` via `@modelcontextprotocol/sdk` (`McpServer` + `StreamableHTTPServerTransport`), com Bearer tokens de 256 bits por sessão (`crypto.timingSafeEqual`), `instructions` agnósticas de sessão (evitando colisão global em `instructions.md` entre abas) e validação de `Host`/`Origin` contra DNS rebinding.
+   - Tanto alvos nativos quanto WSL2 utilizam `wsl-stdio-bridge.ts` (`ELECTRON_RUN_AS_NODE=1` e `WSLENV=ELECTRON_RUN_AS_NODE:FOFOCA_MCP_BRIDGE_CONFIG` no WSL2) para encaminhar JSON-RPC via `127.0.0.1` sem segredos em `argv` e sem latência extra de probe no spawn.
 4. **Visibilidade Guiada pelo Canvas**:
    - As tools MCP (`fofoca_list_peers`, `fofoca_send_message`, `fofoca_read_inbox`) autorizam e filtram pares em tempo real com base em `edges[]`, utilizando um ring buffer em memória de 100 mensagens por sessão (limite de 64 KB por payload).
 5. **Wake-up de TUIs Ociosos com Guardrails `OSC 9;4`**:

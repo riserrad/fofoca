@@ -1,8 +1,8 @@
 import type { HarnessId, SystemCapabilities, TerminalSessionConfig } from '../../shared/types'
 
 export interface McpLaunchContext {
-  ephemeralDir: string
   settingsPath: string
+  bridgeConfigPath: string
 }
 
 export interface LaunchSpec {

@@ -110,9 +110,13 @@ describe('McpBroker', () => {
     const clientB = await connectMcpClient(endpoint, tokenB)
     clients.push(clientA, clientB)
 
-    // Verify dynamic instructions contain self identity
-    expect(clientA.getInstructions()).toContain('Architect')
-    expect(clientA.getInstructions()).toContain('a1')
+    // Verify session-agnostic instructions (avoiding global instructions.md collision)
+    const instructions = clientA.getInstructions()
+    expect(instructions).not.toContain('Architect')
+    expect(instructions).not.toContain('a1')
+    expect(instructions).toContain('fofoca_list_peers')
+    expect(instructions).toContain('fofoca_send_message')
+    expect(instructions).toContain('fofoca_read_inbox')
 
     // List peers from A
     const peersA = parseToolJson<{
@@ -157,9 +161,11 @@ describe('McpBroker', () => {
 
     // B peeks inbox without marking read
     const peekRes = parseToolJson<{
+      self: { id: string; name: string; role?: string }
       messages: Array<{ fromSessionId: string; content: string }>
       unreadRemaining: number
     }>(await clientB.callTool({ name: 'fofoca_read_inbox', arguments: { peek: true } }))
+    expect(peekRes.self).toEqual({ id: 'b1', name: 'Builder', role: 'Dev' })
     expect(peekRes.messages).toHaveLength(1)
     expect(peekRes.messages[0]).toMatchObject({
       fromSessionId: 'a1',
@@ -169,9 +175,11 @@ describe('McpBroker', () => {
 
     // B reads inbox (marks as read)
     const readRes = parseToolJson<{
+      self: { id: string; name: string; role?: string }
       messages: Array<{ content: string }>
       unreadRemaining: number
     }>(await clientB.callTool({ name: 'fofoca_read_inbox', arguments: {} }))
+    expect(readRes.self).toEqual({ id: 'b1', name: 'Builder', role: 'Dev' })
     expect(readRes.messages).toHaveLength(1)
     expect(readRes.unreadRemaining).toBe(0)
     expect(inboxReadCalls).toEqual([{ sessionId: 'b1', remaining: 0 }])

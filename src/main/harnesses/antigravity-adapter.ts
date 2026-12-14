@@ -113,7 +113,7 @@ export class AntigravityAdapter implements HarnessAdapter {
     }
 
     if (mcpContext) {
-      args.push('--add-dir', mcpContext.ephemeralDir, '--settings', mcpContext.settingsPath)
+      args.push('--settings', mcpContext.settingsPath)
     }
 
     return args
@@ -131,7 +131,11 @@ export class AntigravityAdapter implements HarnessAdapter {
     if (config.target.kind === 'wsl') {
       const commandParts = ['agy', ...agyArgs].map(shellQuotePosix)
       if (mcpContext) {
-        commandParts.unshift('AGY_CLI_OSC94=on')
+        commandParts.unshift(
+          'AGY_CLI_OSC94=on',
+          `FOFOCA_MCP_BRIDGE_CONFIG=${shellQuotePosix(mcpContext.bridgeConfigPath)}`,
+          'WSLENV=ELECTRON_RUN_AS_NODE:FOFOCA_MCP_BRIDGE_CONFIG'
+        )
       }
       const innerCommand = commandParts.join(' ')
       const wslArgs = ['-d', config.target.distro]
@@ -157,7 +161,12 @@ export class AntigravityAdapter implements HarnessAdapter {
       file: resolvedBinary,
       args: agyArgs,
       cwd: targetCwd,
-      env: mcpContext ? { AGY_CLI_OSC94: 'on' } : {},
+      env: mcpContext
+        ? {
+            AGY_CLI_OSC94: 'on',
+            FOFOCA_MCP_BRIDGE_CONFIG: mcpContext.bridgeConfigPath
+          }
+        : {},
       displayCommand: formatDisplayCommand(displayExe, agyArgs)
     }
   }

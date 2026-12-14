@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { EphemeralConfigManager, sweepOrphanedTempDirs } from './ephemeral-config'
 
 describe('EphemeralConfigManager', () => {
@@ -13,7 +13,7 @@ describe('EphemeralConfigManager', () => {
     }
   })
 
-  it('provisions isolated HTTP mcp_config.json and merges read-only user + extraArgs settings', async () => {
+  it('provisions managed native global plugin, bridge-config.json, and merged settings without touching user settings', async () => {
     const sandbox = mkdtempSync(path.join(os.tmpdir(), 'fofoca-ephem-test-'))
     tempRoots.push(sandbox)
 
@@ -32,16 +32,22 @@ describe('EphemeralConfigManager', () => {
     writeFileSync(
       extraSettingsPath,
       JSON.stringify({
-        permissions: { allow: ['run_command', 'mcp(fofoca/*)'] },
-        trustedWorkspaces: ['C:\\dev\\extra']
+        permissions: { allow: ['run_command', 'mcp(fofoca/*)'] }
       }),
       'utf8'
     )
 
     const baseDir = path.join(sandbox, 'fofoca-mcp')
-    const manager = new EphemeralConfigManager({ baseDir, userSettingsPath })
+    const globalPluginDir = path.join(sandbox, 'gemini-plugins', 'fofoca')
+    const manager = new EphemeralConfigManager({
+      baseDir,
+      globalPluginDir,
+      userSettingsPath,
+      electronExecPath: 'C:\\Program Files\\Fofoca\\Fofoca.exe',
+      bridgeScriptPath: 'C:\\Program Files\\Fofoca\\out\\main\\wsl-stdio-bridge.js'
+    })
 
-    const provisioned = manager.provisionSession({
+    const provisioned = await manager.provisionSession({
       sessionId: 'sess-1',
       endpointUrl: 'http://127.0.0.1:45678/mcp',
       token: 'secret-token',
@@ -49,18 +55,48 @@ describe('EphemeralConfigManager', () => {
       extraArgs: `--settings "${extraSettingsPath}"`
     })
 
-    expect(provisioned.transportMode).toBe('http')
-    expect(existsSync(provisioned.mcpConfigPath)).toBe(true)
+    expect(provisioned.transportMode).toBe('stdio')
+    expect(existsSync(provisioned.bridgeConfigPath)).toBe(true)
     expect(existsSync(provisioned.settingsPath)).toBe(true)
+    expect(existsSync(path.join(globalPluginDir, 'plugin.json'))).toBe(true)
+    expect(existsSync(path.join(globalPluginDir, 'mcp_config.json'))).toBe(true)
 
-    const mcpJson = JSON.parse(readFileSync(provisioned.mcpConfigPath, 'utf8')) as {
-      mcpServers: { fofoca: { type: string; url: string; eager: boolean } }
+    const pluginJson = JSON.parse(
+      readFileSync(path.join(globalPluginDir, 'plugin.json'), 'utf8')
+    ) as { name: string }
+    expect(pluginJson).toEqual({ name: 'fofoca' })
+
+    const mcpRaw = readFileSync(path.join(globalPluginDir, 'mcp_config.json'), 'utf8')
+    expect(mcpRaw).not.toContain('secret-token')
+
+    const mcpJson = JSON.parse(mcpRaw) as {
+      mcpServers: {
+        broker: {
+          command: string
+          args: string[]
+          env: Record<string, string>
+          tools: Record<string, { eager: boolean }>
+        }
+      }
     }
-    expect(mcpJson.mcpServers.fofoca).toMatchObject({
-      type: 'http',
-      url: 'http://127.0.0.1:45678/mcp',
-      headers: { Authorization: 'Bearer secret-token' },
-      eager: true
+    expect(mcpJson.mcpServers.broker).toEqual({
+      command: 'C:\\Program Files\\Fofoca\\Fofoca.exe',
+      args: ['C:\\Program Files\\Fofoca\\out\\main\\wsl-stdio-bridge.js'],
+      env: { ELECTRON_RUN_AS_NODE: '1' },
+      tools: {
+        fofoca_list_peers: { eager: true },
+        fofoca_send_message: { eager: true },
+        fofoca_read_inbox: { eager: true }
+      }
+    })
+
+    const bridgeJson = JSON.parse(readFileSync(provisioned.bridgeConfigPath, 'utf8')) as {
+      endpointUrl: string
+      token: string
+    }
+    expect(bridgeJson).toEqual({
+      endpointUrl: 'http://127.0.0.1:45678/mcp',
+      token: 'secret-token'
     })
 
     const settingsJson = JSON.parse(readFileSync(provisioned.settingsPath, 'utf8')) as {
@@ -69,12 +105,13 @@ describe('EphemeralConfigManager', () => {
       trustedWorkspaces: string[]
     }
     expect(settingsJson.model).toBe('gemini-4-neon-high')
-    expect(settingsJson.permissions.allow).toEqual(['read_file', 'run_command', 'mcp(fofoca/*)'])
-    expect(settingsJson.trustedWorkspaces).toEqual([
-      'C:\\dev\\existing',
-      'C:\\dev\\extra',
-      provisioned.ephemeralDir
+    expect(settingsJson.permissions.allow).toEqual([
+      'read_file',
+      'run_command',
+      'mcp(fofoca/*)',
+      'mcp(fofoca_broker/*)'
     ])
+    expect(settingsJson.trustedWorkspaces).toEqual(['C:\\dev\\existing'])
 
     // Original user settings remain untouched
     const rawUser = JSON.parse(readFileSync(userSettingsPath, 'utf8')) as {
@@ -87,42 +124,49 @@ describe('EphemeralConfigManager', () => {
 
     await manager.cleanupAll()
     expect(existsSync(manager.runRootDir)).toBe(false)
+    expect(existsSync(globalPluginDir)).toBe(false)
   })
 
-  it('provisions WSL2 NAT stdio fallback with bridge-config.json and no secrets in mcp_config args', async () => {
+  it('provisions WSL global plugin once per distro, writes bridge-config.json, and cleans up WSL plugin on cleanupAll', async () => {
     const sandbox = mkdtempSync(path.join(os.tmpdir(), 'fofoca-ephem-wsl-'))
     tempRoots.push(sandbox)
 
+    const wslRunner = vi.fn().mockResolvedValue({ stdout: '', stderr: '' })
     const manager = new EphemeralConfigManager({
       baseDir: path.join(sandbox, 'fofoca-mcp'),
+      globalPluginDir: path.join(sandbox, 'gemini-plugins', 'fofoca'),
       userSettingsPath: path.join(sandbox, 'missing.json'),
       electronExecPath: 'C:\\Program Files\\Fofoca\\Fofoca.exe',
-      bridgeScriptPath: 'C:\\Program Files\\Fofoca\\out\\main\\wsl-stdio-bridge.js'
+      bridgeScriptPath: 'C:\\Program Files\\Fofoca\\out\\main\\wsl-stdio-bridge.js',
+      wslRunner
     })
 
-    const provisioned = manager.provisionSession({
+    const provisioned1 = await manager.provisionSession({
       sessionId: 'wsl-1',
       endpointUrl: 'http://127.0.0.1:45678/mcp',
       token: 'wsl-secret-token',
-      target: { kind: 'wsl', distro: 'Ubuntu-24.04' },
-      wslNetworkMode: 'nat'
+      target: { kind: 'wsl', distro: 'Ubuntu-24.04' }
     })
 
-    expect(provisioned.transportMode).toBe('wsl-nat-stdio')
-    expect(provisioned.bridgeConfigPath).toBeTruthy()
-    expect(provisioned.agyEphemeralDir.startsWith('/mnt/')).toBe(true)
-    expect(provisioned.agySettingsPath.startsWith('/mnt/')).toBe(true)
+    const provisioned2 = await manager.provisionSession({
+      sessionId: 'wsl-2',
+      endpointUrl: 'http://127.0.0.1:45678/mcp',
+      token: 'wsl-secret-token-2',
+      target: { kind: 'wsl', distro: 'Ubuntu-24.04' }
+    })
 
-    const mcpRaw = readFileSync(provisioned.mcpConfigPath, 'utf8')
-    expect(mcpRaw).not.toContain('wsl-secret-token')
+    expect(provisioned1.transportMode).toBe('wsl-stdio')
+    expect(provisioned1.agySettingsPath.startsWith('/mnt/')).toBe(true)
+    expect(provisioned2.transportMode).toBe('wsl-stdio')
 
-    const mcpJson = JSON.parse(mcpRaw) as {
-      mcpServers: { fofoca: { command: string; args: string[]; eager: boolean } }
-    }
-    expect(mcpJson.mcpServers.fofoca.command).toBe('/mnt/c/Program Files/Fofoca/Fofoca.exe')
-    expect(mcpJson.mcpServers.fofoca.eager).toBe(true)
+    // WSL plugin provisioning is cached per distro
+    expect(wslRunner).toHaveBeenCalledTimes(1)
+    const [distro, cmd] = wslRunner.mock.calls[0] as [string, string]
+    expect(distro).toBe('Ubuntu-24.04')
+    expect(cmd).toContain('.gemini/config/plugins/fofoca')
+    expect(cmd).not.toContain('wsl-secret-token')
 
-    const bridgeJson = JSON.parse(readFileSync(provisioned.bridgeConfigPath as string, 'utf8')) as {
+    const bridgeJson = JSON.parse(readFileSync(provisioned1.bridgeConfigPath, 'utf8')) as {
       endpointUrl: string
       token: string
     }
@@ -132,6 +176,9 @@ describe('EphemeralConfigManager', () => {
     })
 
     await manager.cleanupAll()
+    expect(wslRunner).toHaveBeenCalledTimes(2)
+    expect(wslRunner.mock.calls[1][0]).toBe('Ubuntu-24.04')
+    expect(wslRunner.mock.calls[1][1]).toContain('rm -rf "$HOME/.gemini/config/plugins/fofoca"')
   })
 
   it('sweeps orphaned temp directories belonging to dead PIDs while preserving live PIDs', async () => {

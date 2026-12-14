@@ -60,5 +60,16 @@ describe('wsl-bridge-probe', () => {
       ELECTRON_RUN_AS_NODE: '1',
       WSLENV: 'ELECTRON_RUN_AS_NODE'
     })
+
+    const globalSpec = buildWslStdioBridgeSpec({
+      electronExecPath: 'C:\\dev\\fofoca\\node_modules\\electron\\dist\\electron.exe',
+      bridgeScriptWinPath: 'C:\\dev\\fofoca\\out\\main\\wsl-stdio-bridge.js'
+    })
+    expect(globalSpec.command).toBe('/mnt/c/dev/fofoca/node_modules/electron/dist/electron.exe')
+    expect(globalSpec.args).toEqual(['C:\\dev\\fofoca\\out\\main\\wsl-stdio-bridge.js'])
+    expect(globalSpec.env).toEqual({
+      ELECTRON_RUN_AS_NODE: '1',
+      WSLENV: 'ELECTRON_RUN_AS_NODE:FOFOCA_MCP_BRIDGE_CONFIG'
+    })
   })
 })

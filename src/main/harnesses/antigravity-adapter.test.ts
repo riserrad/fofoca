@@ -135,18 +135,16 @@ describe('AntigravityAdapter', () => {
     expect(shellQuotePosix("a'b")).toBe("'a'\\''b'")
   })
 
-  it('injects --add-dir, --settings, and AGY_CLI_OSC94=on when mcpContext is provided (native & WSL)', () => {
+  it('injects --settings and FOFOCA_MCP_BRIDGE_CONFIG without --add-dir when mcpContext is provided (native & WSL)', () => {
     const nativeSpec = adapter.buildLaunchSpec(makeConfig(), 'win32', MOCK_CAPABILITIES, {
-      ephemeralDir: 'C:\\Temp\\fofoca-mcp\\sess-1',
-      settingsPath: 'C:\\Temp\\fofoca-mcp\\sess-1\\settings.json'
+      settingsPath: 'C:\\Temp\\fofoca-mcp\\sess-1\\settings.json',
+      bridgeConfigPath: 'C:\\Temp\\fofoca-mcp\\sess-1\\bridge-config.json'
     })
-    expect(nativeSpec.args).toEqual([
-      '--add-dir',
-      'C:\\Temp\\fofoca-mcp\\sess-1',
-      '--settings',
-      'C:\\Temp\\fofoca-mcp\\sess-1\\settings.json'
-    ])
-    expect(nativeSpec.env).toEqual({ AGY_CLI_OSC94: 'on' })
+    expect(nativeSpec.args).toEqual(['--settings', 'C:\\Temp\\fofoca-mcp\\sess-1\\settings.json'])
+    expect(nativeSpec.env).toEqual({
+      AGY_CLI_OSC94: 'on',
+      FOFOCA_MCP_BRIDGE_CONFIG: 'C:\\Temp\\fofoca-mcp\\sess-1\\bridge-config.json'
+    })
 
     const wslSpec = adapter.buildLaunchSpec(
       makeConfig({
@@ -156,12 +154,12 @@ describe('AntigravityAdapter', () => {
       'win32',
       MOCK_CAPABILITIES,
       {
-        ephemeralDir: "/mnt/c/Temp/my'dir/sess-1",
-        settingsPath: "/mnt/c/Temp/my'dir/sess-1/settings.json"
+        settingsPath: "/mnt/c/Temp/my'dir/sess-1/settings.json",
+        bridgeConfigPath: "C:\\Temp\\my'dir\\sess-1\\bridge-config.json"
       }
     )
     expect(wslSpec.args[7]).toBe(
-      "AGY_CLI_OSC94=on agy --add-dir '/mnt/c/Temp/my'\\''dir/sess-1' --settings '/mnt/c/Temp/my'\\''dir/sess-1/settings.json'"
+      "AGY_CLI_OSC94=on FOFOCA_MCP_BRIDGE_CONFIG='C:\\Temp\\my'\\''dir\\sess-1\\bridge-config.json' WSLENV=ELECTRON_RUN_AS_NODE:FOFOCA_MCP_BRIDGE_CONFIG agy --settings '/mnt/c/Temp/my'\\''dir/sess-1/settings.json'"
     )
   })
 })
