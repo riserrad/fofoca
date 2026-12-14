@@ -139,6 +139,21 @@ describe('detectClaudeCode', () => {
     const result = await detectClaudeCode('win32')
     expect(result).toEqual({ available: false })
   })
+
+  it('skips extensionless POSIX npm shims returned by where.exe on Windows in favor of .cmd/.exe', async () => {
+    const posixShim = 'C:\\Users\\dev\\AppData\\Roaming\\npm\\claude'
+    const cmdShim = 'C:\\Users\\dev\\AppData\\Roaming\\npm\\claude.cmd'
+    mockExecFileImpl((file, args) => {
+      if (file === 'where.exe' && args[0] === 'claude') {
+        return { stdout: `${posixShim}\r\n${cmdShim}\r\n` }
+      }
+      return new Error('not found')
+    })
+    existsSyncMock.mockImplementation((p) => p === posixShim || p === cmdShim)
+
+    const result = await detectClaudeCode('win32')
+    expect(result).toEqual({ available: true, binaryPath: cmdShim })
+  })
 })
 
 describe('probeSystemCapabilities', () => {

@@ -32,6 +32,23 @@ export interface ProvisionedSessionConfig {
   transportMode: 'stdio' | 'wsl-stdio'
 }
 
+export interface ProvisionClaudeSessionInput {
+  sessionId: string
+  endpointUrl: string
+  token: string
+  target: ExecutionTarget
+  wslNetworkMode?: WslNetworkMode
+}
+
+export interface ProvisionedClaudeSessionConfig {
+  sessionId: string
+  ephemeralDir: string
+  mcpConfigPath: string
+  claudeMcpConfigPath: string
+  bridgeConfigPath?: string
+  transportMode: 'http' | 'wsl-http' | 'wsl-stdio'
+}
+
 export interface EphemeralConfigManagerOptions {
   baseDir?: string
   globalPluginDir?: string
@@ -45,6 +62,8 @@ const DEFAULT_BASE_DIR = path.join(os.tmpdir(), 'fofoca-mcp')
 const DEFAULT_GLOBAL_PLUGIN_DIR = path.join(os.homedir(), '.gemini', 'config', 'plugins', 'fofoca')
 const FOFOCA_PLUGIN_NAME = 'fofoca'
 const FOFOCA_PLUGIN_SERVER_NAME = 'broker'
+export const FOFOCA_CLAUDE_MCP_SERVER_NAME = 'fofoca'
+export const FOFOCA_CLAUDE_ALLOWED_TOOLS = `mcp__${FOFOCA_CLAUDE_MCP_SERVER_NAME}__*`
 const EAGER_TOOLS = {
   fofoca_list_peers: { eager: true },
   fofoca_send_message: { eager: true },
@@ -346,6 +365,80 @@ export class EphemeralConfigManager {
       agySettingsPath,
       globalPluginDir: this.globalPluginDir,
       transportMode: isWsl ? 'wsl-stdio' : 'stdio'
+    }
+  }
+
+  async provisionClaudeSession(
+    input: ProvisionClaudeSessionInput
+  ): Promise<ProvisionedClaudeSessionConfig> {
+    const ephemeralDir = path.join(this.runRootDir, sanitizeSessionId(input.sessionId))
+    mkdirSync(ephemeralDir, { recursive: true })
+    this.sessionDirs.set(input.sessionId, ephemeralDir)
+
+    const mcpConfigPath = path.join(ephemeralDir, 'claude-mcp-config.json')
+    const isWsl = input.target.kind === 'wsl'
+
+    if (!isWsl || input.wslNetworkMode === 'mirrored') {
+      const httpMcpConfig = {
+        mcpServers: {
+          [FOFOCA_CLAUDE_MCP_SERVER_NAME]: {
+            type: 'http',
+            url: input.endpointUrl,
+            headers: {
+              Authorization: `Bearer ${input.token}`
+            }
+          }
+        }
+      }
+      writeFileSync(mcpConfigPath, JSON.stringify(httpMcpConfig, null, 2), {
+        encoding: 'utf8',
+        mode: 0o600
+      })
+
+      return {
+        sessionId: input.sessionId,
+        ephemeralDir,
+        mcpConfigPath,
+        claudeMcpConfigPath: isWsl ? windowsPathToWsl(mcpConfigPath) : mcpConfigPath,
+        transportMode: isWsl ? 'wsl-http' : 'http'
+      }
+    }
+
+    const bridgeConfigPath = path.join(ephemeralDir, 'bridge-config.json')
+    writeFileSync(
+      bridgeConfigPath,
+      JSON.stringify({ endpointUrl: input.endpointUrl, token: input.token }, null, 2),
+      { encoding: 'utf8', mode: 0o600 }
+    )
+
+    const stdioSpec = buildWslStdioBridgeSpec({
+      electronExecPath: this.electronExecPath,
+      bridgeScriptWinPath: this.bridgeScriptPath,
+      bridgeConfigWinPath: bridgeConfigPath
+    })
+
+    const wslStdioMcpConfig = {
+      mcpServers: {
+        [FOFOCA_CLAUDE_MCP_SERVER_NAME]: {
+          type: 'stdio',
+          command: stdioSpec.command,
+          args: stdioSpec.args,
+          env: stdioSpec.env
+        }
+      }
+    }
+    writeFileSync(mcpConfigPath, JSON.stringify(wslStdioMcpConfig, null, 2), {
+      encoding: 'utf8',
+      mode: 0o600
+    })
+
+    return {
+      sessionId: input.sessionId,
+      ephemeralDir,
+      mcpConfigPath,
+      claudeMcpConfigPath: windowsPathToWsl(mcpConfigPath),
+      bridgeConfigPath,
+      transportMode: 'wsl-stdio'
     }
   }
 

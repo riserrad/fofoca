@@ -147,4 +147,33 @@ describe('topology-graph', () => {
       expect(ineligibleCaller.code).toBe('caller_ineligible')
     }
   })
+
+  it('supports heterogeneous edges between antigravity and claude-code sessions', () => {
+    const mixedSessions: TopologySession[] = [
+      ...sessions,
+      { id: 'c1', name: 'Claude Reviewer', role: 'QA', harnessId: 'claude-code', status: 'idle' }
+    ]
+    const edges: AgentEdge[] = [
+      { id: 'e-ac', sourceId: 'a1', targetId: 'c1', direction: 'bidirectional' }
+    ]
+
+    expect(getPeersForSession('a1', mixedSessions, edges)).toEqual([
+      {
+        id: 'c1',
+        name: 'Claude Reviewer',
+        role: 'QA',
+        status: 'idle',
+        canSend: true,
+        canReceive: true,
+        edgeId: 'e-ac',
+        edgeLabel: undefined
+      }
+    ])
+
+    const resolved = resolveTargetPeer('c1', 'Architect', mixedSessions, edges)
+    expect(resolved.ok).toBe(true)
+    if (resolved.ok) {
+      expect(resolved.peer.id).toBe('a1')
+    }
+  })
 })

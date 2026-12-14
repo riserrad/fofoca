@@ -204,4 +204,134 @@ describe('EphemeralConfigManager', () => {
     expect(existsSync(aliveDir)).toBe(true)
     expect(existsSync(currentDir)).toBe(true)
   })
+
+  it('provisions native Claude Code HTTP --mcp-config without mutating global plugin or user configs', async () => {
+    const sandbox = mkdtempSync(path.join(os.tmpdir(), 'fofoca-claude-native-'))
+    tempRoots.push(sandbox)
+
+    const globalPluginDir = path.join(sandbox, 'gemini-plugins', 'fofoca')
+    const wslRunner = vi.fn()
+    const manager = new EphemeralConfigManager({
+      baseDir: path.join(sandbox, 'fofoca-mcp'),
+      globalPluginDir,
+      userSettingsPath: path.join(sandbox, 'missing-agy-settings.json'),
+      electronExecPath: 'C:\\Program Files\\Fofoca\\Fofoca.exe',
+      bridgeScriptPath: 'C:\\Program Files\\Fofoca\\out\\main\\wsl-stdio-bridge.js',
+      wslRunner
+    })
+
+    const provisioned = await manager.provisionClaudeSession({
+      sessionId: 'claude-native-1',
+      endpointUrl: 'http://127.0.0.1:45678/mcp',
+      token: 'claude-native-token',
+      target: { kind: 'native' }
+    })
+
+    expect(provisioned.transportMode).toBe('http')
+    expect(provisioned.claudeMcpConfigPath).toBe(provisioned.mcpConfigPath)
+    expect(existsSync(provisioned.mcpConfigPath)).toBe(true)
+    expect(existsSync(globalPluginDir)).toBe(false)
+    expect(wslRunner).not.toHaveBeenCalled()
+
+    const mcpConfig = JSON.parse(readFileSync(provisioned.mcpConfigPath, 'utf8')) as {
+      mcpServers: {
+        fofoca: {
+          type: string
+          url: string
+          headers: Record<string, string>
+        }
+      }
+    }
+    expect(mcpConfig).toEqual({
+      mcpServers: {
+        fofoca: {
+          type: 'http',
+          url: 'http://127.0.0.1:45678/mcp',
+          headers: {
+            Authorization: 'Bearer claude-native-token'
+          }
+        }
+      }
+    })
+
+    await manager.cleanupSession('claude-native-1')
+    expect(existsSync(provisioned.ephemeralDir)).toBe(false)
+  })
+
+  it('provisions WSL Claude Code --mcp-config via wsl-stdio-bridge (and supports mirrored HTTP)', async () => {
+    const sandbox = mkdtempSync(path.join(os.tmpdir(), 'fofoca-claude-wsl-'))
+    tempRoots.push(sandbox)
+
+    const globalPluginDir = path.join(sandbox, 'gemini-plugins', 'fofoca')
+    const wslRunner = vi.fn()
+    const manager = new EphemeralConfigManager({
+      baseDir: path.join(sandbox, 'fofoca-mcp'),
+      globalPluginDir,
+      electronExecPath: 'C:\\Program Files\\Fofoca\\Fofoca.exe',
+      bridgeScriptPath: 'C:\\Program Files\\Fofoca\\out\\main\\wsl-stdio-bridge.js',
+      wslRunner
+    })
+
+    const provisionedStdio = await manager.provisionClaudeSession({
+      sessionId: 'claude-wsl-stdio',
+      endpointUrl: 'http://127.0.0.1:45678/mcp',
+      token: 'claude-wsl-token',
+      target: { kind: 'wsl', distro: 'Ubuntu-24.04' }
+    })
+
+    expect(provisionedStdio.transportMode).toBe('wsl-stdio')
+    expect(provisionedStdio.claudeMcpConfigPath).toBe(
+      windowsPathToWsl(provisionedStdio.mcpConfigPath)
+    )
+    expect(provisionedStdio.claudeMcpConfigPath.startsWith('/')).toBe(true)
+    expect(provisionedStdio.bridgeConfigPath).toBeDefined()
+    expect(existsSync(provisionedStdio.bridgeConfigPath as string)).toBe(true)
+    expect(existsSync(globalPluginDir)).toBe(false)
+    expect(wslRunner).not.toHaveBeenCalled()
+
+    const stdioConfigRaw = readFileSync(provisionedStdio.mcpConfigPath, 'utf8')
+    expect(stdioConfigRaw).not.toContain('claude-wsl-token')
+    const stdioConfig = JSON.parse(stdioConfigRaw) as {
+      mcpServers: {
+        fofoca: {
+          type: string
+          command: string
+          args: string[]
+          env: Record<string, string>
+        }
+      }
+    }
+    expect(stdioConfig).toEqual({
+      mcpServers: {
+        fofoca: {
+          type: 'stdio',
+          command: '/mnt/c/Program Files/Fofoca/Fofoca.exe',
+          args: [
+            'C:\\Program Files\\Fofoca\\out\\main\\wsl-stdio-bridge.js',
+            '--config',
+            provisionedStdio.bridgeConfigPath
+          ],
+          env: {
+            ELECTRON_RUN_AS_NODE: '1',
+            WSLENV: 'ELECTRON_RUN_AS_NODE'
+          }
+        }
+      }
+    })
+
+    const provisionedMirrored = await manager.provisionClaudeSession({
+      sessionId: 'claude-wsl-mirrored',
+      endpointUrl: 'http://127.0.0.1:45678/mcp',
+      token: 'claude-mirrored-token',
+      target: { kind: 'wsl', distro: 'Ubuntu-24.04' },
+      wslNetworkMode: 'mirrored'
+    })
+    expect(provisionedMirrored.transportMode).toBe('wsl-http')
+    expect(provisionedMirrored.claudeMcpConfigPath).toBe(
+      windowsPathToWsl(provisionedMirrored.mcpConfigPath)
+    )
+
+    await manager.cleanupAll()
+    expect(existsSync(manager.runRootDir)).toBe(false)
+  })
 })

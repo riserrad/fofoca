@@ -55,11 +55,15 @@ async function whichBinary(name: string, platform: NodeJS.Platform): Promise<str
       timeout: 3000,
       encoding: 'utf8'
     })
-    const first = stdout
+    const matches = stdout
       .split(/\r?\n/)
       .map((line) => line.trim())
-      .find((line) => line.length > 0 && existsSync(line))
-    return first
+      .filter((line) => line.length > 0 && existsSync(line))
+    if (platform === 'win32') {
+      const winExecutables = matches.filter((line) => /\.(exe|cmd|bat|com)$/i.test(line))
+      return winExecutables.find((line) => /\.exe$/i.test(line)) ?? winExecutables[0]
+    }
+    return matches[0]
   } catch {
     return undefined
   }
