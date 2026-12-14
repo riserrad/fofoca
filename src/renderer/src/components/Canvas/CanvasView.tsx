@@ -17,7 +17,7 @@ import {
   ReactFlowProvider,
   useReactFlow
 } from '@xyflow/react'
-import { Bot, LayoutGrid, Plus, Terminal as TerminalIcon } from 'lucide-react'
+import { Bot, LayoutGrid, Plus, Sparkles, Terminal as TerminalIcon } from 'lucide-react'
 import type React from 'react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { AgentConnectionEdge, type AgentConnectionFlowEdge } from './AgentConnectionEdge'
@@ -356,6 +356,15 @@ function CanvasInner(): React.JSX.Element {
               >
                 <Bot className="h-3.5 w-3.5" />
                 <span>{t('app.newAntigravity')}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => openLauncher('claude-code', { addToCanvas: true })}
+                className="flex items-center gap-1.5 rounded-lg border border-orange-500/50 bg-orange-500/15 px-3.5 py-2 text-xs font-semibold text-orange-200 transition hover:bg-orange-500/25"
+              >
+                <Sparkles className="h-3.5 w-3.5 text-orange-400" />
+                <span>{t('app.newClaudeCode')}</span>
               </button>
 
               <button

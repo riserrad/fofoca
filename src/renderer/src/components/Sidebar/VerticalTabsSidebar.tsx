@@ -1,3 +1,4 @@
+import { HarnessBadge } from '@renderer/components/shared/HarnessBadge'
 import { McpSessionBadge } from '@renderer/components/shared/McpSessionBadge'
 import { StatusDot } from '@renderer/components/shared/StatusDot'
 import { useT } from '@renderer/i18n'
@@ -143,20 +144,7 @@ function TabItem({
         </div>
 
         <div className="mt-1 flex flex-wrap items-center gap-1">
-          <span
-            className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-medium ${
-              session.harnessId === 'antigravity'
-                ? 'bg-sky-500/15 text-sky-300'
-                : 'bg-slate-700/60 text-slate-300'
-            }`}
-          >
-            {session.harnessId === 'antigravity' ? (
-              <Bot className="h-2.5 w-2.5" />
-            ) : (
-              <TerminalIcon className="h-2.5 w-2.5" />
-            )}
-            {session.harnessId === 'antigravity' ? 'agy' : 'shell'}
-          </span>
+          <HarnessBadge harnessId={session.harnessId} />
 
           {session.role && (
             <span className="truncate rounded bg-violet-500/15 px-1.5 py-0.5 text-[10px] font-medium text-violet-300">

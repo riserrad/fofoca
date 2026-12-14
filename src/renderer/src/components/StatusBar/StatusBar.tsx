@@ -73,6 +73,15 @@ export function StatusBar(): React.JSX.Element {
             <span className="text-amber-400">{t('statusbar.agyMissing')}</span>
           )}
         </span>
+        <span className="hidden text-slate-600 lg:inline">|</span>
+        <span className="hidden lg:inline">
+          claude:{' '}
+          {capabilities?.claudeCode.available ? (
+            <span className="text-emerald-400">{t('statusbar.agyDetected')}</span>
+          ) : (
+            <span className="text-amber-400">{t('statusbar.agyMissing')}</span>
+          )}
+        </span>
 
         <span className="hidden text-slate-600 sm:inline">|</span>
 

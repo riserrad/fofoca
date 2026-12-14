@@ -1,17 +1,9 @@
+import { getHarnessDisplayName, HarnessIcon } from '@renderer/components/shared/HarnessBadge'
 import { McpSessionBadge } from '@renderer/components/shared/McpSessionBadge'
 import { useT } from '@renderer/i18n'
 import { type SessionRuntime, useWorkspaceStore } from '@renderer/store/useWorkspaceStore'
 import type { TerminalSessionConfig } from '@shared/types'
-import {
-  Bot,
-  Eraser,
-  FolderOpen,
-  Play,
-  RotateCw,
-  Search,
-  Square,
-  Terminal as TerminalIcon
-} from 'lucide-react'
+import { Eraser, FolderOpen, Play, RotateCw, Search, Square } from 'lucide-react'
 import type React from 'react'
 import { useState } from 'react'
 
@@ -92,12 +84,17 @@ export function SessionHeader({
         )}
 
         <span className="hidden items-center gap-1 rounded-md bg-slate-800/80 px-2 py-0.5 text-[11px] text-slate-300 sm:inline-flex">
-          {session.harnessId === 'antigravity' ? (
-            <Bot className="h-3 w-3 text-sky-400" />
-          ) : (
-            <TerminalIcon className="h-3 w-3 text-slate-400" />
-          )}
-          <span>{session.harnessId === 'antigravity' ? 'Antigravity' : 'Shell'}</span>
+          <HarnessIcon
+            harnessId={session.harnessId}
+            className={`h-3 w-3 ${
+              session.harnessId === 'antigravity'
+                ? 'text-sky-400'
+                : session.harnessId === 'claude-code'
+                  ? 'text-orange-400'
+                  : 'text-slate-400'
+            }`}
+          />
+          <span>{getHarnessDisplayName(session.harnessId)}</span>
           {session.harnessId === 'antigravity' && session.antigravity?.model && (
             <span className="text-slate-400">· {session.antigravity.model}</span>
           )}
@@ -105,6 +102,14 @@ export function SessionHeader({
             session.antigravity?.mode &&
             session.antigravity.mode !== 'default' && (
               <span className="text-sky-300">· {session.antigravity.mode}</span>
+            )}
+          {session.harnessId === 'claude-code' && session.claudeCode?.model && (
+            <span className="text-slate-400">· {session.claudeCode.model}</span>
+          )}
+          {session.harnessId === 'claude-code' &&
+            session.claudeCode?.mode &&
+            session.claudeCode.mode !== 'default' && (
+              <span className="text-orange-300">· {session.claudeCode.mode}</span>
             )}
         </span>
 
