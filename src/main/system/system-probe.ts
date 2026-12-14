@@ -94,6 +94,36 @@ export async function detectAntigravity(
   return { available: false }
 }
 
+export async function detectClaudeCode(
+  platform: NodeJS.Platform = process.platform
+): Promise<{ available: boolean; binaryPath?: string }> {
+  const fromPath = await whichBinary('claude', platform)
+  if (fromPath) {
+    return { available: true, binaryPath: fromPath }
+  }
+
+  const homeDir = os.homedir()
+  const appDataDir = process.env.APPDATA || path.join(homeDir, 'AppData', 'Roaming')
+  const fallbacks: string[] =
+    platform === 'win32'
+      ? [
+          path.join(homeDir, '.local', 'bin', 'claude.exe'),
+          path.join(appDataDir, 'npm', 'claude.cmd')
+        ]
+      : [
+          path.join(homeDir, '.local', 'bin', 'claude'),
+          path.join(homeDir, '.claude', 'local', 'claude')
+        ]
+
+  for (const candidate of fallbacks) {
+    if (candidate && existsSync(candidate)) {
+      return { available: true, binaryPath: candidate }
+    }
+  }
+
+  return { available: false }
+}
+
 export async function fetchAgyModels(agyPath: string): Promise<AgyModelInfo[]> {
   try {
     const { stdout } = await execFileAsync(agyPath, ['models'], {
@@ -199,8 +229,9 @@ export async function probeSystemCapabilities(forceRefresh = false): Promise<Sys
 
   const platform = process.platform
   const homeDir = os.homedir()
-  const [agy, shells, wsl] = await Promise.all([
+  const [agy, claudeCode, shells, wsl] = await Promise.all([
     detectAntigravity(platform),
+    detectClaudeCode(platform),
     detectShells(platform),
     detectWsl(platform)
   ])
@@ -215,6 +246,10 @@ export async function probeSystemCapabilities(forceRefresh = false): Promise<Sys
       available: agy.available,
       path: agy.path,
       models
+    },
+    claudeCode: {
+      available: claudeCode.available,
+      binaryPath: claudeCode.binaryPath
     },
     shells,
     wsl

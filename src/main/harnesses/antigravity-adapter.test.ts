@@ -11,6 +11,9 @@ const MOCK_CAPABILITIES: SystemCapabilities = {
     path: 'C:\\Users\\dev\\AppData\\Local\\agy\\bin\\agy.exe',
     models: []
   },
+  claudeCode: {
+    available: false
+  },
   shells: [],
   wsl: {
     supported: true,
