@@ -71,5 +71,7 @@ Check `.agents/skills/` when relevant:
 - **Adding a new AI CLI harness**: `.agents/skills/add-harness-adapter/SKILL.md`
 - **Running verification & Electron checks**: `.agents/skills/verify-fofoca/SKILL.md`
 - **Syncing `en-US` and `pt-BR` docs/i18n**: `.agents/skills/bilingual-docs-sync/SKILL.md`
+- **Product brainstorming**: `.agents/skills/pm-brainstorm/SKILL.md`
+- **Product triage & prioritization**: `.agents/skills/pm-triage/SKILL.md`
 
-Architecture context: `docs/architecture.md` and `docs/adr/`.
+Product & architecture context: `PRODUCT.md`, `docs/architecture.md`, and `docs/adr/`.
