@@ -1,5 +1,8 @@
 node_modules/
 out/
+# Claude Code: local link to .agents/skills (created by scripts/link-claude-skills.mjs)
+.claude/skills
+.claude/settings.local.json
 dist/
 release/
 .DS_Store
