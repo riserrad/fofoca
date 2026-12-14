@@ -3,6 +3,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { EphemeralConfigManager, sweepOrphanedTempDirs } from './ephemeral-config'
+import { windowsPathToWsl } from './wsl-bridge-probe'
 
 describe('EphemeralConfigManager', () => {
   const tempRoots: string[] = []
@@ -156,7 +157,12 @@ describe('EphemeralConfigManager', () => {
     })
 
     expect(provisioned1.transportMode).toBe('wsl-stdio')
-    expect(provisioned1.agySettingsPath.startsWith('/mnt/')).toBe(true)
+    expect(provisioned1.agySettingsPath).toBe(windowsPathToWsl(provisioned1.settingsPath))
+    expect(provisioned1.agySettingsPath.startsWith('/')).toBe(true)
+    expect(provisioned1.agySettingsPath).not.toContain('\\')
+    if (process.platform === 'win32') {
+      expect(provisioned1.agySettingsPath.startsWith('/mnt/')).toBe(true)
+    }
     expect(provisioned2.transportMode).toBe('wsl-stdio')
 
     // WSL plugin provisioning is cached per distro
