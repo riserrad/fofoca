@@ -40,6 +40,17 @@ describe('PtyManager OSC 9;4 and user input helpers', () => {
 
     dirty = computeNextUserInputDirty(true, '\x1b')
     expect(dirty).toBe(false)
+
+    // Focus reporting, arrow keys, mouse tracking, and OSC sequences must not mark prompt dirty
+    expect(computeNextUserInputDirty(false, '\x1b[I')).toBe(false)
+    expect(computeNextUserInputDirty(false, '\x1b[O')).toBe(false)
+    expect(computeNextUserInputDirty(false, '\x1b[A\x1b[B\x1bOA')).toBe(false)
+    expect(computeNextUserInputDirty(false, '\x1b[<35;12;8M')).toBe(false)
+    expect(computeNextUserInputDirty(false, '\x1b]0;title\x07')).toBe(false)
+
+    // Bracketed paste still marks dirty if text is pasted, without keeping ESC/CSI chars dirty
+    expect(computeNextUserInputDirty(false, '\x1b[200~\x1b[201~')).toBe(false)
+    expect(computeNextUserInputDirty(false, '\x1b[200~hello\x1b[201~')).toBe(true)
   })
 })
 
@@ -127,9 +138,10 @@ describe('WakeupCoordinator', () => {
     expect(coordinator.requestWakeup('b1')).toBe('blocked')
     expect(coordinator.getSessionSummary('b1').wakeupBlockedReason).toBe('user-typing')
 
-    // User presses Enter -> no longer dirty, but still inside 3500ms cooldown
+    // User presses Enter -> no longer dirty, but still inside 3500ms cooldown (scheduled, not blocked)
     coordinator.updateUserInput('b1', { userInputDirty: false, lastUserWriteAt: Date.now() })
     expect(coordinator.getSessionSummary('b1').wakeupBlockedReason).toBe('cooldown')
+    expect(coordinator.requestWakeup('b1')).toBe('scheduled')
 
     vi.advanceTimersByTime(WAKEUP_USER_COOLDOWN_MS)
     expect(writes).toEqual([]) // Now inside 700ms debounce

@@ -3,7 +3,12 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js'
 import { z } from 'zod'
-import type { AgentEdge, McpBrokerStatus, McpEdgeActivityEvent } from '../../shared/types'
+import type {
+  AgentEdge,
+  McpBrokerStatus,
+  McpEdgeActivityEvent,
+  WakeupBlockedReason
+} from '../../shared/types'
 import { InboxPayloadTooLargeError, InboxStore } from './inbox-store'
 import { getPeersForSession, resolveTargetPeer } from './topology-graph'
 import type { TopologySession } from './types'
@@ -13,6 +18,7 @@ export type WakeupDispatchStatus = 'scheduled' | 'sent' | 'blocked' | 'paused' |
 export interface McpBrokerOptions {
   inboxStore?: InboxStore
   onWakeupRequested?: (sessionId: string) => WakeupDispatchStatus | Promise<WakeupDispatchStatus>
+  getWakeupBlockedReason?: (sessionId: string) => WakeupBlockedReason | undefined
   onInboxRead?: (sessionId: string, unreadRemaining: number) => void
   onEdgeActivity?: (event: McpEdgeActivityEvent) => void
   onStateChanged?: () => void
@@ -451,6 +457,10 @@ export class McpBroker {
 
         const wakeUpStatus =
           (await this.options.onWakeupRequested?.(resolved.peer.id)) ?? 'scheduled'
+        const wakeUpBlockedReason =
+          wakeUpStatus === 'blocked' || wakeUpStatus === 'paused'
+            ? this.options.getWakeupBlockedReason?.(resolved.peer.id)
+            : undefined
         this.options.onStateChanged?.()
 
         const payload = {
@@ -461,7 +471,8 @@ export class McpBroker {
             role: resolved.peer.role
           },
           peerStatus: resolved.peer.status,
-          wakeUpStatus
+          wakeUpStatus,
+          ...(wakeUpBlockedReason ? { wakeUpBlockedReason } : {})
         }
 
         return {

@@ -121,7 +121,7 @@ export class WakeupCoordinator {
     const blockedReason = this.evaluatePending(sessionId, state)
     this.deps.onStateChanged?.()
 
-    if (!blockedReason) {
+    if (!blockedReason || blockedReason === 'cooldown') {
       return 'scheduled'
     }
     return blockedReason === 'auto-wake-disabled' ? 'paused' : 'blocked'

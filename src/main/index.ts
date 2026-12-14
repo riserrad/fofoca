@@ -227,6 +227,8 @@ wakeupCoordinator = new WakeupCoordinator({
 mcpBroker = new McpBroker({
   inboxStore,
   onWakeupRequested: (sessionId) => wakeupCoordinator.requestWakeup(sessionId),
+  getWakeupBlockedReason: (sessionId) =>
+    wakeupCoordinator.getSessionSummary(sessionId).wakeupBlockedReason,
   onInboxRead: (sessionId) => wakeupCoordinator.onInboxRead(sessionId),
   onEdgeActivity: (event) => sendToRenderer(IPC_CHANNELS.MCP_EDGE_ACTIVITY, event),
   onStateChanged: () => broadcastMcpState()

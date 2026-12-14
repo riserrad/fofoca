@@ -99,7 +99,50 @@ export function computeNextUserInputDirty(currentDirty: boolean, data: string): 
   for (let i = 0; i < data.length; i++) {
     const code = data.charCodeAt(i)
     const ch = data[i]
-    if (ch === '\r' || ch === '\n' || code === 0x03 || code === 0x1b) {
+    if (code === 0x1b) {
+      if (i + 1 >= data.length) {
+        // Standalone Escape cancels/clears the current prompt
+        dirty = false
+        continue
+      }
+      const next = data[i + 1]
+      if (next === '[') {
+        // CSI sequence (focus \x1b[I, arrows \x1b[A, mouse \x1b[<...M, bracketed paste \x1b[200~)
+        i += 2
+        while (i < data.length) {
+          const c = data.charCodeAt(i)
+          if (c >= 0x40 && c <= 0x7e) {
+            break
+          }
+          i++
+        }
+        continue
+      }
+      if (next === 'O') {
+        // SS3 sequence (\x1bOA, \x1bOP, etc.)
+        i += 2
+        continue
+      }
+      if (next === ']') {
+        // OSC sequence terminated by BEL (\x07) or ST (\x1b\\)
+        i += 2
+        while (i < data.length) {
+          if (data.charCodeAt(i) === 0x07) {
+            break
+          }
+          if (data.charCodeAt(i) === 0x1b && data[i + 1] === '\\') {
+            i++
+            break
+          }
+          i++
+        }
+        continue
+      }
+      // Other 2-byte ESC sequence (e.g., Alt+key)
+      i++
+      continue
+    }
+    if (ch === '\r' || ch === '\n' || code === 0x03) {
       dirty = false
     } else if (code === 0x08 || code === 0x7f || (code >= 0x20 && code !== 0x7f)) {
       dirty = true
