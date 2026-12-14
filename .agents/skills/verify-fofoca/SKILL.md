@@ -31,6 +31,12 @@ This runs:
 
 ## 2. Native Binary Check (`electron` + `node-pty`)
 
+If Electron's binary was skipped during `npm install` (e.g., `ignore-scripts=true`) or `node-pty` helper permissions need verification:
+
+```bash
+npm run ensure-runtime
+```
+
 If dependencies changed or `node-pty` fails to load in Electron:
 
 ```bash
