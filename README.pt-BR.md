@@ -50,6 +50,8 @@ npm run dev
 ```
 
 > **Nota para Windows PowerShell**: Se a política de execução do PowerShell bloquear `npm.ps1`, execute com `npm.cmd` e `npx.cmd` (por exemplo, `npm.cmd run dev`).
+>
+> **Nota para macOS / Node 24+ e `ignore-scripts`**: `npm run rebuild-pty` e `npm run dev` executam automaticamente `npm run ensure-runtime` para verificar/baixar o binário do Electron (mesmo quando o `.npmrc` define `ignore-scripts=true` ou uma instalação anterior não extraiu o `electron`) e ajustar as permissões do `spawn-helper` do `node-pty` no macOS.
 
 ### Comandos de Verificação
 

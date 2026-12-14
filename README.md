@@ -50,6 +50,8 @@ npm run dev
 ```
 
 > **Windows PowerShell note**: If PowerShell script execution policy blocks `npm.ps1`, run commands with `npm.cmd` and `npx.cmd` (for example, `npm.cmd run dev`).
+>
+> **macOS / Node 24+ & `ignore-scripts` note**: `npm run rebuild-pty` and `npm run dev` automatically invoke `npm run ensure-runtime` to verify/download the Electron binary (even when `.npmrc` sets `ignore-scripts=true` or a previous install left `electron` unextracted) and ensure macOS `node-pty` `spawn-helper` permissions.
 
 ### Verification Commands
 

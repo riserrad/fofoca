@@ -20,7 +20,7 @@ Thank you for your interest in contributing to **Fofoca**!
    npm run dev
    ```
 
-> On Windows PowerShell, use `npm.cmd` / `npx.cmd` if `.ps1` execution policy is restricted.
+> On Windows PowerShell, use `npm.cmd` / `npx.cmd` if `.ps1` execution policy is restricted. If your `.npmrc` sets `ignore-scripts=true`, `npm run rebuild-pty` and `npm run dev` automatically invoke `npm run ensure-runtime` to fetch the Electron binary and ensure macOS `node-pty` helper permissions.
 
 ## Pull Request Workflow
 
