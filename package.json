@@ -21,9 +21,10 @@
   },
   "main": "./out/main/index.js",
   "scripts": {
-    "dev": "electron-vite dev",
+    "ensure-runtime": "node scripts/ensure-runtime.mjs",
+    "dev": "node scripts/ensure-runtime.mjs && electron-vite dev",
     "build": "electron-vite build",
-    "preview": "electron-vite preview",
+    "preview": "node scripts/ensure-runtime.mjs && electron-vite preview",
     "lint": "biome check .",
     "format": "biome format --write .",
     "typecheck:node": "tsc --noEmit -p tsconfig.node.json",
@@ -31,9 +32,9 @@
     "typecheck": "npm run typecheck:node && npm run typecheck:web",
     "test": "vitest run",
     "check": "npm run lint && npm run typecheck && npm test && npm run build",
-    "rebuild-pty": "electron-rebuild -f -w node-pty",
+    "rebuild-pty": "node scripts/ensure-runtime.mjs && electron-rebuild -f -w node-pty",
     "dist:win": "npm run build && electron-builder --win",
-    "dist:mac": "npm run build && electron-builder --mac",
+    "dist:mac": "node scripts/ensure-runtime.mjs --pty-only && npm run build && electron-builder --mac",
     "dist:linux": "npm run build && electron-builder --linux"
   },
   "dependencies": {
@@ -67,9 +68,14 @@
     "typescript": "^5.8.3",
     "vitest": "^3.2.1"
   },
+  "overrides": {
+    "yauzl": "^3.3.1"
+  },
   "allowScripts": {
     "electron@36.9.5": true,
+    "electron-winstaller@5.4.0": true,
     "esbuild@0.25.12": true,
+    "fsevents@2.3.3": true,
     "node-pty@1.1.0": true
   }
 }

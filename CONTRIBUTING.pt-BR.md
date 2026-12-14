@@ -20,7 +20,7 @@ Obrigado pelo interesse em contribuir com o **Fofoca**!
    npm run dev
    ```
 
-> No Windows PowerShell, use `npm.cmd` / `npx.cmd` caso a execução de scripts `.ps1` esteja bloqueada.
+> No Windows PowerShell, use `npm.cmd` / `npx.cmd` caso a execução de scripts `.ps1` esteja bloqueada. Se o seu `.npmrc` definir `ignore-scripts=true`, `npm run rebuild-pty` e `npm run dev` executam automaticamente `npm run ensure-runtime` para baixar o binário do Electron e garantir as permissões do helper do `node-pty` no macOS.
 
 ## Fluxo de Pull Request
 
