@@ -11,17 +11,31 @@ import type {
   TerminalSessionConfig
 } from '../../shared/types'
 import type { HarnessRegistry } from '../harnesses/registry'
+import type { McpLaunchContext } from '../harnesses/types'
 
 const FLUSH_INTERVAL_MS = 16
 const MAX_PENDING_BYTES = 32 * 1024
 const MAX_RING_BUFFER_CHARS = 64 * 1024
 const IDLE_TIMEOUT_MS = 1500
+const MAX_OSC_CARRY_CHARS = 64
+
+export type PtyWriteSource = 'user' | 'system'
+
+export interface PtyUserInputEvent {
+  sessionId: string
+  userInputDirty: boolean
+  lastUserWriteAt: number
+}
 
 interface ManagedPty {
   sessionId: string
   process: pty.IPty
   pid: number
   status: SessionStatus
+  needsInput: boolean
+  oscCarry: string
+  lastUserWriteAt: number
+  userInputDirty: boolean
   pendingChunks: string[]
   pendingLength: number
   flushTimer: NodeJS.Timeout | null
@@ -34,6 +48,64 @@ export interface PtyManagerCallbacks {
   onData: (event: PtyDataEvent) => void
   onStatus: (event: PtyStatusEvent) => void
   onExit: (event: PtyExitEvent) => void
+  onUserInput?: (event: PtyUserInputEvent) => void
+}
+
+/**
+ * Parses OSC 9;4 sequences (`\x1b]9;4;<code...>\x07` or `\x1b\\`) across chunk boundaries.
+ * Codes 2 (error), 3 (voice/indeterminate), and 4 (warning / Needs Input) set `needsInput = true`;
+ * code 0 resets `needsInput = false`.
+ */
+export function parseOsc94NeedsInput(
+  chunk: string,
+  carry = ''
+): { nextNeedsInput?: boolean; carry: string } {
+  const combined = carry + chunk
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: OSC 9;4 sequences intentionally start with ESC and end with BEL or ST
+  const oscRegex = /\x1b\]9;4;(\d+)(?:;[^\x07\x1b]*)?(?:\x07|\x1b\\)/g
+  let nextNeedsInput: boolean | undefined
+
+  let match: RegExpExecArray | null = oscRegex.exec(combined)
+  while (match !== null) {
+    const code = match[1]
+    if (code === '4' || code === '2' || code === '3') {
+      nextNeedsInput = true
+    } else if (code === '0') {
+      nextNeedsInput = false
+    }
+    match = oscRegex.exec(combined)
+  }
+
+  // Preserve an incomplete trailing ESC ] 9;4... sequence for the next chunk
+  let nextCarry = ''
+  const lastEsc = combined.lastIndexOf('\x1b')
+  if (lastEsc !== -1) {
+    const tail = combined.slice(lastEsc)
+    if (
+      tail.length <= MAX_OSC_CARRY_CHARS &&
+      !tail.includes('\x07') &&
+      !tail.slice(1).includes('\x1b\\') &&
+      ('\x1b]9;4;'.startsWith(tail) || tail.startsWith('\x1b]9;4;'))
+    ) {
+      nextCarry = tail
+    }
+  }
+
+  return { nextNeedsInput, carry: nextCarry }
+}
+
+export function computeNextUserInputDirty(currentDirty: boolean, data: string): boolean {
+  let dirty = currentDirty
+  for (let i = 0; i < data.length; i++) {
+    const code = data.charCodeAt(i)
+    const ch = data[i]
+    if (ch === '\r' || ch === '\n' || code === 0x03 || code === 0x1b) {
+      dirty = false
+    } else if (code === 0x08 || code === 0x7f || (code >= 0x20 && code !== 0x7f)) {
+      dirty = true
+    }
+  }
+  return dirty
 }
 
 function buildSanitizedEnv(extra: Record<string, string>): Record<string, string> {
@@ -74,7 +146,8 @@ export class PtyManager {
     config: TerminalSessionConfig,
     cols: number,
     rows: number,
-    capabilities?: SystemCapabilities
+    capabilities?: SystemCapabilities,
+    mcpContext?: McpLaunchContext
   ): { pid: number } {
     // Ensure any previous process for the same sessionId is cleaned up first
     this.kill(config.id)
@@ -82,7 +155,7 @@ export class PtyManager {
     const safeCols = Math.max(2, Math.floor(cols || 80))
     const safeRows = Math.max(1, Math.floor(rows || 24))
 
-    const spec = this.registry.buildLaunchSpec(config, process.platform, capabilities)
+    const spec = this.registry.buildLaunchSpec(config, process.platform, capabilities, mcpContext)
     const effectiveCwd = config.target.kind === 'native' ? resolveSafeNativeCwd(spec.cwd) : spec.cwd
 
     this.emitStatus({
@@ -115,6 +188,10 @@ export class PtyManager {
       process: ptyProcess,
       pid: ptyProcess.pid,
       status: 'idle',
+      needsInput: false,
+      oscCarry: '',
+      lastUserWriteAt: 0,
+      userInputDirty: false,
       pendingChunks: [],
       pendingLength: 0,
       flushTimer: null,
@@ -128,12 +205,21 @@ export class PtyManager {
     this.emitStatus({
       sessionId: config.id,
       status: 'idle',
+      needsInput: false,
       pid: ptyProcess.pid,
       lastActivityAt: Date.now()
     })
 
     ptyProcess.onData((chunk) => {
       if (managed.disposed) return
+
+      const osc = parseOsc94NeedsInput(chunk, managed.oscCarry)
+      managed.oscCarry = osc.carry
+      const needsInputChanged =
+        osc.nextNeedsInput !== undefined && osc.nextNeedsInput !== managed.needsInput
+      if (osc.nextNeedsInput !== undefined) {
+        managed.needsInput = osc.nextNeedsInput
+      }
 
       managed.ringBuffer += chunk
       if (managed.ringBuffer.length > MAX_RING_BUFFER_CHARS) {
@@ -153,7 +239,7 @@ export class PtyManager {
         }, FLUSH_INTERVAL_MS)
       }
 
-      this.markActivity(managed)
+      this.markActivity(managed, needsInputChanged)
     })
 
     ptyProcess.onExit(({ exitCode, signal }) => {
@@ -174,12 +260,25 @@ export class PtyManager {
     return { pid: ptyProcess.pid }
   }
 
-  write(sessionId: string, data: string): void {
+  write(sessionId: string, data: string, source: PtyWriteSource = 'user'): void {
     const managed = this.sessions.get(sessionId)
     if (!managed || managed.disposed) {
       return
     }
+    if (source === 'user') {
+      managed.lastUserWriteAt = Date.now()
+      managed.userInputDirty = computeNextUserInputDirty(managed.userInputDirty, data)
+      this.callbacks.onUserInput?.({
+        sessionId,
+        userInputDirty: managed.userInputDirty,
+        lastUserWriteAt: managed.lastUserWriteAt
+      })
+    }
     managed.process.write(data)
+  }
+
+  writeSystem(sessionId: string, data: string): void {
+    this.write(sessionId, data, 'system')
   }
 
   resize(sessionId: string, cols: number, rows: number): void {
@@ -233,13 +332,14 @@ export class PtyManager {
     })
   }
 
-  private markActivity(managed: ManagedPty): void {
+  private markActivity(managed: ManagedPty, forceEmit = false): void {
     const now = Date.now()
-    if (managed.status !== 'busy') {
+    if (managed.status !== 'busy' || forceEmit) {
       managed.status = 'busy'
       this.emitStatus({
         sessionId: managed.sessionId,
         status: 'busy',
+        needsInput: managed.needsInput,
         pid: managed.pid,
         lastActivityAt: now
       })
@@ -256,6 +356,7 @@ export class PtyManager {
       this.emitStatus({
         sessionId: managed.sessionId,
         status: 'idle',
+        needsInput: managed.needsInput,
         pid: managed.pid,
         lastActivityAt: Date.now()
       })
