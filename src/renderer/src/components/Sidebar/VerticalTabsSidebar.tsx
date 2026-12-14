@@ -1,3 +1,4 @@
+import { StatusDot } from '@renderer/components/shared/StatusDot'
 import { useT } from '@renderer/i18n'
 import { type SessionRuntime, useWorkspaceStore } from '@renderer/store/useWorkspaceStore'
 import type { SessionStatus, TerminalSessionConfig } from '@shared/types'
@@ -5,6 +6,8 @@ import {
   Bot,
   LayoutGrid,
   ListTree,
+  PanelLeftClose,
+  PanelLeftOpen,
   Play,
   Plus,
   RotateCw,
@@ -14,6 +17,8 @@ import {
 import type React from 'react'
 import { useMemo, useRef, useState } from 'react'
 
+const SESSION_DRAG_MIME = 'application/fofoca-session-id'
+
 function shortenPath(cwd: string): string {
   if (!cwd) return '~'
   const normalized = cwd.replace(/\\/g, '/')
@@ -22,67 +27,18 @@ function shortenPath(cwd: string): string {
   return `…/${parts.slice(-2).join('/')}`
 }
 
-function StatusDot({
-  status,
-  exitCode
-}: {
-  status: SessionStatus
-  exitCode?: number
-}): React.JSX.Element {
-  const { t } = useT()
-
-  if (status === 'busy') {
-    return (
-      <span className="relative flex h-2.5 w-2.5 shrink-0" title={t('status.busy')}>
-        <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-amber-400 opacity-75" />
-        <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-amber-400" />
-      </span>
-    )
-  }
-  if (status === 'idle') {
-    return (
-      <span
-        className="inline-flex h-2.5 w-2.5 shrink-0 rounded-full bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.45)]"
-        title={t('status.idle')}
-      />
-    )
-  }
-  if (status === 'starting') {
-    return (
-      <span
-        className="inline-flex h-2.5 w-2.5 shrink-0 animate-pulse rounded-full bg-sky-400"
-        title={t('status.starting')}
-      />
-    )
-  }
-  if (status === 'error' || (exitCode !== undefined && exitCode !== 0)) {
-    return (
-      <span
-        className="inline-flex h-2.5 w-2.5 shrink-0 rounded-full bg-rose-500"
-        title={
-          status === 'error' ? t('status.error') : t('status.exitedCode', { code: exitCode ?? 1 })
-        }
-      />
-    )
-  }
-  return (
-    <span
-      className="inline-flex h-2.5 w-2.5 shrink-0 rounded-full bg-slate-600"
-      title={t('status.stopped')}
-    />
-  )
-}
-
 interface TabItemProps {
   session: TerminalSessionConfig
   runtime?: SessionRuntime
   index: number
   isActive: boolean
+  viewMode: 'tabs' | 'canvas'
   onSelect: () => void
+  onAddToCanvas: () => void
   onStartOrRestart: () => void
   onRemove: () => void
   onRename: (name: string) => void
-  onDragStart: (index: number) => void
+  onDragStart: (e: React.DragEvent, index: number) => void
   onDragOver: (e: React.DragEvent, index: number) => void
   onDrop: (index: number) => void
   isDragTarget: boolean
@@ -93,7 +49,9 @@ function TabItem({
   runtime,
   index,
   isActive,
+  viewMode,
   onSelect,
+  onAddToCanvas,
   onStartOrRestart,
   onRemove,
   onRename,
@@ -107,6 +65,7 @@ function TabItem({
   const [draftName, setDraftName] = useState(session.name)
   const status: SessionStatus = runtime?.status ?? 'exited'
   const isStopped = status === 'exited' || status === 'error'
+  const inCanvas = Boolean(session.inCanvas)
 
   const commitRename = (): void => {
     setEditing(false)
@@ -120,10 +79,17 @@ function TabItem({
   return (
     <div
       draggable={!editing}
-      onDragStart={() => onDragStart(index)}
+      onDragStart={(e) => onDragStart(e, index)}
       onDragOver={(e) => onDragOver(e, index)}
       onDrop={() => onDrop(index)}
       onClick={onSelect}
+      title={
+        viewMode === 'canvas' && !inCanvas
+          ? t('sidebar.dragToCanvasHint')
+          : viewMode === 'canvas' && inCanvas
+            ? t('sidebar.focusOnCanvasTooltip')
+            : undefined
+      }
       className={`group relative flex cursor-pointer items-start gap-2.5 rounded-lg border px-2.5 py-2 transition-colors ${
         isActive
           ? 'border-slate-700/90 bg-slate-800/85 text-slate-100 shadow-sm'
@@ -202,6 +168,15 @@ function TabItem({
               WSL: {session.target.distro}
             </span>
           )}
+
+          {inCanvas && (
+            <span
+              className="inline-flex items-center gap-0.5 rounded bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-medium text-emerald-300"
+              title={t('sidebar.onCanvasBadgeTooltip')}
+            >
+              <LayoutGrid className="h-2.5 w-2.5" />
+            </span>
+          )}
         </div>
 
         <div className="mt-1 truncate font-mono text-[10px] text-slate-500" title={session.cwd}>
@@ -214,6 +189,16 @@ function TabItem({
         className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100"
         onClick={(e) => e.stopPropagation()}
       >
+        {viewMode === 'canvas' && !inCanvas && (
+          <button
+            type="button"
+            onClick={onAddToCanvas}
+            title={t('sidebar.addToCanvas')}
+            className="rounded p-1 text-sky-400 hover:bg-sky-500/20 hover:text-sky-300"
+          >
+            <Plus className="h-3 w-3" />
+          </button>
+        )}
         <button
           type="button"
           onClick={onStartOrRestart}
@@ -240,8 +225,15 @@ export function VerticalTabsSidebar(): React.JSX.Element {
   const sessions = useWorkspaceStore((s) => s.sessions)
   const runtimeById = useWorkspaceStore((s) => s.runtimeById)
   const activeSessionId = useWorkspaceStore((s) => s.activeSessionId)
+  const viewMode = useWorkspaceStore((s) => s.viewMode)
+  const sidebarCollapsed = useWorkspaceStore((s) => s.sidebarCollapsed)
+
+  const setViewMode = useWorkspaceStore((s) => s.setViewMode)
+  const toggleSidebar = useWorkspaceStore((s) => s.toggleSidebar)
   const openLauncher = useWorkspaceStore((s) => s.openLauncher)
   const setActiveSession = useWorkspaceStore((s) => s.setActiveSession)
+  const addSessionToCanvas = useWorkspaceStore((s) => s.addSessionToCanvas)
+  const requestCanvasFocus = useWorkspaceStore((s) => s.requestCanvasFocus)
   const startSession = useWorkspaceStore((s) => s.startSession)
   const restartSession = useWorkspaceStore((s) => s.restartSession)
   const startAllStoppedSessions = useWorkspaceStore((s) => s.startAllStoppedSessions)
@@ -253,6 +245,8 @@ export function VerticalTabsSidebar(): React.JSX.Element {
   const [dragIndex, setDragIndex] = useState<number | null>(null)
   const [dragTarget, setDragTarget] = useState<number | null>(null)
   const resizingRef = useRef(false)
+
+  const canvasCount = useMemo(() => sessions.filter((s) => s.inCanvas).length, [sessions])
 
   const stoppedCount = useMemo(
     () =>
@@ -285,6 +279,93 @@ export function VerticalTabsSidebar(): React.JSX.Element {
     window.addEventListener('mouseup', onUp)
   }
 
+  if (sidebarCollapsed) {
+    return (
+      <aside className="flex h-full w-11 shrink-0 flex-col items-center justify-between border-r border-slate-800/90 bg-[#111622] py-2.5 select-none">
+        <div className="flex flex-col items-center gap-2">
+          <button
+            type="button"
+            onClick={toggleSidebar}
+            title={t('sidebar.expandSidebar')}
+            className="rounded-md p-1.5 text-slate-400 transition hover:bg-slate-800 hover:text-slate-100"
+          >
+            <PanelLeftOpen className="h-4 w-4" />
+          </button>
+
+          <div className="my-0.5 h-px w-6 bg-slate-800" />
+
+          <button
+            type="button"
+            onClick={() => setViewMode('tabs')}
+            title={t('sidebar.modeTabs')}
+            className={`rounded-md p-1.5 transition ${
+              viewMode === 'tabs'
+                ? 'bg-slate-800 text-sky-400'
+                : 'text-slate-500 hover:bg-slate-800/60 hover:text-slate-200'
+            }`}
+          >
+            <ListTree className="h-4 w-4" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setViewMode('canvas')}
+            title={t('sidebar.modeCanvasTooltip')}
+            className={`rounded-md p-1.5 transition ${
+              viewMode === 'canvas'
+                ? 'bg-slate-800 text-sky-400'
+                : 'text-slate-500 hover:bg-slate-800/60 hover:text-slate-200'
+            }`}
+          >
+            <LayoutGrid className="h-4 w-4" />
+          </button>
+
+          <div className="my-0.5 h-px w-6 bg-slate-800" />
+
+          <button
+            type="button"
+            onClick={() => openLauncher('antigravity', { addToCanvas: viewMode === 'canvas' })}
+            title={t('sidebar.newAntigravityTooltip')}
+            className="rounded-md bg-sky-500 p-1.5 text-slate-950 transition hover:bg-sky-400"
+          >
+            <Plus className="h-3.5 w-3.5" />
+          </button>
+        </div>
+
+        {/* Compact session dots */}
+        <div className="flex flex-1 flex-col items-center gap-1.5 overflow-y-auto py-3">
+          {sessions.map((session) => {
+            const isActive = session.id === activeSessionId
+            return (
+              <button
+                key={session.id}
+                type="button"
+                title={session.name}
+                onClick={() => {
+                  if (viewMode === 'canvas' && session.inCanvas) {
+                    requestCanvasFocus(session.id)
+                  } else {
+                    setActiveSession(session.id)
+                  }
+                }}
+                className={`flex h-6 w-6 items-center justify-center rounded-md border transition ${
+                  isActive
+                    ? 'border-sky-500/70 bg-slate-800'
+                    : 'border-transparent hover:border-slate-700 hover:bg-slate-800/50'
+                }`}
+              >
+                <span
+                  className="h-2.5 w-2.5 rounded-full"
+                  style={{ backgroundColor: session.color }}
+                />
+              </button>
+            )
+          })}
+        </div>
+      </aside>
+    )
+  }
+
   return (
     <aside
       style={{ width }}
@@ -302,7 +383,7 @@ export function VerticalTabsSidebar(): React.JSX.Element {
         <div className="flex items-center gap-1">
           <button
             type="button"
-            onClick={() => openLauncher('shell')}
+            onClick={() => openLauncher('shell', { addToCanvas: viewMode === 'canvas' })}
             title={t('sidebar.newShellTooltip')}
             className="rounded-md border border-slate-700/70 bg-slate-800/70 p-1.5 text-slate-300 transition hover:border-slate-600 hover:bg-slate-700/80 hover:text-white"
           >
@@ -310,35 +391,56 @@ export function VerticalTabsSidebar(): React.JSX.Element {
           </button>
           <button
             type="button"
-            onClick={() => openLauncher('antigravity')}
+            onClick={() => openLauncher('antigravity', { addToCanvas: viewMode === 'canvas' })}
             title={t('sidebar.newAntigravityTooltip')}
             className="flex items-center gap-1 rounded-md bg-sky-500 px-2 py-1 text-xs font-medium text-slate-950 transition hover:bg-sky-400"
           >
             <Plus className="h-3.5 w-3.5" />
             <span>{t('sidebar.newButton')}</span>
           </button>
+          <button
+            type="button"
+            onClick={toggleSidebar}
+            title={t('sidebar.collapseSidebar')}
+            className="rounded-md p-1.5 text-slate-400 transition hover:bg-slate-800 hover:text-slate-100"
+          >
+            <PanelLeftClose className="h-3.5 w-3.5" />
+          </button>
         </div>
       </div>
 
-      {/* View Mode Switcher (MVP: Vertical Tabs active; Canvas prepared for Phase 2) */}
+      {/* View Mode Switcher */}
       <div className="border-b border-slate-800/70 px-3 py-2">
         <div className="grid grid-cols-2 gap-1 rounded-lg bg-[#0b0e14] p-1 ring-1 ring-slate-800/80">
           <button
             type="button"
-            className="flex items-center justify-center gap-1.5 rounded-md bg-slate-800 px-2 py-1 text-[11px] font-medium text-slate-100 shadow-sm"
+            onClick={() => setViewMode('tabs')}
+            className={`flex items-center justify-center gap-1.5 rounded-md px-2 py-1 text-[11px] font-medium transition ${
+              viewMode === 'tabs'
+                ? 'bg-slate-800 text-slate-100 shadow-sm'
+                : 'text-slate-400 hover:text-slate-200'
+            }`}
           >
-            <ListTree className="h-3 w-3 text-sky-400" />
+            <ListTree className={`h-3 w-3 ${viewMode === 'tabs' ? 'text-sky-400' : ''}`} />
             <span>{t('sidebar.modeTabs')}</span>
           </button>
           <button
             type="button"
-            disabled
+            onClick={() => setViewMode('canvas')}
             title={t('sidebar.modeCanvasTooltip')}
-            className="flex cursor-not-allowed items-center justify-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium text-slate-500"
+            className={`flex items-center justify-center gap-1.5 rounded-md px-2 py-1 text-[11px] font-medium transition ${
+              viewMode === 'canvas'
+                ? 'bg-slate-800 text-slate-100 shadow-sm'
+                : 'text-slate-400 hover:text-slate-200'
+            }`}
           >
-            <LayoutGrid className="h-3 w-3" />
+            <LayoutGrid className={`h-3 w-3 ${viewMode === 'canvas' ? 'text-sky-400' : ''}`} />
             <span>{t('sidebar.modeCanvas')}</span>
-            <span className="rounded bg-slate-800 px-1 text-[9px] text-slate-500">F2</span>
+            {canvasCount > 0 && (
+              <span className="rounded bg-sky-500/20 px-1 text-[9px] text-sky-300">
+                {canvasCount}
+              </span>
+            )}
           </button>
         </div>
       </div>
@@ -381,13 +483,25 @@ export function VerticalTabsSidebar(): React.JSX.Element {
                 runtime={rt}
                 index={index}
                 isActive={session.id === activeSessionId}
-                onSelect={() => setActiveSession(session.id)}
+                viewMode={viewMode}
+                onSelect={() => {
+                  if (viewMode === 'canvas' && session.inCanvas) {
+                    requestCanvasFocus(session.id)
+                  } else {
+                    setActiveSession(session.id)
+                  }
+                }}
+                onAddToCanvas={() => addSessionToCanvas(session.id)}
                 onStartOrRestart={() =>
                   void (isStopped ? startSession(session.id) : restartSession(session.id))
                 }
                 onRemove={() => void removeSession(session.id)}
                 onRename={(name) => renameSession(session.id, name)}
-                onDragStart={(idx) => setDragIndex(idx)}
+                onDragStart={(e, idx) => {
+                  setDragIndex(idx)
+                  e.dataTransfer.setData(SESSION_DRAG_MIME, session.id)
+                  e.dataTransfer.effectAllowed = 'copyMove'
+                }}
                 onDragOver={(e, idx) => {
                   e.preventDefault()
                   if (dragTarget !== idx) setDragTarget(idx)

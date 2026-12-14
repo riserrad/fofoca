@@ -4,7 +4,7 @@
 
 **Fofoca** is a cross-platform desktop multi-terminal orchestrator designed to run and coordinate multiple AI CLI harnesses (Antigravity CLI, Claude Code, Copilot CLI, and more) side by side.
 
-> **Status**: Phase 1 (MVP) is live — multi-terminal desktop app with persistent vertical tabs, Antigravity CLI (`agy`) launcher, native shells, WSL support, and bilingual UI (`en-US` / `pt-BR`).
+> **Status**: Phase 2 (Interactive Canvas) is live — switch between persistent Vertical Tabs and an interactive Node Canvas with live terminal cards and unidirectional/bidirectional agent wiring, alongside the Antigravity CLI (`agy`) launcher, WSL support, and bilingual UI (`en-US` / `pt-BR`).
 
 ---
 
@@ -13,14 +13,15 @@
 | Phase                                | Scope                                                                                                                                                                                                            | Status          |
 | :----------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :-------------- |
 | **Phase 1 — MVP**                    | Multi-terminal desktop app (Windows, macOS, Linux + WSL) with vertical tabs, live activity status (`busy`/`idle`/`exited`), Antigravity CLI launcher, and workspace persistence.                                 | **Implemented** |
-| **Phase 2 — Infinite Canvas**        | Switch seamlessly between Vertical Tabs and an interactive Node Canvas (`@xyflow/react`) where live terminals are draggable/resizable cards connected by visual communication edges.                             | Planned         |
+| **Phase 2 — Infinite Canvas**        | Switch seamlessly between Vertical Tabs and an interactive Node Canvas (`@xyflow/react`) where live terminals are draggable/resizable cards connected by visual communication edges.                             | **Implemented** |
 | **Phase 3 — Inter-Harness Protocol** | Embedded local **Fofoca MCP Broker**, ephemeral per-agent config injection, edge-scoped peer discovery/messaging, wake-up protocol for idle TUIs, and additional adapters (Claude Code, Copilot CLI, Codex CLI). | Planned         |
 
 ---
 
-## Key Features (MVP)
+## Key Features
 
 - **Persistent Vertical Tabs**: Launch multiple Antigravity CLI (`agy`) instances and native/WSL shells side by side; switch tabs without losing TUI screen state or scrollback.
+- **Interactive Canvas (`@xyflow/react`)**: Add existing instances (via picker or sidebar drag-and-drop) or create new ones directly on the Canvas, resize/collapse live interactive terminal cards, and wire instances with unidirectional (`A → B`) or bidirectional (`A ↔ B`) edges.
 - **Dedicated Antigravity Launcher**: Automatically detects `agy` and queries `agy models`, exposes `--mode`, `--effort`, `--prompt-interactive`, `--add-dir`, `--continue`, `--sandbox`, `--dangerously-skip-permissions`, and renders a live command preview.
 - **Cross-Platform & WSL Ready**: Uses ConPTY on Windows, POSIX PTY on macOS/Linux (with login-shell `PATH` resolution), and `wsl.exe` distro detection on Windows.
 - **High-Fidelity Terminal**: Powered by `@xterm/xterm` (TrueColor, Unicode 11, clickable links, in-terminal search, WebGL with automatic canvas fallback) and IPC output batching.

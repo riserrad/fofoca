@@ -7,13 +7,21 @@ export function StatusBar(): React.JSX.Element {
   const { t, locale } = useT()
   const capabilities = useWorkspaceStore((s) => s.capabilities)
   const sessions = useWorkspaceStore((s) => s.sessions)
+  const edges = useWorkspaceStore((s) => s.edges)
+  const viewMode = useWorkspaceStore((s) => s.viewMode)
   const runtimeById = useWorkspaceStore((s) => s.runtimeById)
   const setLocale = useWorkspaceStore((s) => s.setLocale)
 
   const counts = useMemo(() => {
     let running = 0
     let busy = 0
+    let inCanvas = 0
+    const canvasIds = new Set<string>()
     for (const s of sessions) {
+      if (s.inCanvas) {
+        inCanvas++
+        canvasIds.add(s.id)
+      }
       const st = runtimeById[s.id]?.status
       if (st === 'busy') {
         running++
@@ -22,8 +30,11 @@ export function StatusBar(): React.JSX.Element {
         running++
       }
     }
-    return { total: sessions.length, running, busy }
-  }, [sessions, runtimeById])
+    const canvasEdges = edges.filter(
+      (e) => canvasIds.has(e.sourceId) && canvasIds.has(e.targetId)
+    ).length
+    return { total: sessions.length, running, busy, inCanvas, canvasEdges }
+  }, [sessions, edges, runtimeById])
 
   const modKey = capabilities?.platform === 'darwin' ? 'Cmd' : 'Ctrl'
 
@@ -39,6 +50,17 @@ export function StatusBar(): React.JSX.Element {
             <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-amber-400" />
             {t('statusbar.runningCount', { count: counts.busy })}
           </span>
+        )}
+        {viewMode === 'canvas' && (
+          <>
+            <span className="hidden text-slate-600 sm:inline">|</span>
+            <span className="hidden text-sky-300 sm:inline">
+              {t('canvas.statsSummary', {
+                nodes: counts.inCanvas,
+                edges: counts.canvasEdges
+              })}
+            </span>
+          </>
         )}
         <span className="hidden text-slate-600 sm:inline">|</span>
         <span className="hidden sm:inline">

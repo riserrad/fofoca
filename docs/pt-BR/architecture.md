@@ -8,14 +8,19 @@ O Fofoca separa a orquestração de sistema operacional/PTY (Main Process), a po
 
 ```mermaid
 flowchart TB
-    subgraph Renderer["Renderer Process (React + Zustand + xterm.js)"]
+    subgraph Renderer["Renderer Process (React + Zustand + xterm.js + React Flow)"]
         Sidebar["VerticalTabsSidebar"]
         Launcher["NewInstanceModal"]
-        Stage["TerminalPane Stage (instâncias montadas)"]
+        Stage["TerminalPane Stage (Modo Abas)"]
+        Canvas["CanvasView (@xyflow/react)"]
+        RegistryTerm["terminal-registry.ts (host xterm.js único por sessão)"]
         Store["useWorkspaceStore"]
         Sidebar --> Store
         Launcher --> Store
         Store --> Stage
+        Store --> Canvas
+        Stage --> RegistryTerm
+        Canvas --> RegistryTerm
     end
 
     subgraph Preload["Preload (contextIsolation: true)"]
@@ -52,6 +57,9 @@ flowchart TB
 - **HarnessRegistry (`src/main/harnesses/`)**:
   - Abstrai como cada CLI de IA ou shell monta sua `LaunchSpec` (`file`, `args`, `cwd`, `env`, `displayCommand`) em alvos nativos e no WSL do Windows.
 
-- **Terminal Stage (`src/renderer/src/components/Terminal/TerminalPane.tsx`)**:
-  - Mantém todas as instâncias `<TerminalPane />` montadas (alternando visibilidade via CSS) para que TUIs em segundo plano como o `agy` preservem estado de tela e histórico.
+- **Terminal Stage e Registry (`src/renderer/src/components/Terminal/terminal-registry.ts`, `TerminalPane.tsx`)**:
+  - Mantém uma única instância `@xterm/xterm` por `sessionId` e move seu host DOM de forma transparente entre `TerminalPane` (modo Abas) e `TerminalNode` (modo Canvas) sem desmontar nem perder estado de TUI ou histórico.
   - Usa `@xterm/addon-webgl` com fallback automático para o renderizador canvas padrão se o WebGL falhar ou perder contexto.
+
+- **Canvas Interativo (`src/renderer/src/components/Canvas/CanvasView.tsx`)**:
+  - Construído sobre `@xyflow/react` com cards opt-in (arrastáveis, redimensionáveis e colapsáveis), terminais vivos interativos, minimapa/zoom e conexões `AgentEdge` unidirecionais e bidirecionais persistidas no `WorkspaceStorage`.

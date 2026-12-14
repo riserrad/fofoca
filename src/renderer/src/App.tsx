@@ -1,6 +1,7 @@
 import { Bot, Plus, Terminal as TerminalIcon } from 'lucide-react'
 import type React from 'react'
 import { useEffect } from 'react'
+import { CanvasView } from './components/Canvas/CanvasView'
 import { NewInstanceModal } from './components/Launcher/NewInstanceModal'
 import { VerticalTabsSidebar } from './components/Sidebar/VerticalTabsSidebar'
 import { StatusBar } from './components/StatusBar/StatusBar'
@@ -12,6 +13,7 @@ export function App(): React.JSX.Element {
   const { t } = useT()
   const hydrated = useWorkspaceStore((s) => s.hydrated)
   const sessions = useWorkspaceStore((s) => s.sessions)
+  const viewMode = useWorkspaceStore((s) => s.viewMode)
   const activeSessionId = useWorkspaceStore((s) => s.activeSessionId)
   const launcherOpen = useWorkspaceStore((s) => s.launcherOpen)
   const hydrate = useWorkspaceStore((s) => s.hydrate)
@@ -19,6 +21,7 @@ export function App(): React.JSX.Element {
   const removeSession = useWorkspaceStore((s) => s.removeSession)
   const cycleActiveSession = useWorkspaceStore((s) => s.cycleActiveSession)
   const activateSessionByIndex = useWorkspaceStore((s) => s.activateSessionByIndex)
+  const requestCanvasFocus = useWorkspaceStore((s) => s.requestCanvasFocus)
   const applyPtyStatus = useWorkspaceStore((s) => s.applyPtyStatus)
   const applyPtyExit = useWorkspaceStore((s) => s.applyPtyExit)
 
@@ -50,14 +53,14 @@ export function App(): React.JSX.Element {
 
       if (mod && !e.shiftKey && key === 'n') {
         e.preventDefault()
-        openLauncher('antigravity')
+        openLauncher('antigravity', { addToCanvas: viewMode === 'canvas' })
         return
       }
 
       if (launcherOpen) return
 
       if (mod && !e.shiftKey && key === 'w') {
-        if (activeSessionId) {
+        if (viewMode === 'tabs' && activeSessionId) {
           e.preventDefault()
           void removeSession(activeSessionId)
         }
@@ -66,13 +69,23 @@ export function App(): React.JSX.Element {
 
       if (mod && !e.shiftKey && /^[1-9]$/.test(key)) {
         e.preventDefault()
-        activateSessionByIndex(Number(key) - 1)
+        const idx = Number(key) - 1
+        activateSessionByIndex(idx)
+        const target = sessions[idx]
+        if (viewMode === 'canvas' && target?.inCanvas) {
+          requestCanvasFocus(target.id)
+        }
         return
       }
 
       if (e.ctrlKey && e.key === 'Tab') {
         e.preventDefault()
         cycleActiveSession(e.shiftKey ? -1 : 1)
+        const nextActive = useWorkspaceStore.getState().activeSessionId
+        const target = sessions.find((s) => s.id === nextActive)
+        if (viewMode === 'canvas' && target?.inCanvas) {
+          requestCanvasFocus(target.id)
+        }
       }
     }
 
@@ -80,11 +93,14 @@ export function App(): React.JSX.Element {
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [
     launcherOpen,
+    viewMode,
+    sessions,
     activeSessionId,
     openLauncher,
     removeSession,
     activateSessionByIndex,
-    cycleActiveSession
+    cycleActiveSession,
+    requestCanvasFocus
   ])
 
   return (
@@ -97,6 +113,8 @@ export function App(): React.JSX.Element {
             <div className="flex h-full items-center justify-center text-xs text-slate-500">
               {t('app.loading')}
             </div>
+          ) : viewMode === 'canvas' ? (
+            <CanvasView />
           ) : sessions.length === 0 ? (
             <div className="flex h-full flex-col items-center justify-center px-6 text-center">
               <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-sky-500/15 text-sky-400 ring-1 ring-sky-500/30">
@@ -133,7 +151,7 @@ export function App(): React.JSX.Element {
               <TerminalPane
                 key={session.id}
                 session={session}
-                isActive={session.id === activeSessionId}
+                isActive={viewMode === 'tabs' && session.id === activeSessionId}
               />
             ))
           )}

@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "@xterm/xterm/css/xterm.css";
+@import "@xyflow/react/dist/style.css";
 
 :root {
   color-scheme: dark;
@@ -43,4 +44,81 @@ body,
 
 .xterm-viewport {
   overflow-y: auto !important;
+}
+
+/* React Flow dark theme & directional wire animation */
+.react-flow {
+  --xy-background-color-default: #0b0e14;
+  --xy-edge-stroke-default: #38bdf8;
+  --xy-node-border-default: none;
+  --xy-node-boxshadow-selected-default: none;
+}
+
+.react-flow__node-terminal {
+  background: transparent;
+  border: none;
+  padding: 0;
+}
+
+.react-flow__edgelabel-renderer {
+  z-index: 2000 !important;
+}
+
+.react-flow__resize-control {
+  z-index: 15;
+}
+
+/* Hide midpoint resize handles so they never collide with the 4 midpoint connection ports */
+.react-flow__resize-control.handle.top:not(.left):not(.right),
+.react-flow__resize-control.handle.bottom:not(.left):not(.right),
+.react-flow__resize-control.handle.left:not(.top):not(.bottom),
+.react-flow__resize-control.handle.right:not(.top):not(.bottom) {
+  display: none;
+}
+
+.react-flow__handle.fofoca-port-handle {
+  width: 12px;
+  height: 12px;
+  z-index: 30;
+  border: 2px solid #64748b;
+  background-color: #0b0e14;
+  box-shadow: 0 0 0 2px rgba(11, 14, 20, 0.9);
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease,
+    box-shadow 120ms ease;
+}
+
+.react-flow__handle.fofoca-port-handle:hover,
+.react-flow__handle.fofoca-port-handle.connectingfrom,
+.react-flow__handle.fofoca-port-handle.connectingto {
+  border-color: #38bdf8;
+  background-color: #38bdf8;
+  box-shadow: 0 0 0 4px rgba(56, 189, 248, 0.28);
+}
+
+.react-flow__minimap {
+  border-radius: 10px;
+  overflow: hidden;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+}
+
+.react-flow__connection-path {
+  stroke: #38bdf8;
+  stroke-width: 2;
+  stroke-dasharray: 5 4;
+}
+
+@keyframes fofoca-edge-flow {
+  from {
+    stroke-dashoffset: 18;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.fofoca-edge-animated {
+  stroke-dasharray: 6 4;
+  animation: fofoca-edge-flow 0.9s linear infinite;
 }
