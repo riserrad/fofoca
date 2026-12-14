@@ -12,6 +12,7 @@ import {
   type OnMoveEnd,
   type OnNodeDrag,
   type OnNodesChange,
+  type OnReconnect,
   ReactFlow,
   ReactFlowProvider,
   useReactFlow
@@ -41,6 +42,7 @@ function CanvasInner(): React.JSX.Element {
   const canvasFocusRequest = useWorkspaceStore((s) => s.canvasFocusRequest)
 
   const connectEdge = useWorkspaceStore((s) => s.connectEdge)
+  const reconnectEdge = useWorkspaceStore((s) => s.reconnectEdge)
   const removeEdge = useWorkspaceStore((s) => s.removeEdge)
   const updateSessionCanvasRect = useWorkspaceStore((s) => s.updateSessionCanvasRect)
   const setCanvasViewport = useWorkspaceStore((s) => s.setCanvasViewport)
@@ -125,7 +127,8 @@ function CanvasInner(): React.JSX.Element {
           direction: e.direction,
           label: e.label,
           sourceName: sessionMap.get(e.sourceId)?.name ?? '',
-          targetName: sessionMap.get(e.targetId)?.name ?? ''
+          targetName: sessionMap.get(e.targetId)?.name ?? '',
+          onSelect: (edgeId) => setSelectedEdgeId(edgeId)
         }
       }))
   }, [edges, canvasSessions, selectedEdgeId])
@@ -164,6 +167,20 @@ function CanvasInner(): React.JSX.Element {
       )
     },
     [connectEdge]
+  )
+
+  const handleReconnect: OnReconnect<AgentConnectionFlowEdge> = useCallback(
+    (oldEdge, newConnection) => {
+      if (!newConnection.source || !newConnection.target) return
+      reconnectEdge(
+        oldEdge.id,
+        newConnection.source,
+        newConnection.target,
+        newConnection.sourceHandle ?? undefined,
+        newConnection.targetHandle ?? undefined
+      )
+    },
+    [reconnectEdge]
   )
 
   const handleNodeDragStop: OnNodeDrag<TerminalFlowNode> = useCallback(
@@ -246,6 +263,8 @@ function CanvasInner(): React.JSX.Element {
         onNodesChange={onNodesChange}
         onEdgesChange={onEdgesChange}
         onConnect={handleConnect}
+        onReconnect={handleReconnect}
+        edgesReconnectable={true}
         onNodeDragStop={handleNodeDragStop}
         onEdgesDelete={handleEdgesDelete}
         onMoveEnd={handleMoveEnd}

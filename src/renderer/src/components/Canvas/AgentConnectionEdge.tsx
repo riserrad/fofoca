@@ -16,6 +16,7 @@ export type AgentConnectionEdgeData = {
   label?: string
   sourceName: string
   targetName: string
+  onSelect?: (edgeId: string) => void
 }
 
 export type AgentConnectionFlowEdge = Edge<AgentConnectionEdgeData, 'agentConnection'>
@@ -55,6 +56,14 @@ export function AgentConnectionEdge({
     targetY,
     targetPosition
   })
+
+  // Align left/right direction buttons with physical left-to-right visual order on screen
+  const sourceIsFirst = Math.abs(sourceX - targetX) >= 16 ? sourceX <= targetX : sourceY <= targetY
+  const firstName = sourceIsFirst ? sourceName : targetName
+  const secondName = sourceIsFirst ? targetName : sourceName
+
+  const isRightActive = !isBidirectional && sourceIsFirst
+  const isLeftActive = !isBidirectional && !sourceIsFirst
 
   const strokeColor = isBidirectional ? '#34d399' : '#38bdf8'
   const markerEnd = isBidirectional ? 'url(#fofoca-arrow-bi)' : 'url(#fofoca-arrow-uni)'
@@ -102,11 +111,15 @@ export function AgentConnectionEdge({
           {selected ? (
             <div
               onMouseDown={(e) => e.stopPropagation()}
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={(e) => e.stopPropagation()}
               className="flex flex-col gap-1.5 rounded-lg border border-slate-700 bg-[#111622]/95 p-2 shadow-2xl backdrop-blur-sm"
             >
               <div className="flex items-center justify-between gap-2 text-[10px] font-medium text-slate-300">
                 <span className="max-w-[180px] truncate">
-                  {sourceName} {isBidirectional ? '↔' : '→'} {targetName}
+                  {isBidirectional
+                    ? `${firstName} ↔ ${secondName}`
+                    : `${sourceName} → ${targetName}`}
                 </span>
                 <button
                   type="button"
@@ -121,12 +134,12 @@ export function AgentConnectionEdge({
               <div className="flex items-center gap-1">
                 <button
                   type="button"
-                  onClick={() => setEdgeDirection(id, 'forward')}
-                  title={t('canvas.edgeForwardTooltip')}
+                  onClick={() => setEdgeDirection(id, sourceIsFirst ? 'forward' : 'reverse')}
+                  title={t('canvas.edgeForwardTooltip', { from: firstName, to: secondName })}
                   className={`flex flex-1 items-center justify-center gap-1 rounded px-2 py-1 text-[10px] font-medium transition ${
-                    !isBidirectional
+                    isRightActive
                       ? 'bg-sky-500/25 text-sky-200 ring-1 ring-sky-500/60'
-                      : 'bg-slate-800/80 text-slate-400 hover:text-slate-200'
+                      : 'bg-slate-800/80 text-slate-400 hover:bg-slate-700 hover:text-slate-200'
                   }`}
                 >
                   <ArrowRight className="h-3 w-3" />
@@ -135,11 +148,14 @@ export function AgentConnectionEdge({
                 <button
                   type="button"
                   onClick={() => setEdgeDirection(id, 'bidirectional')}
-                  title={t('canvas.edgeBidirectionalTooltip')}
+                  title={t('canvas.edgeBidirectionalTooltip', {
+                    from: firstName,
+                    to: secondName
+                  })}
                   className={`flex flex-1 items-center justify-center gap-1 rounded px-2 py-1 text-[10px] font-medium transition ${
                     isBidirectional
                       ? 'bg-emerald-500/25 text-emerald-200 ring-1 ring-emerald-500/60'
-                      : 'bg-slate-800/80 text-slate-400 hover:text-slate-200'
+                      : 'bg-slate-800/80 text-slate-400 hover:bg-slate-700 hover:text-slate-200'
                   }`}
                 >
                   <ArrowLeftRight className="h-3 w-3" />
@@ -147,9 +163,13 @@ export function AgentConnectionEdge({
 
                 <button
                   type="button"
-                  onClick={() => setEdgeDirection(id, 'reverse')}
-                  title={t('canvas.edgeReverseTooltip')}
-                  className="flex flex-1 items-center justify-center gap-1 rounded bg-slate-800/80 px-2 py-1 text-[10px] font-medium text-slate-300 transition hover:bg-slate-700 hover:text-white"
+                  onClick={() => setEdgeDirection(id, sourceIsFirst ? 'reverse' : 'forward')}
+                  title={t('canvas.edgeReverseTooltip', { from: secondName, to: firstName })}
+                  className={`flex flex-1 items-center justify-center gap-1 rounded px-2 py-1 text-[10px] font-medium transition ${
+                    isLeftActive
+                      ? 'bg-sky-500/25 text-sky-200 ring-1 ring-sky-500/60'
+                      : 'bg-slate-800/80 text-slate-400 hover:bg-slate-700 hover:text-slate-200'
+                  }`}
                 >
                   <ArrowLeft className="h-3 w-3" />
                 </button>
@@ -172,8 +192,15 @@ export function AgentConnectionEdge({
               />
             </div>
           ) : (
-            <div
-              className={`flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-medium shadow-md transition ${
+            <button
+              type="button"
+              onMouseDown={(e) => e.stopPropagation()}
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={(e) => {
+                e.stopPropagation()
+                data?.onSelect?.(id)
+              }}
+              className={`flex cursor-pointer items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-medium shadow-md transition hover:brightness-125 ${
                 isBidirectional
                   ? 'border-emerald-500/40 bg-[#0f1722]/95 text-emerald-300'
                   : 'border-sky-500/40 bg-[#0f1722]/95 text-sky-300'
@@ -181,7 +208,7 @@ export function AgentConnectionEdge({
             >
               <span>{isBidirectional ? '↔' : '→'}</span>
               {label && <span className="max-w-[120px] truncate text-slate-200">{label}</span>}
-            </div>
+            </button>
           )}
         </div>
       </EdgeLabelRenderer>

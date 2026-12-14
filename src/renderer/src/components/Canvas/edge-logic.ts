@@ -125,6 +125,54 @@ export function removeEdgeById(edges: AgentEdge[], edgeId: string): AgentEdge[] 
   return edges.filter((edge) => edge.id !== edgeId)
 }
 
+export function reconnectEdgeById(
+  edges: AgentEdge[],
+  edgeId: string,
+  input: EdgeConnectionInput
+): AgentEdge[] {
+  const { sourceId, targetId, sourceHandle, targetHandle } = input
+  if (!sourceId || !targetId || sourceId === targetId) {
+    return edges
+  }
+
+  const oldEdge = edges.find((e) => e.id === edgeId)
+  if (!oldEdge) {
+    return edges
+  }
+
+  // Reconnecting handles between the exact same ordered endpoints
+  if (oldEdge.sourceId === sourceId && oldEdge.targetId === targetId) {
+    return edges.map((e) =>
+      e.id === edgeId
+        ? {
+            ...e,
+            sourceHandle: sourceHandle ?? e.sourceHandle,
+            targetHandle: targetHandle ?? e.targetHandle
+          }
+        : e
+    )
+  }
+
+  // Reconnecting handles between the same pair with swapped endpoints
+  if (oldEdge.sourceId === targetId && oldEdge.targetId === sourceId) {
+    return edges.map((e) =>
+      e.id === edgeId
+        ? {
+            ...e,
+            sourceId,
+            targetId,
+            sourceHandle: sourceHandle ?? e.targetHandle,
+            targetHandle: targetHandle ?? e.sourceHandle
+          }
+        : e
+    )
+  }
+
+  // Reconnecting to a different node pair: preserve single-edge-per-pair invariant
+  const withoutOld = removeEdgeById(edges, edgeId)
+  return connectOrPromoteEdge(withoutOld, input, () => edgeId)
+}
+
 function rectsOverlap(a: CanvasRect, b: CanvasRect, margin = 24): boolean {
   return (
     a.x < b.x + b.width + margin &&

@@ -6,6 +6,7 @@ import {
   findAvailableCanvasRect,
   MIN_CANVAS_NODE_HEIGHT,
   MIN_CANVAS_NODE_WIDTH,
+  reconnectEdgeById,
   removeEdgeById,
   setEdgeDirectionMode,
   updateEdgeLabelById
@@ -92,6 +93,13 @@ interface WorkspaceStoreState {
   requestCanvasFocus: (sessionId: string) => void
   setCanvasViewport: (viewport: CanvasViewport) => void
   connectEdge: (
+    sourceId: string,
+    targetId: string,
+    sourceHandle?: string,
+    targetHandle?: string
+  ) => void
+  reconnectEdge: (
+    edgeId: string,
     sourceId: string,
     targetId: string,
     sourceHandle?: string,
@@ -590,6 +598,18 @@ export const useWorkspaceStore = create<WorkspaceStoreState>((set, get) => ({
   connectEdge: (sourceId, targetId, sourceHandle, targetHandle) => {
     set((prev) => ({
       edges: connectOrPromoteEdge(prev.edges, { sourceId, targetId, sourceHandle, targetHandle })
+    }))
+    scheduleWorkspaceSave(get())
+  },
+
+  reconnectEdge: (edgeId, sourceId, targetId, sourceHandle, targetHandle) => {
+    set((prev) => ({
+      edges: reconnectEdgeById(prev.edges, edgeId, {
+        sourceId,
+        targetId,
+        sourceHandle,
+        targetHandle
+      })
     }))
     scheduleWorkspaceSave(get())
   },

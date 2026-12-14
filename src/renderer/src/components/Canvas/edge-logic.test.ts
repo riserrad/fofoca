@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   connectOrPromoteEdge,
   findAvailableCanvasRect,
+  reconnectEdgeById,
   removeEdgeById,
   setEdgeDirectionMode,
   updateEdgeLabelById
@@ -161,5 +162,60 @@ describe('edge-logic', () => {
 
     const preferred = findAvailableCanvasRect([makeSession('s1', first)], { x: 210.4, y: 95.8 })
     expect(preferred).toEqual({ x: 210, y: 96, width: 520, height: 380 })
+  })
+
+  it('reconnects an existing edge to new ports on the same pair or a different node', () => {
+    const existing: AgentEdge[] = [
+      {
+        id: 'edge-1',
+        sourceId: 'a',
+        targetId: 'b',
+        sourceHandle: 'top',
+        targetHandle: 'top',
+        direction: 'unidirectional'
+      }
+    ]
+
+    const selfLoop = reconnectEdgeById(existing, 'edge-1', {
+      sourceId: 'a',
+      targetId: 'a',
+      sourceHandle: 'right',
+      targetHandle: 'left'
+    })
+    expect(selfLoop).toBe(existing)
+
+    const updatedPorts = reconnectEdgeById(existing, 'edge-1', {
+      sourceId: 'a',
+      targetId: 'b',
+      sourceHandle: 'right',
+      targetHandle: 'left'
+    })
+    expect(updatedPorts).toEqual([
+      {
+        id: 'edge-1',
+        sourceId: 'a',
+        targetId: 'b',
+        sourceHandle: 'right',
+        targetHandle: 'left',
+        direction: 'unidirectional'
+      }
+    ])
+
+    const movedTarget = reconnectEdgeById(updatedPorts, 'edge-1', {
+      sourceId: 'a',
+      targetId: 'c',
+      sourceHandle: 'bottom',
+      targetHandle: 'top'
+    })
+    expect(movedTarget).toEqual([
+      {
+        id: 'edge-1',
+        sourceId: 'a',
+        targetId: 'c',
+        sourceHandle: 'bottom',
+        targetHandle: 'top',
+        direction: 'unidirectional'
+      }
+    ])
   })
 })
