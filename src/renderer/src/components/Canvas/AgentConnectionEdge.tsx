@@ -36,6 +36,7 @@ export function AgentConnectionEdge({
   const setEdgeDirection = useWorkspaceStore((s) => s.setEdgeDirection)
   const updateEdgeLabel = useWorkspaceStore((s) => s.updateEdgeLabel)
   const removeEdge = useWorkspaceStore((s) => s.removeEdge)
+  const isPulsing = useWorkspaceStore((s) => Boolean(s.pulsingEdgeIds[id]))
 
   const direction = data?.direction ?? 'unidirectional'
   const isBidirectional = direction === 'bidirectional'
@@ -91,11 +92,19 @@ export function AgentConnectionEdge({
         path={edgePath}
         markerStart={markerStart}
         markerEnd={markerEnd}
-        className={!isBidirectional ? 'fofoca-edge-animated' : undefined}
+        className={
+          [!isBidirectional ? 'fofoca-edge-animated' : '', isPulsing ? 'fofoca-edge-pulse' : '']
+            .filter(Boolean)
+            .join(' ') || undefined
+        }
         style={{
-          stroke: strokeColor,
-          strokeWidth: selected ? 2.75 : 2,
-          filter: selected ? `drop-shadow(0 0 6px ${strokeColor}66)` : undefined
+          stroke: isPulsing ? '#fbbf24' : strokeColor,
+          strokeWidth: isPulsing ? 3.5 : selected ? 2.75 : 2,
+          filter: isPulsing
+            ? 'drop-shadow(0 0 10px rgba(251, 191, 36, 0.85))'
+            : selected
+              ? `drop-shadow(0 0 6px ${strokeColor}66)`
+              : undefined
         }}
       />
 

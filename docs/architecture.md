@@ -63,3 +63,8 @@ flowchart TB
 
 - **Interactive Canvas (`src/renderer/src/components/Canvas/CanvasView.tsx`)**:
   - Built on `@xyflow/react` with opt-in session cards (draggable, resizable, collapsible), live interactive terminals, minimap/zoom controls, and unidirectional/bidirectional `AgentEdge` wires persisted in `WorkspaceStorage`.
+
+- **Local MCP Broker & Idle-TUI Wake-up (`src/main/mcp/`)**:
+  - `McpBroker` hosts a Streamable HTTP MCP server on `127.0.0.1:0` with per-session 256-bit Bearer tokens, `Origin`/`Host` validation, and 3 Canvas-scoped tools (`fofoca_list_peers`, `fofoca_send_message`, `fofoca_read_inbox`) backed by `InboxStore` and `topology-graph.ts`.
+  - `EphemeralConfigManager` injects `--add-dir` (`.agents/mcp_config.json`) + `--settings` (read-only merge) per `antigravity` session without mutating `~/.gemini` or `cwd`, with `WslBridgeProbe` + `wsl-stdio-bridge.js` (`ELECTRON_RUN_AS_NODE=1`) for WSL2 NAT fallback.
+  - `WakeupCoordinator` pairs `AGY_CLI_OSC94=on` (`OSC 9;4` parsing) and `PtyManager` user-input tracking (`userInputDirty`, 3500 ms cooldown, 700 ms debounce) with a manual Wake button and `StatusBar` Auto-wake toggle.

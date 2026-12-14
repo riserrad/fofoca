@@ -1,3 +1,4 @@
+import { McpSessionBadge } from '@renderer/components/shared/McpSessionBadge'
 import { StatusDot } from '@renderer/components/shared/StatusDot'
 import { useT } from '@renderer/i18n'
 import { type SessionRuntime, useWorkspaceStore } from '@renderer/store/useWorkspaceStore'
@@ -177,6 +178,8 @@ function TabItem({
               <LayoutGrid className="h-2.5 w-2.5" />
             </span>
           )}
+
+          <McpSessionBadge sessionId={session.id} compact />
         </div>
 
         <div className="mt-1 truncate font-mono text-[10px] text-slate-500" title={session.cwd}>

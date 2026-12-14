@@ -161,5 +161,25 @@ export const ptBR: Record<TranslationKey, string> = {
   'statusbar.shortcutSwitch': '{mod}+1..9 Alternar',
   'statusbar.shortcutClose': '{mod}+W Fechar',
   'statusbar.shortcutSearch': '{mod}+Shift+F Buscar',
-  'statusbar.languageTooltip': 'Alternar idioma da interface (EN / PT-BR)'
+  'statusbar.languageTooltip': 'Alternar idioma da interface (EN / PT-BR)',
+  'statusbar.mcpRunning': 'MCP :{port}',
+  'statusbar.mcpStopped': 'MCP: desligado',
+  'statusbar.mcpError': 'MCP: erro',
+  'statusbar.mcpTooltipRunning': 'MCP Broker local ativo em 127.0.0.1:{port}',
+  'statusbar.mcpTooltipError': 'Erro no MCP Broker: {message}',
+  'statusbar.autoWakeOn': 'Auto-wake: ON',
+  'statusbar.autoWakePaused': 'Auto-wake: Pausado',
+  'statusbar.autoWakeTooltip':
+    'Alternar notificações automáticas de wake-up quando agentes ociosos recebem mensagens MCP',
+
+  // Observabilidade MCP
+  'mcp.unreadBadgeTooltip': '{count} mensagem(ns) MCP não lida(s)',
+  'mcp.wakeButton': 'Acordar',
+  'mcp.wakeTooltip': 'Enviar gatilho de leitura agora ({reason})',
+  'mcp.reason.autoWakeDisabled': 'auto-wake pausado',
+  'mcp.reason.busy': 'agente ocupado',
+  'mcp.reason.needsInput': 'aguardando resposta do usuário',
+  'mcp.reason.userTyping': 'usuário digitando no prompt',
+  'mcp.reason.cooldown': 'aguardando pausa na digitação',
+  'mcp.reason.sessionUnavailable': 'sessão indisponível'
 }

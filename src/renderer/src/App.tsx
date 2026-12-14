@@ -24,8 +24,10 @@ export function App(): React.JSX.Element {
   const requestCanvasFocus = useWorkspaceStore((s) => s.requestCanvasFocus)
   const applyPtyStatus = useWorkspaceStore((s) => s.applyPtyStatus)
   const applyPtyExit = useWorkspaceStore((s) => s.applyPtyExit)
+  const applyMcpState = useWorkspaceStore((s) => s.applyMcpState)
+  const triggerEdgeActivity = useWorkspaceStore((s) => s.triggerEdgeActivity)
 
-  // Hydrate capabilities + workspace & subscribe to Main Process PTY lifecycle events
+  // Hydrate capabilities + workspace & subscribe to Main Process PTY & MCP lifecycle events
   useEffect(() => {
     void hydrate()
 
@@ -37,11 +39,21 @@ export function App(): React.JSX.Element {
       applyPtyExit(ev.sessionId, ev.exitCode, ev.signal)
     })
 
+    const unsubMcpState = window.fofoca.mcp.onStateChanged((state) => {
+      applyMcpState(state)
+    })
+
+    const unsubEdgeActivity = window.fofoca.mcp.onEdgeActivity((ev) => {
+      triggerEdgeActivity(ev.edgeId)
+    })
+
     return () => {
       unsubStatus()
       unsubExit()
+      unsubMcpState()
+      unsubEdgeActivity()
     }
-  }, [hydrate, applyPtyStatus, applyPtyExit])
+  }, [hydrate, applyPtyStatus, applyPtyExit, applyMcpState, triggerEdgeActivity])
 
   // Global keyboard shortcuts
   useEffect(() => {
