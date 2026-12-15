@@ -1,3 +1,4 @@
+import { GitBranchBadge } from '@renderer/components/shared/GitBranchBadge'
 import { HarnessBadge } from '@renderer/components/shared/HarnessBadge'
 import { McpSessionBadge } from '@renderer/components/shared/McpSessionBadge'
 import { StatusDot } from '@renderer/components/shared/StatusDot'
@@ -173,6 +174,8 @@ export function TerminalNode({
             )}
 
             <HarnessBadge harnessId={session.harnessId} shrink />
+
+            <GitBranchBadge sessionId={session.id} createdByFofoca={!!session.worktree} />
 
             {session.role && (
               <span className="hidden truncate rounded bg-violet-500/15 px-1.5 py-0.5 text-[10px] font-medium text-violet-300 sm:inline">

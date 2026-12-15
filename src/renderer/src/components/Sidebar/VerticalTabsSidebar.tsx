@@ -1,3 +1,4 @@
+import { GitBranchBadge } from '@renderer/components/shared/GitBranchBadge'
 import { HarnessBadge } from '@renderer/components/shared/HarnessBadge'
 import { McpSessionBadge } from '@renderer/components/shared/McpSessionBadge'
 import { StatusDot } from '@renderer/components/shared/StatusDot'
@@ -167,6 +168,8 @@ function TabItem({
               <LayoutGrid className="h-2.5 w-2.5" />
             </span>
           )}
+
+          <GitBranchBadge sessionId={session.id} createdByFofoca={!!session.worktree} />
 
           <McpSessionBadge sessionId={session.id} compact />
         </div>

@@ -1,3 +1,4 @@
+import { GitBranchBadge } from '@renderer/components/shared/GitBranchBadge'
 import { getHarnessDisplayName, HarnessIcon } from '@renderer/components/shared/HarnessBadge'
 import { McpSessionBadge } from '@renderer/components/shared/McpSessionBadge'
 import { useT } from '@renderer/i18n'
@@ -113,6 +114,8 @@ export function SessionHeader({
               <span className="text-orange-300">· {session.claudeCode.mode}</span>
             )}
         </span>
+
+        <GitBranchBadge sessionId={session.id} createdByFofoca={!!session.worktree} />
 
         <span
           className={`hidden rounded-md px-2 py-0.5 text-[11px] font-medium md:inline-flex ${
