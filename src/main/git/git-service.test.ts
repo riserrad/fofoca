@@ -41,6 +41,30 @@ afterAll(() => {
   rmSync(tmp, { recursive: true, force: true })
 })
 
+describe('GitService.probeHead', () => {
+  it('reports branch, repoId and worktree flag; HEAD when detached; not-repo outside', async () => {
+    const main = await service.probeHead(native, repo)
+    const wt = await service.probeHead(native, linked)
+    expect(main).toMatchObject({ isRepo: true, branch: 'main', isLinkedWorktree: false })
+    expect(wt).toMatchObject({ isRepo: true, branch: 'feat/x', isLinkedWorktree: true })
+    expect(main.isRepo && wt.isRepo && main.repoId === wt.repoId).toBe(true)
+
+    const detached = path.join(tmp, 'detached')
+    git(repo, 'worktree', 'add', '-q', '--detach', detached)
+    expect(await service.probeHead(native, detached)).toMatchObject({
+      isRepo: true,
+      branch: 'HEAD'
+    })
+
+    const plain = mkdtempSync(path.join(os.tmpdir(), 'fofoca-plain-'))
+    try {
+      expect(await service.probeHead(native, plain)).toEqual({ isRepo: false, reason: 'not-repo' })
+    } finally {
+      rmSync(plain, { recursive: true, force: true })
+    }
+  })
+})
+
 describe('GitService.probeRepo', () => {
   it('resolves path variants to the same toplevel/repoId', async () => {
     const variants = [repo, `${repo}${path.sep}`, path.join(repo, 'src'), repo.replace(/\\/g, '/')]
@@ -132,6 +156,7 @@ describe('no arbitrary git execution', () => {
       'branchInUseByWorktree',
       'git',
       'listRefs',
+      'probeHead',
       'probeRepo',
       'probeRepoLatest',
       'refExists',

@@ -1,5 +1,5 @@
 import type { AgentEdge, HarnessId } from '../../shared/types'
-import type { PeerInfo, ResolveTargetResult, TopologySession } from './types'
+import type { GitAwareFields, PeerInfo, ResolveTargetResult, TopologySession } from './types'
 
 export function isMcpCapableHarness(harnessId: HarnessId): boolean {
   return harnessId === 'antigravity' || harnessId === 'claude-code'
@@ -19,6 +19,18 @@ function buildEligibleSessionMap(
     }
   }
   return map
+}
+
+/** Pure projection of the cached snapshot: never runs git. */
+export function toGitAwareFields(session: TopologySession): GitAwareFields {
+  return {
+    cwd: session.cwd ?? null,
+    target: session.target ?? null,
+    repoId: session.git?.repoId ?? null,
+    gitBranch: session.git?.gitBranch ?? null,
+    isWorktree: session.git?.isWorktree ?? null,
+    resolvedAt: session.git?.resolvedAt ?? null
+  }
 }
 
 function normalizeLabel(label: string | undefined): string | undefined {
@@ -94,7 +106,8 @@ export function getPeersForSession(
       canSend,
       canReceive,
       edgeId: edge.id,
-      edgeLabel
+      edgeLabel,
+      ...toGitAwareFields(peerSession)
     })
   }
 

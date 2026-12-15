@@ -254,6 +254,24 @@ export interface McpEdgeActivityEvent {
   timestamp: number
 }
 
+/** Cheap git facts about a session's cwd, resolved off the request path (see `GitMetadataCache`). */
+export interface SessionGitMetadata {
+  /** Normalized `--git-common-dir`; `null` outside a repo. Equal for a main checkout and its worktrees. */
+  repoId: string | null
+  /** Short branch name, `HEAD` when detached, `null` outside a repo. */
+  gitBranch: string | null
+  /** `true` for a linked worktree, `null` outside a repo. */
+  isWorktree: boolean | null
+  /** Epoch ms of the probe that produced this snapshot. */
+  resolvedAt: number
+}
+
+export interface SessionGitMetadataEvent {
+  sessionId: string
+  /** `null` once the session is gone. */
+  metadata: SessionGitMetadata | null
+}
+
 /**
  * Prefix of the machine-readable error raised when an explicit session `cwd` does not exist.
  * The renderer localizes `cwd-not-found:<path>` instead of showing the raw message.

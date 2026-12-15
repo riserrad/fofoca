@@ -1,4 +1,9 @@
-import type { HarnessId, SessionStatus } from '../../shared/types'
+import type {
+  ExecutionTarget,
+  HarnessId,
+  SessionGitMetadata,
+  SessionStatus
+} from '../../shared/types'
 
 export interface TopologySession {
   id: string
@@ -6,9 +11,23 @@ export interface TopologySession {
   role?: string
   harnessId: HarnessId
   status?: SessionStatus
+  cwd?: string
+  target?: ExecutionTarget
+  /** Cached snapshot; absent until the first probe resolves. */
+  git?: SessionGitMetadata
 }
 
-export interface PeerInfo {
+/** Git-aware fields shared by `self` and `peers` in `fofoca_list_peers`. Unknown values are `null`. */
+export interface GitAwareFields {
+  cwd: string | null
+  target: ExecutionTarget | null
+  repoId: string | null
+  gitBranch: string | null
+  isWorktree: boolean | null
+  resolvedAt: number | null
+}
+
+export interface PeerInfo extends GitAwareFields {
   id: string
   name: string
   role?: string

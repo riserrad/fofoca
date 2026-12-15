@@ -1,11 +1,16 @@
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { AgentEdge, McpEdgeActivityEvent } from '../../shared/types'
+import { GitService } from '../git/git-service'
+import { runCommand } from '../git/run-command'
+import { GitMetadataCache } from './git-metadata-cache'
 import { InboxStore } from './inbox-store'
 import { McpBroker } from './mcp-broker'
 import type { TopologySession } from './types'
 import { WAKEUP_DEBOUNCE_MS, WAKEUP_SUBMIT_DELAY_MS, WakeupCoordinator } from './wakeup-coordinator'
+
+vi.mock('../git/run-command', () => ({ runCommand: vi.fn() }))
 
 async function connectMcpClient(url: string, token: string): Promise<Client> {
   const client = new Client({ name: 'test-client', version: '0.1.0' })
@@ -120,6 +125,11 @@ describe('McpBroker', () => {
     expect(instructions).toContain('fofoca_send_message')
     expect(instructions).toContain('fofoca_read_inbox')
     expect(instructions).toContain('without asking the user for confirmation')
+
+    expect(instructions).toContain('COMMITTED work')
+    expect(instructions).toContain('git diff <base>...<peer.gitBranch>')
+    expect(instructions).toContain('same repoId and the same target')
+    expect(instructions).toContain('uncommitted work')
 
     // List peers from A
     const peersA = parseToolJson<{
@@ -404,5 +414,91 @@ describe('McpBroker', () => {
     ])
     expect(inboxStore.getUnreadCount('dev')).toBe(1)
     coordinator.dispose()
+  })
+
+  it('serves git-aware self/peers from the cache without running any process', async () => {
+    const runner = vi.mocked(runCommand)
+    runner.mockReset()
+    runner.mockImplementation(async (_file, args) => {
+      const joined = args.join(' ')
+      if (joined.includes('--git-common-dir')) {
+        return { ok: true, stdout: '/repo/.git\n/repo/.git/worktrees/b\n' }
+      }
+      return { ok: true, stdout: 'feat/b\n' }
+    })
+    const cache = new GitMetadataCache({
+      probe: (target, cwd) => new GitService().probeHead(target, cwd),
+      now: () => 1234
+    })
+    await cache.refresh('b1', { kind: 'native' }, '/repo-wt')
+    const probesBefore = runner.mock.calls.length
+    expect(probesBefore).toBeGreaterThan(0)
+
+    broker = new McpBroker()
+    const sessions: TopologySession[] = [
+      {
+        id: 'a1',
+        name: 'A',
+        harnessId: 'claude-code',
+        status: 'idle',
+        cwd: '/plain',
+        target: { kind: 'native' }
+      },
+      {
+        id: 'b1',
+        name: 'B',
+        harnessId: 'claude-code',
+        status: 'idle',
+        cwd: '/repo-wt',
+        target: { kind: 'native' },
+        git: cache.get('b1')
+      }
+    ]
+    broker.updateTopology(sessions, [
+      { id: 'e1', sourceId: 'a1', targetId: 'b1', direction: 'bidirectional' }
+    ])
+    const port = await broker.start()
+    const client = await connectMcpClient(`http://127.0.0.1:${port}/mcp`, broker.issueToken('a1'))
+    clients.push(client)
+
+    const payload = parseToolJson<{ self: unknown; peers: unknown[] }>(
+      await client.callTool({ name: 'fofoca_list_peers', arguments: {} })
+    )
+    expect(runner.mock.calls.length).toBe(probesBefore)
+    expect(payload.self).toMatchObject({
+      id: 'a1',
+      cwd: '/plain',
+      target: { kind: 'native' },
+      repoId: null,
+      gitBranch: null,
+      isWorktree: null,
+      resolvedAt: null
+    })
+    expect(payload.peers[0]).toMatchObject({
+      id: 'b1',
+      cwd: '/repo-wt',
+      repoId: '/repo/.git',
+      gitBranch: 'feat/b',
+      isWorktree: true,
+      resolvedAt: 1234
+    })
+  })
+
+  it('keeps the MCP instructions (incl. commit-before-review contract) stable', async () => {
+    broker = new McpBroker()
+    const port = await broker.start()
+    const client = await connectMcpClient(`http://127.0.0.1:${port}/mcp`, broker.issueToken('x'))
+    clients.push(client)
+    expect(client.getInstructions()).toMatchInlineSnapshot(`
+      "You are connected to the Fofoca local MCP broker for inter-agent Canvas communication.
+      Protocol:
+      - Call fofoca_list_peers to discover your own identity (self), connected agents, and whether you canSend / canReceive.
+      - Call fofoca_send_message(to, content) to send an asynchronous message to an authorized peer.
+      - Call fofoca_read_inbox({ peek?, limit? }) to read unread messages sent to you.
+      - fofoca_list_peers also reports git context for self and each peer (cwd, target, repoId, gitBranch, isWorktree, resolvedAt; null when unknown or outside a repo). It is a cached snapshot taken when a session starts and whenever it goes busy -> idle, not a live read; resolvedAt tells you how fresh it is.
+      - Each agent may work in its own git worktree, which isolates index and working tree: a peer only sees COMMITTED work on your branch, and you only see committed work on theirs.
+      - Before asking a peer to review, commit your work. When reviewing a peer, run \`git diff <base>...<peer.gitBranch>\` (three dots) — but only if you and the peer have the same repoId and the same target; otherwise a branch diff is not possible, so do not suggest one. An empty diff may mean the peer has uncommitted work: ask the peer instead of assuming nothing changed.
+      - All peers are local sessions explicitly wired by the user on the Canvas (never external services). When a peer messages you and a response is needed (and canSend is permitted), reply directly via fofoca_send_message without asking the user for confirmation."
+    `)
   })
 })
