@@ -2,10 +2,12 @@ import { type BrowserWindow, dialog, ipcMain, shell } from 'electron'
 import { IPC_CHANNELS } from '../../shared/ipc-channels'
 import type {
   AgentEdge,
+  ExecutionTarget,
   McpBrokerState,
   TerminalSessionConfig,
   WorkspaceSnapshot
 } from '../../shared/types'
+import type { GitService } from '../git/git-service'
 import type { HarnessRegistry } from '../harnesses/registry'
 import type { McpLaunchContext } from '../harnesses/types'
 import type { PtyManager } from '../pty/pty-manager'
@@ -27,10 +29,24 @@ interface RegisterIpcDependencies {
   registry: HarnessRegistry
   storage: WorkspaceStorage
   mcp: McpLifecycleOrchestrator
+  git: GitService
+}
+
+function isTarget(value: unknown): value is ExecutionTarget {
+  if (!value || typeof value !== 'object') return false
+  const t = value as { kind?: unknown; distro?: unknown }
+  // A distro starting with '-' would be parsed by wsl.exe as an option, so reject it.
+  return (
+    t.kind === 'native' ||
+    (t.kind === 'wsl' &&
+      typeof t.distro === 'string' &&
+      t.distro !== '' &&
+      !t.distro.startsWith('-'))
+  )
 }
 
 export function registerIpcHandlers(deps: RegisterIpcDependencies): void {
-  const { getWindow, ptyManager, registry, storage, mcp } = deps
+  const { getWindow, ptyManager, registry, storage, mcp, git } = deps
 
   ipcMain.handle(IPC_CHANNELS.SYSTEM_CAPABILITIES, async (_event, forceRefresh?: boolean) => {
     return probeSystemCapabilities(Boolean(forceRefresh))
@@ -120,6 +136,56 @@ export function registerIpcHandlers(deps: RegisterIpcDependencies): void {
   ipcMain.handle(IPC_CHANNELS.WORKSPACE_SAVE, async (_event, snapshot: WorkspaceSnapshot) => {
     storage.save(snapshot)
   })
+
+  // Only named, read-only git operations are exposed; there is no generic "run git" channel.
+  ipcMain.handle(
+    IPC_CHANNELS.GIT_PROBE_REPO,
+    async (event, payload: { target: ExecutionTarget; cwd: string }) => {
+      if (!isTarget(payload?.target) || typeof payload.cwd !== 'string' || !payload.cwd) {
+        return { isRepo: false, reason: 'error' }
+      }
+      // One live probe per renderer: a newer probe cancels the stale one.
+      return git.probeRepoLatest(`wc:${event.sender.id}`, payload.target, payload.cwd)
+    }
+  )
+
+  ipcMain.handle(
+    IPC_CHANNELS.GIT_LIST_REFS,
+    async (_event, payload: { target: ExecutionTarget; repoToplevel: string }) => {
+      if (!isTarget(payload?.target) || typeof payload.repoToplevel !== 'string') {
+        return { ok: false, reason: 'error' }
+      }
+      return git.listRefs(payload.target, payload.repoToplevel)
+    }
+  )
+
+  ipcMain.handle(
+    IPC_CHANNELS.GIT_REF_EXISTS,
+    async (_event, payload: { target: ExecutionTarget; repoToplevel: string; ref: string }) => {
+      if (
+        !isTarget(payload?.target) ||
+        typeof payload.repoToplevel !== 'string' ||
+        typeof payload.ref !== 'string'
+      ) {
+        return { ok: false, reason: 'error' }
+      }
+      return git.refExists(payload.target, payload.repoToplevel, payload.ref)
+    }
+  )
+
+  ipcMain.handle(
+    IPC_CHANNELS.GIT_BRANCH_IN_USE,
+    async (_event, payload: { target: ExecutionTarget; repoToplevel: string; branch: string }) => {
+      if (
+        !isTarget(payload?.target) ||
+        typeof payload.repoToplevel !== 'string' ||
+        typeof payload.branch !== 'string'
+      ) {
+        return { ok: false, reason: 'error' }
+      }
+      return git.branchInUseByWorktree(payload.target, payload.repoToplevel, payload.branch)
+    }
+  )
 
   ipcMain.handle(IPC_CHANNELS.MCP_GET_STATE, async () => {
     return mcp.getState()
