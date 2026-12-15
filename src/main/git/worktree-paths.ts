@@ -1,5 +1,9 @@
 import path from 'node:path'
 import type { ExecutionTarget } from '../../shared/types'
+import {
+  isAbsoluteTargetPath as isAbsoluteTargetPathFor,
+  isValidWorktreeSlug
+} from '../../shared/worktree-names'
 
 type PathApi = typeof path.posix
 
@@ -14,29 +18,15 @@ function trimTrailingSeparators(api: PathApi, p: string): string {
   return normalized.length > root.length ? normalized.replace(/[\\/]+$/, '') : normalized
 }
 
+export { isValidWorktreeSlug }
+
 /** Absolute in the target's own convention (drive or UNC on Windows, `/` elsewhere). */
 export function isAbsoluteTargetPath(
   target: ExecutionTarget,
   p: string,
   platform = process.platform
 ): boolean {
-  if (typeof p !== 'string' || !p) return false
-  if (target.kind === 'native' && platform === 'win32') {
-    return /^[a-zA-Z]:[\\/]/.test(p) || /^\\\\[^\\]+\\[^\\]+/.test(p)
-  }
-  return p.startsWith('/')
-}
-
-/**
- * A worktree directory name: one path segment that is valid on every target filesystem and can
- * never be read as an option or escape its root.
- */
-export function isValidWorktreeSlug(slug: string): boolean {
-  if (typeof slug !== 'string' || slug.length === 0 || slug.length > 100) return false
-  if (slug === '.' || slug === '..' || slug.startsWith('-')) return false
-  if (/[. ]$/.test(slug)) return false
-  // biome-ignore lint/suspicious/noControlCharactersInRegex: intentional control-char rejection
-  return !/[\\/:*?"<>|\x00-\x1f\x7f]/.test(slug)
+  return isAbsoluteTargetPathFor(target, p, platform)
 }
 
 /**

@@ -145,6 +145,37 @@ export const enUS = {
   'launcher.launch': 'Launch Instance',
   'launcher.canvasTargetBadge': 'Adds to Canvas',
   'launcher.launchOnCanvas': 'Launch on Canvas',
+  'launcher.worktree.toggle': 'Isolate in a Git worktree',
+  'launcher.worktree.toggleHint':
+    'Creates a new branch and folder for this session. Your current checkout is not touched.',
+  'launcher.worktree.branch': 'Branch and folder name',
+  'launcher.worktree.useSuggestion': 'Use the suggested name',
+  'launcher.worktree.suffixed': '"{name}" is already taken, so a suffix was added.',
+  'launcher.worktree.baseRef': 'Base ref',
+  'launcher.worktree.localBadge': 'local',
+  'launcher.worktree.remoteBadge': 'remote',
+  'launcher.worktree.noFetchHint':
+    'Fofoca does not fetch: remote refs are as of your last git fetch.',
+  'launcher.worktree.root': 'Worktrees folder',
+  'launcher.worktree.rootPlaceholder': 'Default: <repo>-worktrees next to the repository',
+  'launcher.worktree.rootHint': 'Remembered for this repository.',
+  'launcher.worktree.pathPreview': 'Worktree path',
+  'launcher.worktree.checking': 'Checking the repository...',
+  'launcher.worktree.invalidName':
+    'Use letters, digits, ".", "_", "-" and "/" (for example reviewer or feat/login).',
+  'launcher.worktree.invalidRoot': 'The worktrees folder must be an absolute path.',
+  'launcher.worktree.missingBaseRef': 'Choose a base ref.',
+  'launcher.worktree.nameUnavailable': '"{name}" cannot be used: {reason}.',
+  'launcher.worktree.takenBySession': 'another Fofoca session already uses it',
+  'launcher.worktree.planFailed': 'Cannot create the worktree: {reason}.',
+  'launcher.worktree.flagConflict':
+    'Claude Code\'s {flag} creates its own worktree. Remove it from Extra arguments or turn off "Isolate in a Git worktree".',
+  'launcher.worktree.collisionTitle': 'This repository is already in use',
+  'launcher.worktree.collisionBody':
+    "{names} already works in this checkout. Agents sharing a checkout can overwrite each other's changes.",
+  'launcher.worktree.lowConfidence':
+    'Low confidence: git did not respond in time, so only the folders were compared.',
+  'launcher.worktree.isolateAction': 'Isolate in a new worktree',
 
   // Canvas
   'canvas.addInstance': 'Add instance',

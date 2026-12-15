@@ -4,6 +4,11 @@ export type AppLocale = 'en-US' | 'pt-BR'
 
 export type ExecutionTarget = { kind: 'native' } | { kind: 'wsl'; distro: string }
 
+/** Stable identity of a target (`native` or `wsl:<distro>`), for comparisons and map keys. */
+export function executionTargetKey(target: ExecutionTarget): string {
+  return target.kind === 'wsl' ? `wsl:${target.distro}` : 'native'
+}
+
 export type SessionStatus = 'provisioning' | 'starting' | 'idle' | 'busy' | 'exited' | 'error'
 
 export type WorktreeState = 'provisioning' | 'ready' | 'failed'

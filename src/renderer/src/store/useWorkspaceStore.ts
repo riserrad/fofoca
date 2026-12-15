@@ -17,6 +17,7 @@ import type {
   AppLocale,
   CanvasRect,
   CanvasViewport,
+  ExecutionTarget,
   HarnessId,
   McpBrokerState,
   RuntimeSessionState,
@@ -27,7 +28,7 @@ import type {
   WorktreeProvisionResult,
   WorktreeRootOverride
 } from '@shared/types'
-import { WORKTREE_FAILED_ERROR_PREFIX } from '@shared/types'
+import { executionTargetKey, WORKTREE_FAILED_ERROR_PREFIX } from '@shared/types'
 import { create } from 'zustand'
 
 export const AGENT_COLORS = [
@@ -100,6 +101,8 @@ interface WorkspaceStoreState {
   renameSession: (sessionId: string, name: string, role?: string) => void
   reorderSessions: (fromIndex: number, toIndex: number) => void
   addRecentCwd: (cwd: string) => void
+  /** P8: remembers (or, with no `root`, forgets) where worktrees of one repository are created. */
+  setWorktreeRootOverride: (target: ExecutionTarget, repoId: string, root?: string) => void
 
   addSessionToCanvas: (sessionId: string, position?: { x: number; y: number }) => void
   removeSessionFromCanvas: (sessionId: string) => void
@@ -626,6 +629,19 @@ export const useWorkspaceStore = create<WorkspaceStoreState>((set, get) => ({
     set((prev) => ({
       recentCwds: [trimmed, ...prev.recentCwds.filter((item) => item !== trimmed)].slice(0, 12)
     }))
+    scheduleWorkspaceSave(get())
+  },
+
+  setWorktreeRootOverride: (target, repoId, root) => {
+    const trimmed = root?.trim()
+    set((prev) => {
+      const others = prev.worktreeRootOverrides.filter(
+        (o) => !(o.repoId === repoId && executionTargetKey(o.target) === executionTargetKey(target))
+      )
+      return {
+        worktreeRootOverrides: trimmed ? [...others, { target, repoId, root: trimmed }] : others
+      }
+    })
     scheduleWorkspaceSave(get())
   },
 

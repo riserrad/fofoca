@@ -1,5 +1,6 @@
 import { useT } from '@renderer/i18n'
 import { AGENT_COLORS, useWorkspaceStore } from '@renderer/store/useWorkspaceStore'
+import { findClaudeWorktreeFlag } from '@shared/extra-args'
 import type {
   AntigravityEffort,
   AntigravityMode,
@@ -9,6 +10,8 @@ import type {
   HarnessId,
   TerminalSessionConfig
 } from '@shared/types'
+import { executionTargetKey } from '@shared/types'
+import { suggestWorktreeName } from '@shared/worktree-names'
 import {
   AlertTriangle,
   Bot,
@@ -23,6 +26,15 @@ import {
 } from 'lucide-react'
 import type React from 'react'
 import { useEffect, useMemo, useState } from 'react'
+import { findRepoCollisions } from './repo-collision'
+import {
+  useBaseRefs,
+  useLiveSessionRepos,
+  useRepoProbe,
+  useWorktreePlan,
+  type WorktreePlanState
+} from './useWorktreeLaunch'
+import { WorktreeSection } from './WorktreeSection'
 
 const ROLE_PRESET_KEYS = [
   'launcher.rolePresets.architect',
@@ -43,8 +55,10 @@ export function NewInstanceModal(): React.JSX.Element | null {
   const capabilities = useWorkspaceStore((s) => s.capabilities)
   const sessions = useWorkspaceStore((s) => s.sessions)
   const recentCwds = useWorkspaceStore((s) => s.recentCwds)
+  const worktreeRootOverrides = useWorkspaceStore((s) => s.worktreeRootOverrides)
   const closeLauncher = useWorkspaceStore((s) => s.closeLauncher)
   const createAndStartSession = useWorkspaceStore((s) => s.createAndStartSession)
+  const setWorktreeRootOverride = useWorkspaceStore((s) => s.setWorktreeRootOverride)
 
   const [harnessId, setHarnessId] = useState<HarnessId>(defaultHarness)
   const [name, setName] = useState('')
@@ -72,8 +86,65 @@ export function NewInstanceModal(): React.JSX.Element | null {
   // Shell option
   const [shellPath, setShellPath] = useState('')
 
+  // Git worktree isolation (#55)
+  const [worktreeEnabled, setWorktreeEnabled] = useState(false)
+  const [worktreeName, setWorktreeName] = useState<string | null>(null)
+  const [baseRef, setBaseRef] = useState('')
+  const [baseRefEdited, setBaseRefEdited] = useState(false)
+  const [rootOverride, setRootOverride] = useState('')
+
   const [commandPreview, setCommandPreview] = useState('')
   const [submitting, setSubmitting] = useState(false)
+
+  const platform = capabilities?.platform ?? 'linux'
+  const target = useMemo<ExecutionTarget>(
+    () =>
+      targetKind === 'wsl' && wslDistro ? { kind: 'wsl', distro: wslDistro } : { kind: 'native' },
+    [targetKind, wslDistro]
+  )
+  const { repo, probing } = useRepoProbe(open, target, cwd)
+  const liveRepos = useLiveSessionRepos(open, sessions)
+  const isRepo = repo?.kind === 'repo'
+  const repoToplevel = repo?.kind === 'repo' ? repo.toplevel : undefined
+  const repoId = repo?.kind === 'repo' ? repo.repoId : undefined
+  const worktreeActive = worktreeEnabled && isRepo
+  const baseRefs = useBaseRefs(worktreeActive, target, repoToplevel)
+  const suggestedWorktreeName = suggestWorktreeName(role.trim() || name.trim())
+  const { state: worktreePlan, resolveNow: resolveWorktreePlan } = useWorktreePlan({
+    enabled: worktreeActive,
+    target,
+    repo,
+    suggestedName: suggestedWorktreeName,
+    editedName: worktreeName,
+    baseRef,
+    rootOverride,
+    platform,
+    sessions
+  })
+
+  // P7/P8: a newly detected repository brings its default base ref and remembered root.
+  useEffect(() => {
+    if (repo?.kind !== 'repo') return
+    if (!baseRefEdited) setBaseRef(repo.defaultBaseRef ?? 'HEAD')
+    const tKey = executionTargetKey(target)
+    const stored = worktreeRootOverrides.find(
+      (o) => o.repoId === repo.repoId && executionTargetKey(o.target) === tKey
+    )
+    setRootOverride(stored?.root ?? '')
+  }, [repoId, repoToplevel, executionTargetKey(target)])
+
+  const collisions = useMemo(
+    () => (repo && !probing ? findRepoCollisions({ target, cwd, repo }, liveRepos, platform) : []),
+    [repo, probing, target, cwd, liveRepos, platform]
+  )
+
+  // P11: Claude Code's own `--worktree` would nest a second worktree inside Fofoca's.
+  const conflictingWorktreeFlag =
+    worktreeActive && harnessId === 'claude-code' ? findClaudeWorktreeFlag(extraArgs) : undefined
+
+  const worktreeBlocked =
+    worktreeEnabled &&
+    (probing || (isRepo && (worktreePlan.status !== 'ready' || !!conflictingWorktreeFlag)))
 
   const rolePresets = useMemo(() => ROLE_PRESET_KEYS.map((key) => t(key)), [t])
 
@@ -140,6 +211,11 @@ export function NewInstanceModal(): React.JSX.Element | null {
     setExtraArgs('')
     setAdvancedOpen(false)
     setShellPath(capabilities?.shells[0]?.path ?? '')
+    setWorktreeEnabled(false)
+    setWorktreeName(null)
+    setBaseRef('')
+    setBaseRefEdited(false)
+    setRootOverride('')
     setSubmitting(false)
   }, [open, defaultHarness])
 
@@ -157,9 +233,6 @@ export function NewInstanceModal(): React.JSX.Element | null {
   }, [open, closeLauncher])
 
   const draftConfig = useMemo<TerminalSessionConfig>(() => {
-    const target: ExecutionTarget =
-      targetKind === 'wsl' && wslDistro ? { kind: 'wsl', distro: wslDistro } : { kind: 'native' }
-
     return {
       id: 'preview',
       name: name.trim() || 'Instance',
@@ -206,8 +279,7 @@ export function NewInstanceModal(): React.JSX.Element | null {
     color,
     harnessId,
     cwd,
-    targetKind,
-    wslDistro,
+    target,
     agyModel,
     claudeModel,
     agyMode,
@@ -280,9 +352,31 @@ export function NewInstanceModal(): React.JSX.Element | null {
 
   const handleSubmit = async (e: React.FormEvent): Promise<void> => {
     e.preventDefault()
-    if (submitting) return
+    if (submitting || worktreeBlocked) return
     setSubmitting(true)
     const { id: _id, order: _order, canvasRect: _rect, createdAt: _created, ...draft } = draftConfig
+
+    if (worktreeActive) {
+      // Revalidate right before creating: another session or git may have taken the name.
+      const fresh: WorktreePlanState = await resolveWorktreePlan()
+      if (fresh.status !== 'ready') {
+        setSubmitting(false)
+        return
+      }
+      const { plan } = fresh
+      setWorktreeRootOverride(plan.target, plan.repoId, rootOverride.trim() || undefined)
+      draft.worktree = {
+        path: plan.path,
+        branch: plan.branch,
+        baseRef: plan.baseRef,
+        repoId: plan.repoId,
+        repoToplevel: plan.repoToplevel,
+        createdByFofoca: true,
+        state: 'provisioning',
+        createdAt: Date.now()
+      }
+    }
+
     await createAndStartSession(draft, {
       addToCanvas,
       canvasPosition: canvasPosition ?? undefined
@@ -583,6 +677,27 @@ export function NewInstanceModal(): React.JSX.Element | null {
               </div>
             )}
           </div>
+
+          <WorktreeSection
+            repo={repo}
+            probing={probing}
+            enabled={worktreeEnabled}
+            onEnabledChange={setWorktreeEnabled}
+            collisions={collisions}
+            plan={worktreePlan}
+            suggestedName={suggestedWorktreeName}
+            editedName={worktreeName}
+            onNameChange={setWorktreeName}
+            baseRef={baseRef}
+            onBaseRefChange={(value) => {
+              setBaseRef(value)
+              setBaseRefEdited(true)
+            }}
+            baseRefs={baseRefs}
+            rootOverride={rootOverride}
+            onRootOverrideChange={setRootOverride}
+            conflictingFlag={conflictingWorktreeFlag}
+          />
 
           {/* Shell selection (when harnessId === 'shell' & native) */}
           {harnessId === 'shell' &&
@@ -925,7 +1040,7 @@ export function NewInstanceModal(): React.JSX.Element | null {
             </button>
             <button
               type="submit"
-              disabled={submitting}
+              disabled={submitting || worktreeBlocked}
               className="flex items-center gap-1.5 rounded-lg bg-sky-500 px-4 py-2 text-xs font-semibold text-slate-950 transition hover:bg-sky-400 disabled:opacity-50"
             >
               <Play className="h-3.5 w-3.5" />

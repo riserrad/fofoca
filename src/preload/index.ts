@@ -48,7 +48,11 @@ export interface FofocaApi {
     save: (snapshot: WorkspaceSnapshot) => Promise<void>
   }
   git: {
-    probeRepo: (target: ExecutionTarget, cwd: string) => Promise<GitProbeResult>
+    /**
+     * A newer probe with the same `scope` (default: `default`) cancels the in-flight one, so a
+     * field being typed in never queues stale probes; distinct scopes run independently.
+     */
+    probeRepo: (target: ExecutionTarget, cwd: string, scope?: string) => Promise<GitProbeResult>
     listRefs: (target: ExecutionTarget, repoToplevel: string) => Promise<GitListRefsResult>
     refExists: (
       target: ExecutionTarget,
@@ -117,7 +121,8 @@ const api: FofocaApi = {
     save: (snapshot) => ipcRenderer.invoke(IPC_CHANNELS.WORKSPACE_SAVE, snapshot)
   },
   git: {
-    probeRepo: (target, cwd) => ipcRenderer.invoke(IPC_CHANNELS.GIT_PROBE_REPO, { target, cwd }),
+    probeRepo: (target, cwd, scope) =>
+      ipcRenderer.invoke(IPC_CHANNELS.GIT_PROBE_REPO, { target, cwd, scope }),
     listRefs: (target, repoToplevel) =>
       ipcRenderer.invoke(IPC_CHANNELS.GIT_LIST_REFS, { target, repoToplevel }),
     refExists: (target, repoToplevel, ref) =>
