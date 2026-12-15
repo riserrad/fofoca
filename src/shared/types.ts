@@ -155,6 +155,43 @@ export interface WorkspaceSnapshot {
   worktreeRootOverrides?: WorktreeRootOverride[]
 }
 
+export type GitProbeFailureReason = 'not-repo' | 'git-missing' | 'timeout' | 'cancelled' | 'error'
+
+export interface GitRepoInfo {
+  isRepo: true
+  /** Canonical repository top-level, in the target's own path convention. */
+  toplevel: string
+  /** Normalized `--git-common-dir`; identical for the main repo and all linked worktrees. */
+  repoId: string
+  /** Current branch, or `null` when HEAD is detached. */
+  branch: string | null
+  isLinkedWorktree: boolean
+  defaultBaseRef: string
+  /** True when `defaultBaseRef` is not a remote ref (no `origin/HEAD`), so the UI can label it "local". */
+  isLocalRef: boolean
+}
+
+export interface GitNotRepo {
+  isRepo: false
+  reason: GitProbeFailureReason
+}
+
+export type GitProbeResult = GitRepoInfo | GitNotRepo
+
+export interface GitRefInfo {
+  name: string
+  kind: 'local' | 'remote'
+}
+
+export type GitListRefsResult =
+  { ok: true; refs: GitRefInfo[] } | { ok: false; reason: GitProbeFailureReason }
+
+export type GitBranchWorktreeResult =
+  { ok: true; inUse: boolean; worktreePath?: string } | { ok: false; reason: GitProbeFailureReason }
+
+export type GitRefExistsResult =
+  { ok: true; exists: boolean } | { ok: false; reason: GitProbeFailureReason }
+
 export interface LaunchPreview {
   command: string
   executable: string

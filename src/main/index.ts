@@ -8,6 +8,7 @@ import type {
   SessionStatus,
   TerminalSessionConfig
 } from '../shared/types'
+import { GitService } from './git/git-service'
 import { HarnessRegistry } from './harnesses/registry'
 import type { McpLaunchContext } from './harnesses/types'
 import { type McpLifecycleOrchestrator, registerIpcHandlers } from './ipc/register-ipc'
@@ -288,7 +289,8 @@ app.whenReady().then(async () => {
     ptyManager,
     registry,
     storage,
-    mcp: mcpOrchestrator
+    mcp: mcpOrchestrator,
+    git: new GitService()
   })
 
   mainWindow = createMainWindow()

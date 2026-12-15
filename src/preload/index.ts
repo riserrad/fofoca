@@ -2,6 +2,11 @@ import { contextBridge, type IpcRendererEvent, ipcRenderer } from 'electron'
 import { IPC_CHANNELS } from '../shared/ipc-channels'
 import type {
   AgentEdge,
+  ExecutionTarget,
+  GitBranchWorktreeResult,
+  GitListRefsResult,
+  GitProbeResult,
+  GitRefExistsResult,
   LaunchPreview,
   McpBrokerState,
   McpEdgeActivityEvent,
@@ -36,6 +41,20 @@ export interface FofocaApi {
   workspace: {
     load: () => Promise<WorkspaceSnapshot>
     save: (snapshot: WorkspaceSnapshot) => Promise<void>
+  }
+  git: {
+    probeRepo: (target: ExecutionTarget, cwd: string) => Promise<GitProbeResult>
+    listRefs: (target: ExecutionTarget, repoToplevel: string) => Promise<GitListRefsResult>
+    refExists: (
+      target: ExecutionTarget,
+      repoToplevel: string,
+      ref: string
+    ) => Promise<GitRefExistsResult>
+    branchInUseByWorktree: (
+      target: ExecutionTarget,
+      repoToplevel: string,
+      branch: string
+    ) => Promise<GitBranchWorktreeResult>
   }
   mcp: {
     getState: () => Promise<McpBrokerState>
@@ -85,6 +104,15 @@ const api: FofocaApi = {
   workspace: {
     load: () => ipcRenderer.invoke(IPC_CHANNELS.WORKSPACE_LOAD),
     save: (snapshot) => ipcRenderer.invoke(IPC_CHANNELS.WORKSPACE_SAVE, snapshot)
+  },
+  git: {
+    probeRepo: (target, cwd) => ipcRenderer.invoke(IPC_CHANNELS.GIT_PROBE_REPO, { target, cwd }),
+    listRefs: (target, repoToplevel) =>
+      ipcRenderer.invoke(IPC_CHANNELS.GIT_LIST_REFS, { target, repoToplevel }),
+    refExists: (target, repoToplevel, ref) =>
+      ipcRenderer.invoke(IPC_CHANNELS.GIT_REF_EXISTS, { target, repoToplevel, ref }),
+    branchInUseByWorktree: (target, repoToplevel, branch) =>
+      ipcRenderer.invoke(IPC_CHANNELS.GIT_BRANCH_IN_USE, { target, repoToplevel, branch })
   },
   mcp: {
     getState: () => ipcRenderer.invoke(IPC_CHANNELS.MCP_GET_STATE),
