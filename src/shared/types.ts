@@ -246,3 +246,9 @@ export interface McpEdgeActivityEvent {
   messageId: string
   timestamp: number
 }
+
+/**
+ * Prefix of the machine-readable error raised when an explicit session `cwd` does not exist.
+ * The renderer localizes `cwd-not-found:<path>` instead of showing the raw message.
+ */
+export const CWD_NOT_FOUND_ERROR_PREFIX = 'cwd-not-found:'

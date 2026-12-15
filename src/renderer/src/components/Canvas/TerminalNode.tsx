@@ -4,6 +4,7 @@ import { StatusDot } from '@renderer/components/shared/StatusDot'
 import { TerminalViewport } from '@renderer/components/Terminal/TerminalViewport'
 import { fitTerminal } from '@renderer/components/Terminal/terminal-registry'
 import { useT } from '@renderer/i18n'
+import { formatStartError } from '@renderer/i18n/format-start-error'
 import { useWorkspaceStore } from '@renderer/store/useWorkspaceStore'
 import { Handle, type Node, type NodeProps, NodeResizer, Position } from '@xyflow/react'
 import { ChevronDown, ChevronUp, Maximize2, Network, Play, RotateCw, Square, X } from 'lucide-react'
@@ -279,9 +280,7 @@ export function TerminalNode({
               <div className="flex shrink-0 items-center justify-between gap-2 border-t border-slate-800 bg-[#111622] px-3 py-1.5 text-[11px]">
                 <span className="truncate text-slate-400">
                   {status === 'error'
-                    ? t('terminal.startFailed', {
-                        message: runtime?.errorMessage || t('terminal.unknownError')
-                      })
+                    ? formatStartError(t, runtime?.errorMessage)
                     : runtime?.hasEverStarted
                       ? t('terminal.processExited')
                       : t('terminal.restoredBanner')}
