@@ -31,6 +31,7 @@ export function SessionHeader({
 
   const status = runtime?.status ?? 'exited'
   const isStopped = status === 'exited' || status === 'error'
+  const isProvisioning = status === 'provisioning'
 
   const commitName = (): void => {
     setEditing(false)
@@ -159,23 +160,25 @@ export function SessionHeader({
           <span className="hidden xl:inline">{t('header.clear')}</span>
         </button>
 
-        <button
-          type="button"
-          onClick={onStartOrRestart}
-          title={isStopped ? t('header.startTooltip') : t('header.restartTooltip')}
-          className="flex items-center gap-1 rounded-md px-2 py-1 text-xs text-slate-300 transition hover:bg-slate-800 hover:text-white"
-        >
-          {isStopped ? (
-            <Play className="h-3.5 w-3.5 text-emerald-400" />
-          ) : (
-            <RotateCw className="h-3.5 w-3.5 text-sky-400" />
-          )}
-          <span className="hidden sm:inline">
-            {isStopped ? t('header.start') : t('header.restart')}
-          </span>
-        </button>
+        {!isProvisioning && (
+          <button
+            type="button"
+            onClick={onStartOrRestart}
+            title={isStopped ? t('header.startTooltip') : t('header.restartTooltip')}
+            className="flex items-center gap-1 rounded-md px-2 py-1 text-xs text-slate-300 transition hover:bg-slate-800 hover:text-white"
+          >
+            {isStopped ? (
+              <Play className="h-3.5 w-3.5 text-emerald-400" />
+            ) : (
+              <RotateCw className="h-3.5 w-3.5 text-sky-400" />
+            )}
+            <span className="hidden sm:inline">
+              {isStopped ? t('header.start') : t('header.restart')}
+            </span>
+          </button>
+        )}
 
-        {!isStopped && (
+        {!isStopped && !isProvisioning && (
           <button
             type="button"
             onClick={onKill}

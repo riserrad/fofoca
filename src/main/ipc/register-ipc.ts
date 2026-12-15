@@ -35,6 +35,8 @@ interface RegisterIpcDependencies {
   mcp: McpLifecycleOrchestrator
   git: GitService
   worktrees: WorktreeProvisioner
+  /** Lets Main treat a session with no PTY yet as `provisioning` (MCP routing, wake-ups). */
+  onProvisioningChange?: (sessionId: string, phase: 'started' | 'succeeded' | 'failed') => void
 }
 
 export function isTarget(value: unknown): value is ExecutionTarget {
@@ -212,7 +214,15 @@ export function registerIpcHandlers(deps: RegisterIpcDependencies): void {
     IPC_CHANNELS.WORKTREE_PROVISION,
     async (_event, request: WorktreeProvisionRequest) => {
       if (!request || !isTarget(request.target)) return { ok: false, reason: 'invalid-request' }
-      return worktrees.provision(request)
+      deps.onProvisioningChange?.(request.sessionId, 'started')
+      try {
+        const result = await worktrees.provision(request)
+        deps.onProvisioningChange?.(request.sessionId, result.ok ? 'succeeded' : 'failed')
+        return result
+      } catch (err) {
+        deps.onProvisioningChange?.(request.sessionId, 'failed')
+        throw err
+      }
     }
   )
 

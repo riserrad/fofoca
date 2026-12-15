@@ -5,6 +5,7 @@ import type { TerminalSessionConfig } from '@shared/types'
 import { ArrowDown, ArrowUp, Play, RotateCw, Trash2, X } from 'lucide-react'
 import type React from 'react'
 import { useEffect, useRef, useState } from 'react'
+import { ProvisioningPlaceholder } from './ProvisioningPlaceholder'
 import { SessionHeader } from './SessionHeader'
 import { TerminalViewport } from './TerminalViewport'
 import {
@@ -34,6 +35,8 @@ export function TerminalPane({ session, isActive }: TerminalPaneProps): React.JS
 
   const status = runtime?.status ?? 'exited'
   const isStopped = status === 'exited' || status === 'error'
+  const isProvisioning = status === 'provisioning'
+  const isWorktreeRetry = session.worktree?.state === 'failed'
 
   // Focus search input when opened, restore terminal focus when closed
   useEffect(() => {
@@ -128,12 +131,16 @@ export function TerminalPane({ session, isActive }: TerminalPaneProps): React.JS
 
       {/* Shared xterm.js viewport */}
       <div className="relative min-h-0 flex-1 overflow-hidden">
-        <TerminalViewport
-          session={session}
-          active={isActive}
-          autoFocus={isActive}
-          onToggleSearch={() => setSearchOpen((prev) => !prev)}
-        />
+        {isProvisioning ? (
+          <ProvisioningPlaceholder sessionId={session.id} />
+        ) : (
+          <TerminalViewport
+            session={session}
+            active={isActive}
+            autoFocus={isActive}
+            onToggleSearch={() => setSearchOpen((prev) => !prev)}
+          />
+        )}
       </div>
 
       {/* Exit / Error / Stopped Banner */}
@@ -168,12 +175,18 @@ export function TerminalPane({ session, isActive }: TerminalPaneProps): React.JS
               onClick={handleStartOrRestart}
               className="flex items-center gap-1.5 rounded-md bg-sky-500 px-2.5 py-1 text-xs font-medium text-slate-950 transition hover:bg-sky-400"
             >
-              {runtime?.hasEverStarted ? (
+              {isWorktreeRetry || runtime?.hasEverStarted ? (
                 <RotateCw className="h-3 w-3" />
               ) : (
                 <Play className="h-3 w-3" />
               )}
-              <span>{runtime?.hasEverStarted ? t('header.restart') : t('header.start')}</span>
+              <span>
+                {isWorktreeRetry
+                  ? t('worktree.retry')
+                  : runtime?.hasEverStarted
+                    ? t('header.restart')
+                    : t('header.start')}
+              </span>
             </button>
             <button
               type="button"

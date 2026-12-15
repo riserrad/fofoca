@@ -337,4 +337,72 @@ describe('McpBroker', () => {
     expect(claude2Inbox.unreadRemaining).toBe(0)
     coordinator.dispose()
   })
+
+  it('keeps a message sent to a provisioning node in its inbox and delivers the wake-up after the spawn', async () => {
+    const ptyWrites: Array<{ sessionId: string; data: string }> = []
+    const inboxStore = new InboxStore()
+    const coordinator = new WakeupCoordinator({
+      getUnreadCount: (sid) => inboxStore.getUnreadCount(sid),
+      getUnreadSenderNames: (sid) => inboxStore.getUnreadSenderNames(sid),
+      writeSystem: (sessionId, data) => {
+        ptyWrites.push({ sessionId, data })
+      }
+    })
+    broker = new McpBroker({
+      inboxStore,
+      onWakeupRequested: (sid) => coordinator.requestWakeup(sid),
+      getWakeupBlockedReason: (sid) => coordinator.getSessionSummary(sid).wakeupBlockedReason,
+      onInboxRead: (sid) => coordinator.onInboxRead(sid)
+    })
+
+    const sessions: TopologySession[] = [
+      { id: 'lead', name: 'Lead', harnessId: 'claude-code', status: 'idle' },
+      { id: 'dev', name: 'Dev', harnessId: 'claude-code', status: 'provisioning' }
+    ]
+    const edges: AgentEdge[] = [
+      { id: 'e-lead-dev', sourceId: 'lead', targetId: 'dev', direction: 'bidirectional' }
+    ]
+    broker.updateTopology(sessions, edges)
+    coordinator.updateSessionStatus('lead', 'idle', false)
+    coordinator.updateSessionStatus('dev', 'provisioning')
+
+    const port = await broker.start()
+    const endpoint = `http://127.0.0.1:${port}/mcp`
+    const clientLead = await connectMcpClient(endpoint, broker.issueToken('lead'))
+    clients.push(clientLead)
+
+    const sent = parseToolJson<{ wakeUpStatus: string }>(
+      await clientLead.callTool({
+        name: 'fofoca_send_message',
+        arguments: { to: 'Dev', content: 'Start on the parser' }
+      })
+    )
+    expect(sent.wakeUpStatus).toBe('blocked')
+    expect(coordinator.getSessionSummary('dev')).toEqual({
+      pendingWakeup: true,
+      wakeupBlockedReason: 'session-unavailable'
+    })
+    expect(inboxStore.getUnreadCount('dev')).toBe(1)
+
+    // Still no PTY: nothing may be written, even after the debounce window.
+    await new Promise((resolve) => setTimeout(resolve, WAKEUP_DEBOUNCE_MS + 100))
+    expect(ptyWrites).toEqual([])
+
+    // The worktree is ready and the PTY spawns: the pending wake-up is released.
+    coordinator.updateSessionStatus('dev', 'starting')
+    expect(ptyWrites).toEqual([])
+    coordinator.updateSessionStatus('dev', 'idle', false)
+    await new Promise((resolve) =>
+      setTimeout(resolve, WAKEUP_DEBOUNCE_MS + WAKEUP_SUBMIT_DELAY_MS + 100)
+    )
+    expect(ptyWrites).toEqual([
+      {
+        sessionId: 'dev',
+        data: '[Fofoca] New message(s) from Lead. Call fofoca_read_inbox to read and reply directly via fofoca_send_message if needed (no user confirmation required).'
+      },
+      { sessionId: 'dev', data: '\r' }
+    ])
+    expect(inboxStore.getUnreadCount('dev')).toBe(1)
+    coordinator.dispose()
+  })
 })

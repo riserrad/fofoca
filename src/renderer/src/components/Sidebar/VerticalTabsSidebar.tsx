@@ -67,6 +67,7 @@ function TabItem({
   const [draftName, setDraftName] = useState(session.name)
   const status: SessionStatus = runtime?.status ?? 'exited'
   const isStopped = status === 'exited' || status === 'error'
+  const isProvisioning = status === 'provisioning'
   const inCanvas = Boolean(session.inCanvas)
 
   const commitRename = (): void => {
@@ -190,18 +191,20 @@ function TabItem({
             <Plus className="h-3 w-3" />
           </button>
         )}
-        <button
-          type="button"
-          onClick={onStartOrRestart}
-          title={isStopped ? t('sidebar.startInstance') : t('sidebar.restartInstance')}
-          className="rounded p-1 text-slate-400 hover:bg-slate-700/70 hover:text-slate-100"
-        >
-          {isStopped ? <Play className="h-3 w-3" /> : <RotateCw className="h-3 w-3" />}
-        </button>
+        {!isProvisioning && (
+          <button
+            type="button"
+            onClick={onStartOrRestart}
+            title={isStopped ? t('sidebar.startInstance') : t('sidebar.restartInstance')}
+            className="rounded p-1 text-slate-400 hover:bg-slate-700/70 hover:text-slate-100"
+          >
+            {isStopped ? <Play className="h-3 w-3" /> : <RotateCw className="h-3 w-3" />}
+          </button>
+        )}
         <button
           type="button"
           onClick={onRemove}
-          title={t('sidebar.closeTab')}
+          title={isProvisioning ? t('provisioning.cancelTooltip') : t('sidebar.closeTab')}
           className="rounded p-1 text-slate-400 hover:bg-rose-500/20 hover:text-rose-300"
         >
           <X className="h-3 w-3" />
