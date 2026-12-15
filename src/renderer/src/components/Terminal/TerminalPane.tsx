@@ -1,4 +1,5 @@
 import { useT } from '@renderer/i18n'
+import { formatStartError } from '@renderer/i18n/format-start-error'
 import { useWorkspaceStore } from '@renderer/store/useWorkspaceStore'
 import type { TerminalSessionConfig } from '@shared/types'
 import { ArrowDown, ArrowUp, Play, RotateCw, Trash2, X } from 'lucide-react'
@@ -147,11 +148,7 @@ export function TerminalPane({ session, isActive }: TerminalPaneProps): React.JS
               }`}
             />
             {status === 'error' ? (
-              <span className="text-rose-300">
-                {t('terminal.startFailed', {
-                  message: runtime?.errorMessage || t('terminal.unknownError')
-                })}
-              </span>
+              <span className="text-rose-300">{formatStartError(t, runtime?.errorMessage)}</span>
             ) : runtime?.hasEverStarted ? (
               <span>
                 {t('terminal.processExited')}

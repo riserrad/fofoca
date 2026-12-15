@@ -10,6 +10,7 @@ import type {
 import type { GitService } from '../git/git-service'
 import type { HarnessRegistry } from '../harnesses/registry'
 import type { McpLaunchContext } from '../harnesses/types'
+import { assertWslCwdExists } from '../pty/cwd-validation'
 import type { PtyManager } from '../pty/pty-manager'
 import type { WorkspaceStorage } from '../storage/workspace-storage'
 import { probeSystemCapabilities } from '../system/system-probe'
@@ -93,6 +94,12 @@ export function registerIpcHandlers(deps: RegisterIpcDependencies): void {
     IPC_CHANNELS.PTY_SPAWN,
     async (_event, payload: { config: TerminalSessionConfig; cols: number; rows: number }) => {
       const capabilities = await probeSystemCapabilities()
+      try {
+        await assertWslCwdExists(payload.config)
+      } catch (err) {
+        ptyManager.reportSpawnError(payload.config.id, err)
+        throw err
+      }
       const mcpContext = await mcp.prepareSessionLaunch(payload.config)
       try {
         return ptyManager.spawn(

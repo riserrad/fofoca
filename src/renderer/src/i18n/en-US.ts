@@ -64,6 +64,7 @@ export const enUS = {
   'terminal.closeSearchTooltip': 'Close search (Esc)',
   'terminal.startFailed': 'Failed to start: {message}',
   'terminal.unknownError': 'unknown error',
+  'terminal.cwdNotFound': 'Directory not found: {path}. Could not start the node.',
   'terminal.processExited': 'Process exited',
   'terminal.exitCodeSuffix': ' (exit code {code})',
   'terminal.restoredBanner': 'Restored workspace instance — ready to start.',

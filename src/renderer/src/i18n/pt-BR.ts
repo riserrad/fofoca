@@ -67,6 +67,7 @@ export const ptBR: Record<TranslationKey, string> = {
   'terminal.closeSearchTooltip': 'Fechar busca (Esc)',
   'terminal.startFailed': 'Falha ao iniciar: {message}',
   'terminal.unknownError': 'erro desconhecido',
+  'terminal.cwdNotFound': 'Diretório não encontrado: {path}. Não foi possível iniciar o nó.',
   'terminal.processExited': 'Processo encerrado',
   'terminal.exitCodeSuffix': ' (código {code})',
   'terminal.restoredBanner': 'Instância restaurada do workspace — pronta para iniciar.',

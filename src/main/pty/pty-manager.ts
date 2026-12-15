@@ -1,6 +1,4 @@
 import { execFileSync } from 'node:child_process'
-import { existsSync, statSync } from 'node:fs'
-import os from 'node:os'
 import * as pty from 'node-pty'
 import type {
   PtyDataEvent,
@@ -12,6 +10,7 @@ import type {
 } from '../../shared/types'
 import type { HarnessRegistry } from '../harnesses/registry'
 import type { McpLaunchContext } from '../harnesses/types'
+import { assertNativeCwdExists } from './cwd-validation'
 
 const FLUSH_INTERVAL_MS = 16
 const MAX_PENDING_BYTES = 32 * 1024
@@ -243,17 +242,6 @@ export function buildSanitizedEnv(extra: Record<string, string>): Record<string,
   return env
 }
 
-function resolveSafeNativeCwd(requestedCwd: string): string {
-  try {
-    if (requestedCwd && existsSync(requestedCwd) && statSync(requestedCwd).isDirectory()) {
-      return requestedCwd
-    }
-  } catch {
-    // Fall back below
-  }
-  return os.homedir()
-}
-
 /**
  * Formats a `.cmd` / `.bat` invocation for `cmd.exe /d /s /c "..."` so Windows ConPTY
  * `CreateProcessW` can spawn npm global batch shims (e.g. `claude.cmd`) safely even when
@@ -307,12 +295,21 @@ export class PtyManager {
     const safeRows = Math.max(1, Math.floor(rows || 24))
 
     const spec = this.registry.buildLaunchSpec(config, process.platform, capabilities, mcpContext)
-    const effectiveCwd = config.target.kind === 'native' ? resolveSafeNativeCwd(spec.cwd) : spec.cwd
+    const effectiveCwd = spec.cwd
 
     this.emitStatus({
       sessionId: config.id,
       status: 'starting'
     })
+
+    if (config.target.kind === 'native') {
+      try {
+        assertNativeCwdExists(effectiveCwd)
+      } catch (err) {
+        this.reportSpawnError(config.id, err)
+        throw err
+      }
+    }
 
     let ptyProcess: pty.IPty
     try {
@@ -431,6 +428,15 @@ export class PtyManager {
     })
 
     return { pid: ptyProcess.pid }
+  }
+
+  /** Surfaces a failure that happened before the PTY was created (e.g. missing cwd). */
+  reportSpawnError(sessionId: string, err: unknown): void {
+    this.emitStatus({
+      sessionId,
+      status: 'error',
+      errorMessage: err instanceof Error ? err.message : String(err)
+    })
   }
 
   write(sessionId: string, data: string, source: PtyWriteSource = 'user'): void {
