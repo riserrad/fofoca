@@ -18,6 +18,8 @@ const MAX_PENDING_BYTES = 32 * 1024
 const MAX_RING_BUFFER_CHARS = 64 * 1024
 const IDLE_TIMEOUT_MS = 1500
 const MAX_OSC_CARRY_CHARS = 64
+const MAX_ESC_CARRY_CHARS = 256
+const DEBUG_ACTIVITY = process.env.FOFOCA_DEBUG_ACTIVITY === '1'
 
 export type PtyWriteSource = 'user' | 'system'
 
@@ -34,6 +36,7 @@ interface ManagedPty {
   status: SessionStatus
   needsInput: boolean
   oscCarry: string
+  visibleCarry: string
   lastUserWriteAt: number
   userInputDirty: boolean
   pendingChunks: string[]
@@ -151,10 +154,84 @@ export function computeNextUserInputDirty(currentDirty: boolean, data: string): 
   return dirty
 }
 
-function buildSanitizedEnv(extra: Record<string, string>): Record<string, string> {
+/**
+ * Detects whether PTY output would change what is drawn on screen. Escape sequences (cursor
+ * show/hide, terminal queries, title OSCs, SGR-only repaints) and whitespace/control bytes are
+ * ignored, so an idle TUI that keeps emitting them is not considered busy. An incomplete trailing
+ * escape sequence is returned as `carry` and prepended to the next chunk.
+ */
+export function hasVisibleOutput(chunk: string, carry = ''): { visible: boolean; carry: string } {
+  let rest = (carry + chunk)
+    // OSC terminated by BEL or ST
+    // biome-ignore lint/suspicious/noControlCharactersInRegex: matching terminal escape sequences
+    .replace(/\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)/g, '')
+    // DCS / APC / PM / SOS terminated by ST
+    // biome-ignore lint/suspicious/noControlCharactersInRegex: matching terminal escape sequences
+    .replace(/\x1b[P_^X][\s\S]*?\x1b\\/g, '')
+    // CSI
+    // biome-ignore lint/suspicious/noControlCharactersInRegex: matching terminal escape sequences
+    .replace(/\x1b\[[0-?]*[ -/]*[@-~]/g, '')
+    // SS3
+    // biome-ignore lint/suspicious/noControlCharactersInRegex: matching terminal escape sequences
+    .replace(/\x1bO[\s\S]/g, '')
+    // Charset designation (ESC ( B)
+    // biome-ignore lint/suspicious/noControlCharactersInRegex: matching terminal escape sequences
+    .replace(/\x1b[()*+][0-9A-Za-z]/g, '')
+    // Other 2-byte escapes (ESC 7, ESC 8, ESC =, ESC >, ESC M, ...)
+    // biome-ignore lint/suspicious/noControlCharactersInRegex: matching terminal escape sequences
+    .replace(/\x1b[^[\]P_^XO()*+]/g, '')
+
+  let nextCarry = ''
+  const lastEsc = rest.lastIndexOf('\x1b')
+  if (lastEsc !== -1 && rest.length - lastEsc <= MAX_ESC_CARRY_CHARS) {
+    nextCarry = rest.slice(lastEsc)
+    rest = rest.slice(0, lastEsc)
+  }
+
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: strip C0 controls and DEL
+  const printable = rest.replace(/[\x00-\x1f\x7f]/g, '')
+  return { visible: /\S/.test(printable), carry: nextCarry }
+}
+
+/**
+ * True when `data` consists only of automatic terminal replies (colour/cursor-position/device
+ * attribute reports, focus events) that xterm.js emits through `onData` without user action.
+ */
+export function isTerminalAutoResponse(data: string): boolean {
+  if (data.length === 0) {
+    return false
+  }
+  const remaining = data.replace(
+    // biome-ignore lint/suspicious/noControlCharactersInRegex: matching terminal escape sequences
+    /\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1bP[\s\S]*?\x1b\\|\x1b\[\d+;\d+R|\x1b\[[?>][\d;]*c|\x1b\[\??[\d;]*\$y|\x1b\[\??\d+n|\x1b\[\?\d+u|\x1b\[[IO]/g,
+    ''
+  )
+  return remaining.length === 0
+}
+
+const HOST_TERMINAL_ENV_KEYS = new Set([
+  'TERM_PROGRAM',
+  'TERM_PROGRAM_VERSION',
+  'LC_TERMINAL',
+  'LC_TERMINAL_VERSION',
+  'ITERM_SESSION_ID',
+  'TERM_SESSION_ID',
+  'KITTY_WINDOW_ID',
+  'VTE_VERSION'
+])
+const HOST_TERMINAL_ENV_PREFIXES = ['GHOSTTY_', 'WEZTERM_']
+
+function isHostTerminalEnvKey(key: string): boolean {
+  return (
+    HOST_TERMINAL_ENV_KEYS.has(key) || HOST_TERMINAL_ENV_PREFIXES.some((p) => key.startsWith(p))
+  )
+}
+
+export function buildSanitizedEnv(extra: Record<string, string>): Record<string, string> {
   const env: Record<string, string> = {}
   for (const [k, v] of Object.entries(process.env)) {
-    if (typeof v === 'string') {
+    // The PTY is rendered by xterm.js: do not leak the identity of the terminal that launched Fofoca
+    if (typeof v === 'string' && !isHostTerminalEnvKey(k)) {
       env[k] = v
     }
   }
@@ -273,6 +350,7 @@ export class PtyManager {
       status: 'idle',
       needsInput: false,
       oscCarry: '',
+      visibleCarry: '',
       lastUserWriteAt: 0,
       userInputDirty: false,
       pendingChunks: [],
@@ -322,7 +400,18 @@ export class PtyManager {
         }, FLUSH_INTERVAL_MS)
       }
 
-      this.markActivity(managed, needsInputChanged)
+      // Only output that changes the screen counts as activity; invisible control traffic
+      // (queries, cursor toggles, title OSCs) from an idle TUI must not keep it `busy`.
+      const output = hasVisibleOutput(chunk, managed.visibleCarry)
+      managed.visibleCarry = output.carry
+      if (DEBUG_ACTIVITY) {
+        console.log(
+          `[fofoca:activity] ${config.id} visible=${output.visible} ${JSON.stringify(chunk.slice(0, 200))}`
+        )
+      }
+      if (output.visible || needsInputChanged) {
+        this.markActivity(managed, needsInputChanged)
+      }
     })
 
     ptyProcess.onExit(({ exitCode, signal }) => {
@@ -349,7 +438,8 @@ export class PtyManager {
     if (!managed || managed.disposed) {
       return
     }
-    if (source === 'user') {
+    // Automatic xterm.js replies (colour/cursor reports, focus events) are not user typing
+    if (source === 'user' && !isTerminalAutoResponse(data)) {
       managed.lastUserWriteAt = Date.now()
       managed.userInputDirty = computeNextUserInputDirty(managed.userInputDirty, data)
       this.callbacks.onUserInput?.({
