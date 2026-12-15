@@ -2,6 +2,7 @@ import { Bot, Plus, Sparkles, Terminal as TerminalIcon } from 'lucide-react'
 import type React from 'react'
 import { useEffect } from 'react'
 import { CanvasView } from './components/Canvas/CanvasView'
+import { CloseSessionDialog } from './components/Dialogs/CloseSessionDialog'
 import { NewInstanceModal } from './components/Launcher/NewInstanceModal'
 import { VerticalTabsSidebar } from './components/Sidebar/VerticalTabsSidebar'
 import { StatusBar } from './components/StatusBar/StatusBar'
@@ -18,7 +19,7 @@ export function App(): React.JSX.Element {
   const launcherOpen = useWorkspaceStore((s) => s.launcherOpen)
   const hydrate = useWorkspaceStore((s) => s.hydrate)
   const openLauncher = useWorkspaceStore((s) => s.openLauncher)
-  const removeSession = useWorkspaceStore((s) => s.removeSession)
+  const requestCloseSession = useWorkspaceStore((s) => s.requestCloseSession)
   const cycleActiveSession = useWorkspaceStore((s) => s.cycleActiveSession)
   const activateSessionByIndex = useWorkspaceStore((s) => s.activateSessionByIndex)
   const requestCanvasFocus = useWorkspaceStore((s) => s.requestCanvasFocus)
@@ -87,7 +88,7 @@ export function App(): React.JSX.Element {
       if (mod && !e.shiftKey && key === 'w') {
         if (viewMode === 'tabs' && activeSessionId) {
           e.preventDefault()
-          void removeSession(activeSessionId)
+          void requestCloseSession(activeSessionId)
         }
         return
       }
@@ -122,7 +123,7 @@ export function App(): React.JSX.Element {
     sessions,
     activeSessionId,
     openLauncher,
-    removeSession,
+    requestCloseSession,
     activateSessionByIndex,
     cycleActiveSession,
     requestCanvasFocus
@@ -193,6 +194,7 @@ export function App(): React.JSX.Element {
 
       <StatusBar />
       <NewInstanceModal />
+      <CloseSessionDialog />
     </div>
   )
 }

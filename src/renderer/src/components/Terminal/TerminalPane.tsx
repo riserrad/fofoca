@@ -27,7 +27,7 @@ export function TerminalPane({ session, isActive }: TerminalPaneProps): React.JS
   const startSession = useWorkspaceStore((s) => s.startSession)
   const restartSession = useWorkspaceStore((s) => s.restartSession)
   const killSession = useWorkspaceStore((s) => s.killSession)
-  const removeSession = useWorkspaceStore((s) => s.removeSession)
+  const requestCloseSession = useWorkspaceStore((s) => s.requestCloseSession)
 
   const searchInputRef = useRef<HTMLInputElement | null>(null)
   const [searchOpen, setSearchOpen] = useState(false)
@@ -190,7 +190,7 @@ export function TerminalPane({ session, isActive }: TerminalPaneProps): React.JS
             </button>
             <button
               type="button"
-              onClick={() => void removeSession(session.id)}
+              onClick={() => void requestCloseSession(session.id)}
               className="flex items-center gap-1 rounded-md border border-slate-700 px-2.5 py-1 text-xs text-slate-300 transition hover:bg-slate-800 hover:text-white"
             >
               <Trash2 className="h-3 w-3" />

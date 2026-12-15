@@ -78,6 +78,32 @@ export const ptBR: Record<TranslationKey, string> = {
   'provisioning.cancel': 'Cancelar',
   'provisioning.cancelling': 'Cancelando...',
   'provisioning.cancelTooltip': 'Cancelar e remover este nó',
+  'closeSession.title': 'Fechar "{name}"?',
+  'closeSession.body':
+    'Esta sessão criou o próprio worktree Git. Fechar a sessão mantém o worktree e seus arquivos no disco.',
+  'closeSession.branchKept':
+    'A branch "{branch}" nunca é apagada pelo Fofoca, mesmo se você remover o worktree.',
+  'closeSession.blockedTitle':
+    'O worktree não pode ser removido enquanto estas sessões ainda rodam nele:',
+  'closeSession.cancel': 'Cancelar',
+  'closeSession.closeOnly': 'Fechar, manter worktree',
+  'closeSession.removeWorktree': 'Fechar e remover worktree',
+  'closeSession.removing': 'Removendo...',
+  'closeSession.failed': 'O worktree não foi removido. Nada foi apagado.',
+  'closeSession.failure.session-not-exited': 'O processo do terminal não encerrou a tempo.',
+  'closeSession.failure.git-error':
+    'O git recusou a remoção (por exemplo, mudanças não commitadas). O git disse:',
+  'closeSession.failure.not-registered':
+    'O git não lista esta pasta como worktree, então o Fofoca não mexeu nela.',
+  'closeSession.failure.main-worktree':
+    'Este é o checkout principal do repositório e nunca é removido.',
+  'closeSession.failure.git-missing': 'git não foi encontrado.',
+  'closeSession.failure.timeout': 'o git não respondeu a tempo.',
+  'closeSession.failure.invalid-request':
+    'As informações do worktree desta sessão estão incompletas.',
+  'closeSession.failure.provisioning': 'O worktree ainda está sendo preparado.',
+  'closeSession.failure.not-removable': 'Esta sessão não pode remover o worktree.',
+  'closeSession.failure.error': 'Erro inesperado.',
   'worktree.failure.invalid-request': 'configuração de worktree inválida',
   'worktree.failure.not-repo': 'não é um repositório git',
   'worktree.failure.git-missing': 'git não foi encontrado',

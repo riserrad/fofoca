@@ -332,3 +332,26 @@ export interface WorktreeProgressEvent {
  * The renderer localizes `worktree-failed:<reason>` instead of showing the raw message.
  */
 export const WORKTREE_FAILED_ERROR_PREFIX = 'worktree-failed:'
+
+export type WorktreeRemoveFailureReason =
+  | 'invalid-request'
+  | 'provisioning'
+  | 'session-not-exited'
+  | 'not-registered'
+  | 'main-worktree'
+  | 'git-missing'
+  | 'timeout'
+  | 'git-error'
+  | 'error'
+
+/** Opt-in teardown of a worktree Fofoca created (B4). Never deletes the branch (P13). */
+export interface WorktreeRemoveRequest {
+  sessionId: string
+  target: ExecutionTarget
+  repoToplevel: string
+  path: string
+}
+
+export type WorktreeRemoveResult =
+  | { ok: true; branch?: string }
+  | { ok: false; reason: WorktreeRemoveFailureReason; message?: string }
