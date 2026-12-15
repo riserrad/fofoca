@@ -36,7 +36,73 @@ const GIT_ENV: Record<string, string> = {
 
 const GIT_ENV_ASSIGNMENTS = Object.entries(GIT_ENV).map(([k, v]) => `${k}=${v}`)
 
-function isSafeRefName(ref: string): boolean {
+export interface GitInvocation {
+  file: string
+  args: string[]
+  env?: NodeJS.ProcessEnv
+}
+
+/**
+ * Builds a target-native git invocation. WSL uses `--exec`, which bypasses the distro's shell,
+ * so no argument is ever re-parsed (no quoting needed).
+ */
+export function buildGitInvocation(
+  target: ExecutionTarget,
+  cwd: string,
+  args: string[],
+  gitBinary = 'git'
+): GitInvocation {
+  if (target.kind === 'wsl') {
+    return {
+      file: 'wsl.exe',
+      args: [
+        '-d',
+        target.distro,
+        '--cd',
+        cwd,
+        '--exec',
+        'env',
+        ...GIT_ENV_ASSIGNMENTS,
+        'git',
+        ...args
+      ]
+    }
+  }
+  return { file: gitBinary, args: ['-C', cwd, ...args], env: { ...process.env, ...GIT_ENV } }
+}
+
+export interface WorktreeListEntry {
+  path: string
+  /** Full ref (`refs/heads/x`), absent when detached. */
+  branch?: string
+  locked: boolean
+  /** Lock reason; `git worktree add` writes `initializing` while it is still checking out. */
+  lockReason?: string
+}
+
+/** Parses `git worktree list --porcelain`. */
+export function parseWorktreeList(stdout: string): WorktreeListEntry[] {
+  const entries: WorktreeListEntry[] = []
+  let current: WorktreeListEntry | undefined
+  for (const line of stdout.split(/\r?\n/)) {
+    if (line.startsWith('worktree ')) {
+      current = { path: line.slice('worktree '.length), locked: false }
+      entries.push(current)
+      continue
+    }
+    if (!current) continue
+    if (line.startsWith('branch ')) {
+      current.branch = line.slice('branch '.length)
+    } else if (line === 'locked' || line.startsWith('locked ')) {
+      current.locked = true
+      const reason = line.slice('locked'.length).trim()
+      if (reason) current.lockReason = reason
+    }
+  }
+  return entries
+}
+
+export function isSafeRefName(ref: string): boolean {
   // Leading '-' would be parsed as an option; control chars / NUL are never valid in refs.
   // biome-ignore lint/suspicious/noControlCharactersInRegex: intentional control-char rejection
   return ref.length > 0 && !ref.startsWith('-') && !/[\x00-\x1f\x7f]/.test(ref)
@@ -57,13 +123,13 @@ function canonicalNativePath(p: string): string {
 }
 
 /** Stable comparison key: forward slashes, case-folded on case-insensitive Windows. */
-function pathKey(target: ExecutionTarget, p: string): string {
+export function pathKey(target: ExecutionTarget, p: string): string {
   if (target.kind === 'wsl') return trimTrailingSlashes(p)
   const slashed = canonicalNativePath(p).replace(/\\/g, '/')
   return process.platform === 'win32' ? slashed.toLowerCase() : slashed
 }
 
-function displayPath(target: ExecutionTarget, p: string): string {
+export function displayPath(target: ExecutionTarget, p: string): string {
   return target.kind === 'wsl' ? trimTrailingSlashes(p) : canonicalNativePath(p)
 }
 
@@ -200,14 +266,8 @@ export class GitService {
     if (!run.ok) return { ok: false, reason: run.reason }
 
     const wanted = `refs/heads/${branch.replace(/^refs\/heads\//, '')}`
-    let currentPath: string | undefined
-    for (const line of run.stdout.split(/\r?\n/)) {
-      if (line.startsWith('worktree ')) {
-        currentPath = line.slice('worktree '.length)
-      } else if (line.startsWith('branch ') && line.slice('branch '.length) === wanted) {
-        return { ok: true, inUse: true, worktreePath: currentPath }
-      }
-    }
+    const owner = parseWorktreeList(run.stdout).find((entry) => entry.branch === wanted)
+    if (owner) return { ok: true, inUse: true, worktreePath: owner.path }
     return { ok: true, inUse: false }
   }
 
@@ -242,21 +302,12 @@ export class GitService {
     args: string[],
     signal?: AbortSignal
   ): Promise<GitRun> {
-    let result: RunResult
-    if (target.kind === 'wsl') {
-      // `--exec` bypasses the distro's shell, so no argument is ever re-parsed (no quoting needed).
-      result = await runCommand(
-        'wsl.exe',
-        ['-d', target.distro, '--cd', cwd, '--exec', 'env', ...GIT_ENV_ASSIGNMENTS, 'git', ...args],
-        { timeoutMs: this.timeoutMs, signal }
-      )
-    } else {
-      result = await runCommand(this.gitBinary, ['-C', cwd, ...args], {
-        timeoutMs: this.timeoutMs,
-        signal,
-        env: { ...process.env, ...GIT_ENV }
-      })
-    }
+    const invocation = buildGitInvocation(target, cwd, args, this.gitBinary)
+    const result: RunResult = await runCommand(invocation.file, invocation.args, {
+      timeoutMs: this.timeoutMs,
+      signal,
+      env: invocation.env
+    })
 
     if (result.ok) return { ok: true, stdout: result.stdout }
     switch (result.failure) {

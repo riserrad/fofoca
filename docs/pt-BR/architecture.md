@@ -57,6 +57,13 @@ flowchart TB
 - **HarnessRegistry (`src/main/harnesses/`)**:
   - Abstrai como cada CLI de IA ou shell monta sua `LaunchSpec` (`file`, `args`, `cwd`, `env`, `displayCommand`) em alvos nativos e no WSL do Windows (`antigravity-adapter.ts`, `claude-code-adapter.ts`, `shell-adapter.ts`, `registry.ts`).
 
+- **Git e Provisionamento de Worktrees (`src/main/git/`)**:
+  - `GitService` executa probes nomeadas e somente leitura (`rev-parse`, `for-each-ref`, `worktree list`) no target da sessão (nativo ou `wsl.exe --exec`); não existe canal genérico para "rodar git".
+  - `WorktreeProvisioner` executa `git worktree add` de forma assíncrona (sem timeout fixo; cancelamento explícito), transmite o stderr do git como eventos `worktree:progress` e só abre o PTY quando o worktree está pronto (`provisioning → ready → PTY`, ou `provisioning → failed`).
+  - Local padrão: `<toplevel-principal>/../<repo>-worktrees/<slug>`, derivado de `--git-common-dir`, com override de raiz por `(target, repoId)`.
+  - Todo `add` em andamento é registrado em `userData/fofoca-worktree-journal.json` antes de o git iniciar. Cancelamento, falha e a recuperação no próximo boot limpam com `git worktree remove --force --force` + `git worktree prune` **somente** quando o Fofoca criou o worktree, ele nunca saiu de `provisioning` e o git ainda mantém o lock `initializing`. Branches nunca são apagadas.
+  - No `before-quit`, as árvores de processo do git são encerradas; o boot seguinte marca essas sessões como `failed` (o retry provisiona de novo, reaproveitando a branch) e faz a limpeza em segundo plano.
+
 - **Terminal Stage e Registry (`src/renderer/src/components/Terminal/terminal-registry.ts`, `TerminalPane.tsx`)**:
   - Mantém uma única instância `@xterm/xterm` por `sessionId` e move seu host DOM de forma transparente entre `TerminalPane` (modo Abas) e `TerminalNode` (modo Canvas) sem desmontar nem perder estado de TUI ou histórico.
   - Usa `@xterm/addon-webgl` com fallback automático para o renderizador canvas padrão se o WebGL falhar ou perder contexto.

@@ -15,7 +15,12 @@ import type {
   PtyStatusEvent,
   SystemCapabilities,
   TerminalSessionConfig,
-  WorkspaceSnapshot
+  WorkspaceSnapshot,
+  WorktreePlanRequest,
+  WorktreePlanResult,
+  WorktreeProgressEvent,
+  WorktreeProvisionRequest,
+  WorktreeProvisionResult
 } from '../shared/types'
 
 export interface FofocaApi {
@@ -55,6 +60,12 @@ export interface FofocaApi {
       repoToplevel: string,
       branch: string
     ) => Promise<GitBranchWorktreeResult>
+  }
+  worktree: {
+    plan: (request: WorktreePlanRequest) => Promise<WorktreePlanResult>
+    provision: (request: WorktreeProvisionRequest) => Promise<WorktreeProvisionResult>
+    cancel: (sessionId: string) => Promise<void>
+    onProgress: (cb: (event: WorktreeProgressEvent) => void) => () => void
   }
   mcp: {
     getState: () => Promise<McpBrokerState>
@@ -113,6 +124,16 @@ const api: FofocaApi = {
       ipcRenderer.invoke(IPC_CHANNELS.GIT_REF_EXISTS, { target, repoToplevel, ref }),
     branchInUseByWorktree: (target, repoToplevel, branch) =>
       ipcRenderer.invoke(IPC_CHANNELS.GIT_BRANCH_IN_USE, { target, repoToplevel, branch })
+  },
+  worktree: {
+    plan: (request) => ipcRenderer.invoke(IPC_CHANNELS.WORKTREE_PLAN, request),
+    provision: (request) => ipcRenderer.invoke(IPC_CHANNELS.WORKTREE_PROVISION, request),
+    cancel: (sessionId) => ipcRenderer.invoke(IPC_CHANNELS.WORKTREE_CANCEL, sessionId),
+    onProgress: (cb) => {
+      const listener = (_event: IpcRendererEvent, payload: WorktreeProgressEvent) => cb(payload)
+      ipcRenderer.on(IPC_CHANNELS.WORKTREE_PROGRESS, listener)
+      return () => ipcRenderer.removeListener(IPC_CHANNELS.WORKTREE_PROGRESS, listener)
+    }
   },
   mcp: {
     getState: () => ipcRenderer.invoke(IPC_CHANNELS.MCP_GET_STATE),

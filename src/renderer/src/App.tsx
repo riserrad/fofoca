@@ -26,6 +26,7 @@ export function App(): React.JSX.Element {
   const applyPtyExit = useWorkspaceStore((s) => s.applyPtyExit)
   const applyMcpState = useWorkspaceStore((s) => s.applyMcpState)
   const triggerEdgeActivity = useWorkspaceStore((s) => s.triggerEdgeActivity)
+  const applyWorktreeProgress = useWorkspaceStore((s) => s.applyWorktreeProgress)
 
   // Hydrate capabilities + workspace & subscribe to Main Process PTY & MCP lifecycle events
   useEffect(() => {
@@ -47,13 +48,25 @@ export function App(): React.JSX.Element {
       triggerEdgeActivity(ev.edgeId)
     })
 
+    const unsubWorktreeProgress = window.fofoca.worktree.onProgress((ev) => {
+      applyWorktreeProgress(ev)
+    })
+
     return () => {
       unsubStatus()
       unsubExit()
       unsubMcpState()
       unsubEdgeActivity()
+      unsubWorktreeProgress()
     }
-  }, [hydrate, applyPtyStatus, applyPtyExit, applyMcpState, triggerEdgeActivity])
+  }, [
+    hydrate,
+    applyPtyStatus,
+    applyPtyExit,
+    applyMcpState,
+    triggerEdgeActivity,
+    applyWorktreeProgress
+  ])
 
   // Global keyboard shortcuts
   useEffect(() => {
