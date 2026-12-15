@@ -285,7 +285,8 @@ app.whenReady().then(async () => {
     journal: new WorktreeJournal(
       path.join(app.getPath('userData'), 'fofoca-worktree-journal.json')
     ),
-    onProgress: (event) => sendToRenderer(IPC_CHANNELS.WORKTREE_PROGRESS, event)
+    onProgress: (event) => sendToRenderer(IPC_CHANNELS.WORKTREE_PROGRESS, event),
+    terminateSession: (sessionId) => ptyManager.killAndWait(sessionId)
   })
   // Cleanup of interrupted provisionings can take seconds on a large repo: never block the window.
   void worktreeProvisioner.recoverInterrupted()

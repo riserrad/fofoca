@@ -30,6 +30,11 @@ import type {
 } from '@shared/types'
 import { executionTargetKey, WORKTREE_FAILED_ERROR_PREFIX } from '@shared/types'
 import { create } from 'zustand'
+import {
+  canOfferWorktreeRemoval,
+  findLiveSessionsSharingWorktree,
+  type WorktreeTeardownFailure
+} from './worktree-teardown'
 
 export const AGENT_COLORS = [
   '#38bdf8', // sky
@@ -72,6 +77,8 @@ interface WorkspaceStoreState {
   worktreeRootOverrides: WorktreeRootOverride[]
   mcpState: McpBrokerState
   pulsingEdgeIds: Record<string, number>
+  /** Session whose close awaits the user's choice about its worktree (B4). */
+  closeRequestSessionId: string | null
 
   hydrate: () => Promise<void>
   setLocale: (locale: AppLocale) => void
@@ -98,6 +105,11 @@ interface WorkspaceStoreState {
   restartSession: (sessionId: string, cols?: number, rows?: number) => Promise<void>
   killSession: (sessionId: string) => Promise<void>
   removeSession: (sessionId: string) => Promise<void>
+  /** Closes the session, first asking about its worktree when Fofoca created it (never automatic). */
+  requestCloseSession: (sessionId: string) => Promise<void>
+  dismissCloseRequest: () => void
+  /** Opt-in: waits for the PTY to exit, removes the worktree (no `--force`, branch kept), then the session. */
+  removeSessionAndWorktree: (sessionId: string) => Promise<{ ok: true } | WorktreeTeardownFailure>
   renameSession: (sessionId: string, name: string, role?: string) => void
   reorderSessions: (fromIndex: number, toIndex: number) => void
   addRecentCwd: (cwd: string) => void
@@ -197,6 +209,7 @@ export const useWorkspaceStore = create<WorkspaceStoreState>((set, get) => ({
     sessions: {}
   },
   pulsingEdgeIds: {},
+  closeRequestSessionId: null,
 
   hydrate: async () => {
     const [capabilities, snapshot, mcpState] = await Promise.all([
@@ -586,6 +599,66 @@ export const useWorkspaceStore = create<WorkspaceStoreState>((set, get) => ({
 
     syncMcpTopology(get())
     scheduleWorkspaceSave(get())
+  },
+
+  requestCloseSession: async (sessionId) => {
+    const session = get().sessions.find((s) => s.id === sessionId)
+    if (canOfferWorktreeRemoval(session)) {
+      set({ closeRequestSessionId: sessionId })
+      return
+    }
+    await get().removeSession(sessionId)
+  },
+
+  dismissCloseRequest: () => set({ closeRequestSessionId: null }),
+
+  removeSessionAndWorktree: async (sessionId) => {
+    const { sessions, runtimeById } = get()
+    const session = sessions.find((s) => s.id === sessionId)
+    const worktree = session?.worktree
+    if (!session || !worktree || !canOfferWorktreeRemoval(session)) {
+      return { ok: false, reason: 'not-removable' }
+    }
+
+    const sharing = findLiveSessionsSharingWorktree(sessions, runtimeById, sessionId)
+    if (sharing.length > 0) {
+      return {
+        ok: false,
+        reason: 'in-use',
+        sessions: sharing.map((s) => ({ id: s.id, name: s.name }))
+      }
+    }
+
+    const result = await window.fofoca.worktree.remove({
+      sessionId,
+      target: session.target,
+      repoToplevel: worktree.repoToplevel ?? '',
+      path: worktree.path
+    })
+    if (result.ok) {
+      set({ closeRequestSessionId: null })
+      await get().removeSession(sessionId)
+      return { ok: true }
+    }
+
+    // Main killed the PTY before git refused: reflect it, but keep the session and the worktree.
+    const ptyWasStopped =
+      result.reason !== 'session-not-exited' &&
+      result.reason !== 'invalid-request' &&
+      result.reason !== 'provisioning'
+    if (ptyWasStopped) {
+      set((prev) => ({
+        runtimeById: {
+          ...prev.runtimeById,
+          [sessionId]: {
+            ...(prev.runtimeById[sessionId] ?? { sessionId, hasEverStarted: true, runNonce: 1 }),
+            status: 'exited',
+            exitCode: 0
+          }
+        }
+      }))
+    }
+    return result
   },
 
   renameSession: (sessionId, name, role) => {

@@ -7,7 +7,8 @@ import type {
   TerminalSessionConfig,
   WorkspaceSnapshot,
   WorktreePlanRequest,
-  WorktreeProvisionRequest
+  WorktreeProvisionRequest,
+  WorktreeRemoveRequest
 } from '../../shared/types'
 import type { GitService } from '../git/git-service'
 import type { WorktreeProvisioner } from '../git/worktree-provisioner'
@@ -229,6 +230,13 @@ export function registerIpcHandlers(deps: RegisterIpcDependencies): void {
   ipcMain.handle(IPC_CHANNELS.WORKTREE_CANCEL, async (_event, sessionId: string) => {
     if (typeof sessionId !== 'string' || !sessionId) return
     await worktrees.cancel(sessionId)
+  })
+
+  ipcMain.handle(IPC_CHANNELS.WORKTREE_REMOVE, async (_event, request: WorktreeRemoveRequest) => {
+    if (!request || !isTarget(request.target)) return { ok: false, reason: 'invalid-request' }
+    const result = await worktrees.remove(request)
+    if (result.ok) await mcp.cleanupSession(request.sessionId)
+    return result
   })
 
   ipcMain.handle(IPC_CHANNELS.MCP_GET_STATE, async () => {

@@ -20,7 +20,9 @@ import type {
   WorktreePlanResult,
   WorktreeProgressEvent,
   WorktreeProvisionRequest,
-  WorktreeProvisionResult
+  WorktreeProvisionResult,
+  WorktreeRemoveRequest,
+  WorktreeRemoveResult
 } from '../shared/types'
 
 export interface FofocaApi {
@@ -69,6 +71,7 @@ export interface FofocaApi {
     plan: (request: WorktreePlanRequest) => Promise<WorktreePlanResult>
     provision: (request: WorktreeProvisionRequest) => Promise<WorktreeProvisionResult>
     cancel: (sessionId: string) => Promise<void>
+    remove: (request: WorktreeRemoveRequest) => Promise<WorktreeRemoveResult>
     onProgress: (cb: (event: WorktreeProgressEvent) => void) => () => void
   }
   mcp: {
@@ -134,6 +137,7 @@ const api: FofocaApi = {
     plan: (request) => ipcRenderer.invoke(IPC_CHANNELS.WORKTREE_PLAN, request),
     provision: (request) => ipcRenderer.invoke(IPC_CHANNELS.WORKTREE_PROVISION, request),
     cancel: (sessionId) => ipcRenderer.invoke(IPC_CHANNELS.WORKTREE_CANCEL, sessionId),
+    remove: (request) => ipcRenderer.invoke(IPC_CHANNELS.WORKTREE_REMOVE, request),
     onProgress: (cb) => {
       const listener = (_event: IpcRendererEvent, payload: WorktreeProgressEvent) => cb(payload)
       ipcRenderer.on(IPC_CHANNELS.WORKTREE_PROGRESS, listener)

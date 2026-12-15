@@ -231,7 +231,7 @@ export function VerticalTabsSidebar(): React.JSX.Element {
   const startSession = useWorkspaceStore((s) => s.startSession)
   const restartSession = useWorkspaceStore((s) => s.restartSession)
   const startAllStoppedSessions = useWorkspaceStore((s) => s.startAllStoppedSessions)
-  const removeSession = useWorkspaceStore((s) => s.removeSession)
+  const requestCloseSession = useWorkspaceStore((s) => s.requestCloseSession)
   const renameSession = useWorkspaceStore((s) => s.renameSession)
   const reorderSessions = useWorkspaceStore((s) => s.reorderSessions)
 
@@ -489,7 +489,7 @@ export function VerticalTabsSidebar(): React.JSX.Element {
                 onStartOrRestart={() =>
                   void (isStopped ? startSession(session.id) : restartSession(session.id))
                 }
-                onRemove={() => void removeSession(session.id)}
+                onRemove={() => void requestCloseSession(session.id)}
                 onRename={(name) => renameSession(session.id, name)}
                 onDragStart={(e, idx) => {
                   setDragIndex(idx)

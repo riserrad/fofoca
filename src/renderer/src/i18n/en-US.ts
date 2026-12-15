@@ -74,6 +74,32 @@ export const enUS = {
   'provisioning.cancel': 'Cancel',
   'provisioning.cancelling': 'Cancelling...',
   'provisioning.cancelTooltip': 'Cancel and remove this node',
+  'closeSession.title': 'Close "{name}"?',
+  'closeSession.body':
+    'This session created its own Git worktree. Closing the session keeps the worktree and its files on disk.',
+  'closeSession.branchKept':
+    'The branch "{branch}" is never deleted by Fofoca, even if you remove the worktree.',
+  'closeSession.blockedTitle':
+    'The worktree cannot be removed while these sessions are still running in it:',
+  'closeSession.cancel': 'Cancel',
+  'closeSession.closeOnly': 'Close, keep worktree',
+  'closeSession.removeWorktree': 'Close and remove worktree',
+  'closeSession.removing': 'Removing...',
+  'closeSession.failed': 'The worktree was not removed. Nothing was deleted.',
+  'closeSession.failure.session-not-exited': 'The terminal process did not exit in time.',
+  'closeSession.failure.git-error':
+    'Git refused to remove it (for example, uncommitted changes). Git said:',
+  'closeSession.failure.not-registered':
+    'Git does not list this folder as a worktree, so Fofoca left it alone.',
+  'closeSession.failure.main-worktree':
+    'This is the main checkout of the repository and is never removed.',
+  'closeSession.failure.git-missing': 'git was not found.',
+  'closeSession.failure.timeout': 'git did not respond in time.',
+  'closeSession.failure.invalid-request':
+    'The worktree information for this session is incomplete.',
+  'closeSession.failure.provisioning': 'The worktree is still being prepared.',
+  'closeSession.failure.not-removable': 'This session cannot remove its worktree.',
+  'closeSession.failure.error': 'Unexpected error.',
   'worktree.failure.invalid-request': 'invalid worktree settings',
   'worktree.failure.not-repo': 'not a git repository',
   'worktree.failure.git-missing': 'git was not found',

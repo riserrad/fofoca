@@ -8,6 +8,9 @@ import type {
   WorktreeProgressEvent,
   WorktreeProvisionRequest,
   WorktreeProvisionResult,
+  WorktreeRemoveFailureReason,
+  WorktreeRemoveRequest,
+  WorktreeRemoveResult,
   WorktreeState
 } from '../../shared/types'
 import {
@@ -107,6 +110,11 @@ export interface WorktreeProvisionerOptions {
   exec?: GitExec
   pathProbe?: PathProbe
   removeEmptyDir?: EmptyDirRemover
+  /**
+   * Kills the session's PTY process tree and resolves `true` only once it has really exited.
+   * `remove()` never touches the worktree before that (ConPTY `EBUSY`, E9/E10).
+   */
+  terminateSession?: (sessionId: string) => Promise<boolean>
   now?: () => number
 }
 
@@ -119,6 +127,23 @@ type Failure = { ok: false; reason: WorktreeFailureReason; message?: string }
 
 function fail(reason: WorktreeFailureReason, message?: string): Failure {
   return message ? { ok: false, reason, message } : { ok: false, reason }
+}
+
+function removeFail(reason: WorktreeRemoveFailureReason, message?: string): WorktreeRemoveResult {
+  return message ? { ok: false, reason, message } : { ok: false, reason }
+}
+
+function removeFailureReason(result: RunResult & { ok: false }): WorktreeRemoveFailureReason {
+  switch (result.failure) {
+    case 'timeout':
+      return 'timeout'
+    case 'spawn-failed':
+      return 'git-missing'
+    case 'exit':
+      return result.exitCode === 127 ? 'git-missing' : 'git-error'
+    default:
+      return 'error'
+  }
 }
 
 function probeTimeout(target: ExecutionTarget): number {
@@ -150,6 +175,7 @@ export class WorktreeProvisioner {
   private readonly exec: GitExec
   private readonly pathProbe: PathProbe
   private readonly removeEmptyDir: EmptyDirRemover
+  private readonly terminateSession: (sessionId: string) => Promise<boolean>
   private readonly now: () => number
   private readonly onProgress: (event: WorktreeProgressEvent) => void
   private readonly inFlight = new Map<string, InFlight>()
@@ -161,6 +187,7 @@ export class WorktreeProvisioner {
     this.exec = options.exec ?? defaultGitExec
     this.pathProbe = options.pathProbe ?? defaultPathProbe
     this.removeEmptyDir = options.removeEmptyDir ?? defaultEmptyDirRemover
+    this.terminateSession = options.terminateSession ?? (async () => true)
     this.now = options.now ?? Date.now
     this.onProgress = options.onProgress ?? (() => {})
   }
@@ -225,6 +252,62 @@ export class WorktreeProvisioner {
     })
     this.inFlight.set(request.sessionId, { controller, promise })
     return promise
+  }
+
+  /**
+   * Opt-in teardown (B4): waits for the session's PTY to exit, then runs a plain
+   * `git worktree remove <path>`. Never `--force`: a dirty or locked worktree is refused by git,
+   * its message is returned and everything stays intact. The branch is never deleted (P13).
+   * Only a worktree git lists as a linked one is touched; the main checkout never is.
+   */
+  async remove(request: WorktreeRemoveRequest): Promise<WorktreeRemoveResult> {
+    const { sessionId, target, repoToplevel, path } = request
+    if (
+      typeof sessionId !== 'string' ||
+      !sessionId ||
+      typeof repoToplevel !== 'string' ||
+      !repoToplevel ||
+      !isAbsoluteTargetPath(target, path)
+    ) {
+      return removeFail('invalid-request')
+    }
+    if (this.inFlight.has(sessionId) || this.pendingCleanups.has(sessionId)) {
+      return removeFail('provisioning')
+    }
+
+    if (!(await this.terminateSession(sessionId))) return removeFail('session-not-exited')
+
+    const timeoutMs = probeTimeout(target)
+    const list = await this.exec(target, repoToplevel, ['worktree', 'list', '--porcelain'], {
+      timeoutMs
+    })
+    if (!list.ok) return removeFail(removeFailureReason(list))
+
+    const entries = parseWorktreeList(list.stdout)
+    const key = pathKey(target, path)
+    const index = entries.findIndex((e) => pathKey(target, e.path) === key)
+    if (index === 0) return removeFail('main-worktree')
+    if (index < 0) {
+      // Already gone (e.g. removed by hand): nothing left to do. A directory that git does not
+      // know is not Fofoca's to delete.
+      return (await this.pathProbe(target, path)) === 'missing'
+        ? { ok: true }
+        : removeFail('not-registered')
+    }
+
+    const branch = entries[index].branch?.replace(/^refs\/heads\//, '')
+    let stderr = ''
+    const removed = await this.exec(target, repoToplevel, ['worktree', 'remove', path], {
+      timeoutMs: NO_TIMEOUT,
+      onStderr: (chunk) => {
+        stderr += chunk
+      }
+    })
+    if (!removed.ok) {
+      // Git's own refusal (dirty tree, lock, ...) is the message the user needs to see.
+      return removeFail(removeFailureReason(removed), stderr.trim() || undefined)
+    }
+    return branch ? { ok: true, branch } : { ok: true }
   }
 
   isProvisioning(sessionId: string): boolean {
