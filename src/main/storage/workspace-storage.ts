@@ -110,7 +110,7 @@ function normalizeWorktree(value: unknown): SessionWorktree | undefined {
     return undefined
   }
   const state = c.state === 'provisioning' || c.state === 'failed' ? c.state : 'ready'
-  return {
+  const normalized: SessionWorktree = {
     path: c.path,
     branch: c.branch,
     baseRef: c.baseRef,
@@ -119,6 +119,27 @@ function normalizeWorktree(value: unknown): SessionWorktree | undefined {
     state,
     createdAt: typeof c.createdAt === 'number' && Number.isFinite(c.createdAt) ? c.createdAt : 0
   }
+  if (typeof c.repoToplevel === 'string' && c.repoToplevel) {
+    normalized.repoToplevel = c.repoToplevel
+  }
+  return normalized
+}
+
+/**
+ * Boot recovery (P12): a session persisted mid-provisioning was interrupted by an app exit.
+ * Its worktree is cleaned up by the provisioner's journal; the session is marked `failed`.
+ */
+export function markInterruptedProvisioning(snapshot: WorkspaceSnapshot): {
+  snapshot: WorkspaceSnapshot
+  interruptedSessionIds: string[]
+} {
+  const interruptedSessionIds: string[] = []
+  const sessions = snapshot.sessions.map((session) => {
+    if (session.worktree?.state !== 'provisioning') return session
+    interruptedSessionIds.push(session.id)
+    return { ...session, worktree: { ...session.worktree, state: 'failed' as const } }
+  })
+  return { snapshot: { ...snapshot, sessions }, interruptedSessionIds }
 }
 
 function normalizeSessions(sessions: unknown): TerminalSessionConfig[] {

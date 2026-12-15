@@ -9,6 +9,8 @@ import type {
   TerminalSessionConfig
 } from '../shared/types'
 import { GitService } from './git/git-service'
+import { WorktreeJournal } from './git/worktree-journal'
+import { WorktreeProvisioner } from './git/worktree-provisioner'
 import { HarnessRegistry } from './harnesses/registry'
 import type { McpLaunchContext } from './harnesses/types'
 import { type McpLifecycleOrchestrator, registerIpcHandlers } from './ipc/register-ipc'
@@ -19,7 +21,7 @@ import { isMcpCapableHarness } from './mcp/topology-graph'
 import type { TopologySession } from './mcp/types'
 import { WakeupCoordinator } from './mcp/wakeup-coordinator'
 import { PtyManager } from './pty/pty-manager'
-import { WorkspaceStorage } from './storage/workspace-storage'
+import { markInterruptedProvisioning, WorkspaceStorage } from './storage/workspace-storage'
 import { probeSystemCapabilities } from './system/system-probe'
 
 let mainWindow: BrowserWindow | null = null
@@ -86,6 +88,7 @@ const pendingCleanups = new Map<string, Promise<void>>()
 let mcpBroker: McpBroker
 let wakeupCoordinator: WakeupCoordinator
 let ptyManager: PtyManager
+let worktreeProvisioner: WorktreeProvisioner | null = null
 
 function buildTopologySessions(): TopologySession[] {
   return currentSessions.map((session) => ({
@@ -258,6 +261,8 @@ function runTeardown(): Promise<void> {
   if (!teardownPromise) {
     teardownPromise = (async () => {
       ptyManager.killAll()
+      // Kills any running `git worktree add` tree; its journal entry drives cleanup on next boot.
+      await worktreeProvisioner?.abortAll()
       wakeupCoordinator.dispose()
       await mcpBroker.stop()
       await ephemeralConfig.cleanupAll()
@@ -270,7 +275,20 @@ app.whenReady().then(async () => {
   await sweepOrphanedTempDirs()
 
   const storage = new WorkspaceStorage(path.join(app.getPath('userData'), 'fofoca-workspace.json'))
-  const snapshot = storage.load()
+  const recovered = markInterruptedProvisioning(storage.load())
+  const snapshot = recovered.snapshot
+  if (recovered.interruptedSessionIds.length > 0) {
+    storage.save(snapshot)
+  }
+
+  worktreeProvisioner = new WorktreeProvisioner({
+    journal: new WorktreeJournal(
+      path.join(app.getPath('userData'), 'fofoca-worktree-journal.json')
+    ),
+    onProgress: (event) => sendToRenderer(IPC_CHANNELS.WORKTREE_PROGRESS, event)
+  })
+  // Cleanup of interrupted provisionings can take seconds on a large repo: never block the window.
+  void worktreeProvisioner.recoverInterrupted()
 
   wakeupCoordinator.setAutoWakeEnabled(snapshot.mcpAutoWake ?? true)
   syncTopology(snapshot.sessions, snapshot.edges)
@@ -290,7 +308,8 @@ app.whenReady().then(async () => {
     registry,
     storage,
     mcp: mcpOrchestrator,
-    git: new GitService()
+    git: new GitService(),
+    worktrees: worktreeProvisioner
   })
 
   mainWindow = createMainWindow()

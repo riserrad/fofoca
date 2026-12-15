@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { WorkspaceStorage } from './workspace-storage'
+import { markInterruptedProvisioning, WorkspaceStorage } from './workspace-storage'
 
 describe('WorkspaceStorage', () => {
   const tempDirs: string[] = []
@@ -268,5 +268,38 @@ describe('WorkspaceStorage', () => {
       'utf8'
     )
     expect(storage.load().mcpAutoWake).toBe(true)
+  })
+
+  it('marks sessions persisted mid-provisioning as failed on boot and leaves others alone', () => {
+    const base = {
+      color: '#38bdf8',
+      harnessId: 'shell' as const,
+      cwd: '/r-worktrees/a',
+      target: { kind: 'native' as const },
+      order: 0,
+      canvasRect: { x: 0, y: 0, width: 400, height: 300 },
+      createdAt: 1
+    }
+    const worktree = {
+      path: '/r-worktrees/a',
+      branch: 'a',
+      baseRef: 'main',
+      repoId: '/r/.git',
+      createdByFofoca: true,
+      createdAt: 1
+    }
+    const { snapshot, interruptedSessionIds } = markInterruptedProvisioning({
+      version: 1,
+      viewMode: 'tabs',
+      edges: [],
+      recentCwds: [],
+      sessions: [
+        { ...base, id: 'p', name: 'p', worktree: { ...worktree, state: 'provisioning' } },
+        { ...base, id: 'r', name: 'r', worktree: { ...worktree, state: 'ready' } },
+        { ...base, id: 'n', name: 'n' }
+      ]
+    })
+    expect(interruptedSessionIds).toEqual(['p'])
+    expect(snapshot.sessions.map((s) => s.worktree?.state)).toEqual(['failed', 'ready', undefined])
   })
 })

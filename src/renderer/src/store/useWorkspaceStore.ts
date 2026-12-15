@@ -23,8 +23,11 @@ import type {
   SystemCapabilities,
   TerminalSessionConfig,
   WorkspaceSnapshot,
+  WorktreeProgressEvent,
+  WorktreeProvisionResult,
   WorktreeRootOverride
 } from '@shared/types'
+import { WORKTREE_FAILED_ERROR_PREFIX } from '@shared/types'
 import { create } from 'zustand'
 
 export const AGENT_COLORS = [
@@ -41,7 +44,11 @@ export const AGENT_COLORS = [
 export interface SessionRuntime extends RuntimeSessionState {
   hasEverStarted: boolean
   runNonce: number
+  /** Latest lines of git's output while the session's worktree is provisioning. */
+  provisioningLines?: string[]
 }
+
+const PROVISIONING_LINES_KEPT = 5
 
 interface WorkspaceStoreState {
   hydrated: boolean
@@ -83,6 +90,9 @@ interface WorkspaceStoreState {
     options?: { addToCanvas?: boolean; canvasPosition?: { x: number; y: number } }
   ) => Promise<void>
   startSession: (sessionId: string, cols?: number, rows?: number) => Promise<void>
+  provisionWorktree: (sessionId: string) => Promise<void>
+  cancelWorktreeProvisioning: (sessionId: string) => Promise<void>
+  applyWorktreeProgress: (event: WorktreeProgressEvent) => void
   startAllStoppedSessions: () => Promise<void>
   restartSession: (sessionId: string, cols?: number, rows?: number) => Promise<void>
   killSession: (sessionId: string) => Promise<void>
@@ -199,12 +209,22 @@ export const useWorkspaceStore = create<WorkspaceStoreState>((set, get) => ({
     )
 
     const runtimeById: Record<string, SessionRuntime> = {}
+    const stillProvisioning: string[] = []
     for (const s of sortedSessions) {
       runtimeById[s.id] = {
         sessionId: s.id,
         status: 'exited',
         hasEverStarted: false,
         runNonce: 0
+      }
+      if (s.worktree?.state === 'failed') {
+        // Interrupted or failed provisioning: offer "retry" (P12), which provisions again.
+        runtimeById[s.id].status = 'error'
+        runtimeById[s.id].errorMessage = `${WORKTREE_FAILED_ERROR_PREFIX}interrupted`
+      } else if (s.worktree?.state === 'provisioning') {
+        // Only after a renderer reload: Main is still provisioning, so join that attempt.
+        runtimeById[s.id].status = 'provisioning'
+        stillProvisioning.push(s.id)
       }
     }
 
@@ -235,6 +255,9 @@ export const useWorkspaceStore = create<WorkspaceStoreState>((set, get) => ({
     })
 
     syncMcpTopology(get())
+    for (const sessionId of stillProvisioning) {
+      void get().provisionWorktree(sessionId)
+    }
   },
 
   setLocale: (locale) => {
@@ -328,7 +351,7 @@ export const useWorkspaceStore = create<WorkspaceStoreState>((set, get) => ({
         ...prev.runtimeById,
         [session.id]: {
           sessionId: session.id,
-          status: 'starting',
+          status: session.worktree?.state === 'provisioning' ? 'provisioning' : 'starting',
           hasEverStarted: true,
           runNonce: 0
         }
@@ -337,12 +360,22 @@ export const useWorkspaceStore = create<WorkspaceStoreState>((set, get) => ({
 
     syncMcpTopology(get())
     scheduleWorkspaceSave(get())
+    if (session.worktree?.state === 'provisioning') {
+      // P3: the node exists right away; the PTY is spawned only once the worktree is ready.
+      await get().provisionWorktree(session.id)
+      return
+    }
     await get().startSession(session.id)
   },
 
   startSession: async (sessionId, cols = 120, rows = 32) => {
     const session = get().sessions.find((s) => s.id === sessionId)
     if (!session) return
+    if (session.worktree && session.worktree.state !== 'ready') {
+      // A PTY never starts in a worktree that is not ready; "start" on a failed one is "retry".
+      if (session.worktree.state === 'failed') await get().provisionWorktree(sessionId)
+      return
+    }
 
     set((prev) => {
       const existing = prev.runtimeById[sessionId]
@@ -395,10 +428,98 @@ export const useWorkspaceStore = create<WorkspaceStoreState>((set, get) => ({
     }
   },
 
+  provisionWorktree: async (sessionId) => {
+    const session = get().sessions.find((s) => s.id === sessionId)
+    const worktree = session?.worktree
+    if (!session || !worktree || worktree.state === 'ready') return
+    const repoToplevel = worktree.repoToplevel
+    const isRetry = worktree.state === 'failed'
+
+    const setRuntime = (patch: Partial<SessionRuntime>): void => {
+      set((prev) => {
+        const current = prev.runtimeById[sessionId]
+        if (!current) return prev
+        return { runtimeById: { ...prev.runtimeById, [sessionId]: { ...current, ...patch } } }
+      })
+    }
+    const setWorktreeState = (next: TerminalSessionConfig['worktree']): void => {
+      set((prev) => ({
+        sessions: prev.sessions.map((s) => (s.id === sessionId ? { ...s, worktree: next } : s))
+      }))
+      scheduleWorkspaceSave(get())
+    }
+
+    if (isRetry) setWorktreeState({ ...worktree, state: 'provisioning' })
+    setRuntime({
+      status: 'provisioning',
+      hasEverStarted: true,
+      errorMessage: undefined,
+      provisioningLines: []
+    })
+
+    const result: WorktreeProvisionResult = repoToplevel
+      ? await window.fofoca.worktree.provision({
+          sessionId,
+          target: session.target,
+          repoToplevel,
+          path: worktree.path,
+          branch: worktree.branch,
+          baseRef: worktree.baseRef,
+          reuseExistingBranch: isRetry
+        })
+      : { ok: false, reason: 'invalid-request' }
+
+    // The session may have been removed (and its provisioning cancelled) meanwhile.
+    const current = get().sessions.find((s) => s.id === sessionId)
+    if (!current?.worktree) return
+
+    if (result.ok) {
+      set((prev) => ({
+        sessions: prev.sessions.map((s) =>
+          s.id === sessionId ? { ...s, cwd: result.worktree.path, worktree: result.worktree } : s
+        )
+      }))
+      scheduleWorkspaceSave(get())
+      setRuntime({ provisioningLines: undefined })
+      await get().startSession(sessionId)
+      return
+    }
+
+    setWorktreeState({ ...current.worktree, state: 'failed' })
+    setRuntime({
+      status: 'error',
+      errorMessage: `${WORKTREE_FAILED_ERROR_PREFIX}${result.reason}${
+        result.message ? `\n${result.message}` : ''
+      }`
+    })
+  },
+
+  cancelWorktreeProvisioning: async (sessionId) => {
+    await window.fofoca.worktree.cancel(sessionId)
+  },
+
+  applyWorktreeProgress: (event) => {
+    if (!event.line) return
+    const line = event.line
+    set((prev) => {
+      const current = prev.runtimeById[event.sessionId]
+      if (current?.status !== 'provisioning') return prev
+      const lines = [...(current.provisioningLines ?? []), line].slice(-PROVISIONING_LINES_KEPT)
+      return {
+        runtimeById: {
+          ...prev.runtimeById,
+          [event.sessionId]: { ...current, provisioningLines: lines }
+        }
+      }
+    })
+  },
+
   startAllStoppedSessions: async () => {
     const { sessions, runtimeById, startSession } = get()
     for (const s of sessions) {
       const rt = runtimeById[s.id]
+      // Retrying a worktree provisioning is an explicit per-session action, not "start all".
+      if (s.worktree && s.worktree.state !== 'ready') continue
       if (!rt || rt.status === 'exited' || rt.status === 'error') {
         await startSession(s.id)
       }
@@ -429,6 +550,11 @@ export const useWorkspaceStore = create<WorkspaceStoreState>((set, get) => ({
   },
 
   removeSession: async (sessionId) => {
+    const worktree = get().sessions.find((s) => s.id === sessionId)?.worktree
+    if (worktree?.state === 'provisioning') {
+      // Kills `git worktree add` and runs the P5 cleanup before the node disappears.
+      await window.fofoca.worktree.cancel(sessionId)
+    }
     disposeTerminal(sessionId)
     await window.fofoca.pty.kill(sessionId)
 

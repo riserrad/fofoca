@@ -14,6 +14,8 @@ export interface SessionWorktree {
   baseRef: string
   /** Normalized `git --git-common-dir` identifying the owning repository. */
   repoId: string
+  /** Top-level of the repository the worktree was created from (display form); used for retry. */
+  repoToplevel?: string
   createdByFofoca: boolean
   state: WorktreeState
   createdAt: number
@@ -252,3 +254,76 @@ export interface McpEdgeActivityEvent {
  * The renderer localizes `cwd-not-found:<path>` instead of showing the raw message.
  */
 export const CWD_NOT_FOUND_ERROR_PREFIX = 'cwd-not-found:'
+
+export type WorktreeFailureReason =
+  | 'invalid-request'
+  | 'not-repo'
+  | 'git-missing'
+  | 'timeout'
+  | 'branch-exists'
+  | 'branch-in-use'
+  | 'path-exists'
+  | 'base-ref-missing'
+  | 'cancelled'
+  | 'git-error'
+  | 'interrupted'
+  | 'cleanup-incomplete'
+  | 'error'
+
+/** Inputs to compute (and pre-validate) where a new worktree would be created. */
+export interface WorktreePlanRequest {
+  target: ExecutionTarget
+  /** Any directory inside the repository (main checkout or a linked worktree). */
+  cwd: string
+  /** Directory name of the worktree under its root; a single path segment. */
+  slug: string
+  branch: string
+  baseRef: string
+  /** Absolute root from `worktreeRootOverrides`; defaults to `<main-toplevel>/../<repo>-worktrees`. */
+  rootOverride?: string
+}
+
+export interface WorktreePlan {
+  target: ExecutionTarget
+  repoToplevel: string
+  repoId: string
+  path: string
+  branch: string
+  baseRef: string
+}
+
+export type WorktreePlanResult =
+  { ok: true; plan: WorktreePlan } | { ok: false; reason: WorktreeFailureReason; message?: string }
+
+export interface WorktreeProvisionRequest {
+  sessionId: string
+  target: ExecutionTarget
+  repoToplevel: string
+  path: string
+  branch: string
+  baseRef: string
+  /**
+   * Retry of an interrupted provisioning: when `branch` already exists (created by the earlier
+   * attempt; branches are never deleted), check it out instead of failing with `branch-exists`.
+   */
+  reuseExistingBranch?: boolean
+}
+
+export type WorktreeProvisionResult =
+  | { ok: true; worktree: SessionWorktree }
+  | { ok: false; reason: WorktreeFailureReason; message?: string }
+
+export type WorktreeProvisionPhase = 'validating' | 'adding' | 'cleaning'
+
+export interface WorktreeProgressEvent {
+  sessionId: string
+  phase: WorktreeProvisionPhase
+  /** A line of git's stderr output, when the event carries one. */
+  line?: string
+}
+
+/**
+ * Prefix of the machine-readable error shown when worktree provisioning fails.
+ * The renderer localizes `worktree-failed:<reason>` instead of showing the raw message.
+ */
+export const WORKTREE_FAILED_ERROR_PREFIX = 'worktree-failed:'

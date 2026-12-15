@@ -5,9 +5,12 @@ import type {
   ExecutionTarget,
   McpBrokerState,
   TerminalSessionConfig,
-  WorkspaceSnapshot
+  WorkspaceSnapshot,
+  WorktreePlanRequest,
+  WorktreeProvisionRequest
 } from '../../shared/types'
 import type { GitService } from '../git/git-service'
+import type { WorktreeProvisioner } from '../git/worktree-provisioner'
 import type { HarnessRegistry } from '../harnesses/registry'
 import type { McpLaunchContext } from '../harnesses/types'
 import { assertWslCwdExists } from '../pty/cwd-validation'
@@ -31,9 +34,10 @@ interface RegisterIpcDependencies {
   storage: WorkspaceStorage
   mcp: McpLifecycleOrchestrator
   git: GitService
+  worktrees: WorktreeProvisioner
 }
 
-function isTarget(value: unknown): value is ExecutionTarget {
+export function isTarget(value: unknown): value is ExecutionTarget {
   if (!value || typeof value !== 'object') return false
   const t = value as { kind?: unknown; distro?: unknown }
   // A distro starting with '-' would be parsed by wsl.exe as an option, so reject it.
@@ -47,7 +51,7 @@ function isTarget(value: unknown): value is ExecutionTarget {
 }
 
 export function registerIpcHandlers(deps: RegisterIpcDependencies): void {
-  const { getWindow, ptyManager, registry, storage, mcp, git } = deps
+  const { getWindow, ptyManager, registry, storage, mcp, git, worktrees } = deps
 
   ipcMain.handle(IPC_CHANNELS.SYSTEM_CAPABILITIES, async (_event, forceRefresh?: boolean) => {
     return probeSystemCapabilities(Boolean(forceRefresh))
@@ -193,6 +197,25 @@ export function registerIpcHandlers(deps: RegisterIpcDependencies): void {
       return git.branchInUseByWorktree(payload.target, payload.repoToplevel, payload.branch)
     }
   )
+
+  // Worktree channels only accept structured requests; the provisioner builds every git argv.
+  ipcMain.handle(IPC_CHANNELS.WORKTREE_PLAN, async (_event, request: WorktreePlanRequest) => {
+    if (!request || !isTarget(request.target)) return { ok: false, reason: 'invalid-request' }
+    return worktrees.plan(request)
+  })
+
+  ipcMain.handle(
+    IPC_CHANNELS.WORKTREE_PROVISION,
+    async (_event, request: WorktreeProvisionRequest) => {
+      if (!request || !isTarget(request.target)) return { ok: false, reason: 'invalid-request' }
+      return worktrees.provision(request)
+    }
+  )
+
+  ipcMain.handle(IPC_CHANNELS.WORKTREE_CANCEL, async (_event, sessionId: string) => {
+    if (typeof sessionId !== 'string' || !sessionId) return
+    await worktrees.cancel(sessionId)
+  })
 
   ipcMain.handle(IPC_CHANNELS.MCP_GET_STATE, async () => {
     return mcp.getState()

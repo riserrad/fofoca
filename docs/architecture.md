@@ -57,6 +57,13 @@ flowchart TB
 - **HarnessRegistry (`src/main/harnesses/`)**:
   - Abstracts how each AI CLI or shell builds its `LaunchSpec` (`file`, `args`, `cwd`, `env`, `displayCommand`) across native OS targets and Windows WSL (`antigravity-adapter.ts`, `claude-code-adapter.ts`, `shell-adapter.ts`, `registry.ts`).
 
+- **Git & Worktree Provisioning (`src/main/git/`)**:
+  - `GitService` runs named, read-only probes (`rev-parse`, `for-each-ref`, `worktree list`) on the session's target (native or `wsl.exe --exec`); there is no generic "run git" channel.
+  - `WorktreeProvisioner` runs `git worktree add` asynchronously (no fixed timeout; explicit cancel), streams git's stderr as `worktree:progress` events, and spawns the PTY only once the worktree is ready (`provisioning → ready → PTY`, or `provisioning → failed`).
+  - Default location: `<main-toplevel>/../<repo>-worktrees/<slug>`, derived from `--git-common-dir`, with per-`(target, repoId)` root overrides.
+  - Every in-flight add is recorded in `userData/fofoca-worktree-journal.json` before git starts. Cancel, failure and next-boot recovery clean up with `git worktree remove --force --force` + `git worktree prune` **only** when Fofoca created the worktree, it never left `provisioning`, and git still holds the `initializing` lock. Branches are never deleted.
+  - On `before-quit`, running git trees are killed; the next boot marks those sessions `failed` (retry provisions again, reusing the branch) and cleans up in the background.
+
 - **Terminal Stage & Registry (`src/renderer/src/components/Terminal/terminal-registry.ts`, `TerminalPane.tsx`)**:
   - Maintains a single `@xterm/xterm` instance per `sessionId` and reparents its DOM host seamlessly between `TerminalPane` (Tabs mode) and `TerminalNode` (Canvas mode) without unmounting or losing TUI state and scrollback.
   - Uses `@xterm/addon-webgl` with automatic fallback to the standard canvas renderer if WebGL initialization fails or loses context.
