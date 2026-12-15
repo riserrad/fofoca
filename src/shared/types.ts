@@ -4,7 +4,26 @@ export type AppLocale = 'en-US' | 'pt-BR'
 
 export type ExecutionTarget = { kind: 'native' } | { kind: 'wsl'; distro: string }
 
-export type SessionStatus = 'starting' | 'idle' | 'busy' | 'exited' | 'error'
+export type SessionStatus = 'provisioning' | 'starting' | 'idle' | 'busy' | 'exited' | 'error'
+
+export type WorktreeState = 'provisioning' | 'ready' | 'failed'
+
+export interface SessionWorktree {
+  path: string
+  branch: string
+  baseRef: string
+  /** Normalized `git --git-common-dir` identifying the owning repository. */
+  repoId: string
+  createdByFofoca: boolean
+  state: WorktreeState
+  createdAt: number
+}
+
+export interface WorktreeRootOverride {
+  target: ExecutionTarget
+  repoId: string
+  root: string
+}
 
 export type AntigravityMode = 'default' | 'plan' | 'accept-edits' | 'auto'
 
@@ -61,6 +80,7 @@ export interface TerminalSessionConfig {
   antigravity?: AntigravityOptions
   claudeCode?: ClaudeCodeOptions
   shellPath?: string
+  worktree?: SessionWorktree
   order: number
   canvasRect: CanvasRect
   inCanvas?: boolean
@@ -132,6 +152,7 @@ export interface WorkspaceSnapshot {
   recentCwds: string[]
   activeSessionId?: string
   mcpAutoWake?: boolean
+  worktreeRootOverrides?: WorktreeRootOverride[]
 }
 
 export interface LaunchPreview {

@@ -1,6 +1,14 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
-import type { AgentEdge, CanvasViewport, WorkspaceSnapshot } from '../../shared/types'
+import type {
+  AgentEdge,
+  CanvasViewport,
+  ExecutionTarget,
+  SessionWorktree,
+  TerminalSessionConfig,
+  WorkspaceSnapshot,
+  WorktreeRootOverride
+} from '../../shared/types'
 
 export function createDefaultWorkspaceSnapshot(): WorkspaceSnapshot {
   return {
@@ -77,6 +85,67 @@ function normalizeEdges(edges: unknown): AgentEdge[] {
   return normalized
 }
 
+function normalizeTarget(target: unknown): ExecutionTarget | undefined {
+  if (!target || typeof target !== 'object') return undefined
+  const candidate = target as { kind?: unknown; distro?: unknown }
+  if (candidate.kind === 'native') return { kind: 'native' }
+  if (candidate.kind === 'wsl' && typeof candidate.distro === 'string' && candidate.distro) {
+    return { kind: 'wsl', distro: candidate.distro }
+  }
+  return undefined
+}
+
+function normalizeWorktree(value: unknown): SessionWorktree | undefined {
+  if (!value || typeof value !== 'object') return undefined
+  const c = value as Partial<SessionWorktree>
+  if (
+    typeof c.path !== 'string' ||
+    !c.path ||
+    typeof c.branch !== 'string' ||
+    !c.branch ||
+    typeof c.baseRef !== 'string' ||
+    typeof c.repoId !== 'string' ||
+    !c.repoId
+  ) {
+    return undefined
+  }
+  const state = c.state === 'provisioning' || c.state === 'failed' ? c.state : 'ready'
+  return {
+    path: c.path,
+    branch: c.branch,
+    baseRef: c.baseRef,
+    repoId: c.repoId,
+    createdByFofoca: c.createdByFofoca === true,
+    state,
+    createdAt: typeof c.createdAt === 'number' && Number.isFinite(c.createdAt) ? c.createdAt : 0
+  }
+}
+
+function normalizeSessions(sessions: unknown): TerminalSessionConfig[] {
+  if (!Array.isArray(sessions)) return []
+  return sessions.map((item) => {
+    const session = item as TerminalSessionConfig
+    if (!session || typeof session !== 'object' || !('worktree' in session)) return session
+    const { worktree, ...rest } = session
+    const normalized = normalizeWorktree(worktree)
+    return normalized ? { ...rest, worktree: normalized } : rest
+  })
+}
+
+function normalizeRootOverrides(value: unknown): WorktreeRootOverride[] | undefined {
+  if (!Array.isArray(value)) return undefined
+  const result: WorktreeRootOverride[] = []
+  for (const item of value) {
+    if (!item || typeof item !== 'object') continue
+    const c = item as Partial<WorktreeRootOverride>
+    const target = normalizeTarget(c.target)
+    if (!target || typeof c.repoId !== 'string' || !c.repoId) continue
+    if (typeof c.root !== 'string' || !c.root) continue
+    result.push({ target, repoId: c.repoId, root: c.root })
+  }
+  return result.length > 0 ? result : undefined
+}
+
 export class WorkspaceStorage {
   constructor(private readonly filePath: string) {}
 
@@ -97,7 +166,7 @@ export class WorkspaceStorage {
         version: 1,
         locale: parsed.locale === 'pt-BR' ? 'pt-BR' : 'en-US',
         viewMode: parsed.viewMode === 'canvas' ? 'canvas' : 'tabs',
-        sessions: Array.isArray(parsed.sessions) ? parsed.sessions : [],
+        sessions: normalizeSessions(parsed.sessions),
         edges: normalizeEdges(parsed.edges),
         recentCwds: Array.isArray(parsed.recentCwds)
           ? parsed.recentCwds.filter((cwd): cwd is string => typeof cwd === 'string')
@@ -108,6 +177,10 @@ export class WorkspaceStorage {
       }
       if (canvasViewport) {
         snapshot.canvasViewport = canvasViewport
+      }
+      const overrides = normalizeRootOverrides(parsed.worktreeRootOverrides)
+      if (overrides) {
+        snapshot.worktreeRootOverrides = overrides
       }
       return snapshot
     } catch {
@@ -125,7 +198,7 @@ export class WorkspaceStorage {
       version: 1,
       locale: snapshot.locale === 'pt-BR' ? 'pt-BR' : 'en-US',
       viewMode: snapshot.viewMode === 'canvas' ? 'canvas' : 'tabs',
-      sessions: Array.isArray(snapshot.sessions) ? snapshot.sessions : [],
+      sessions: normalizeSessions(snapshot.sessions),
       edges: normalizeEdges(snapshot.edges),
       recentCwds: Array.isArray(snapshot.recentCwds) ? snapshot.recentCwds.slice(0, 12) : [],
       activeSessionId: snapshot.activeSessionId,
@@ -133,6 +206,10 @@ export class WorkspaceStorage {
     }
     if (canvasViewport) {
       normalized.canvasViewport = canvasViewport
+    }
+    const overrides = normalizeRootOverrides(snapshot.worktreeRootOverrides)
+    if (overrides) {
+      normalized.worktreeRootOverrides = overrides
     }
 
     writeFileSync(tmpPath, JSON.stringify(normalized, null, 2), 'utf8')

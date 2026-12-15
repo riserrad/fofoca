@@ -209,7 +209,12 @@ export class WakeupCoordinator {
     if (!this.autoWakeEnabled) {
       return 'auto-wake-disabled'
     }
-    if (state.status === 'exited' || state.status === 'error' || state.status === 'starting') {
+    if (
+      state.status === 'exited' ||
+      state.status === 'error' ||
+      state.status === 'starting' ||
+      state.status === 'provisioning'
+    ) {
       return 'session-unavailable'
     }
     if (state.status !== 'idle') {

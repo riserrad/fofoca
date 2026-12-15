@@ -139,6 +139,105 @@ describe('WorkspaceStorage', () => {
     ])
   })
 
+  it('loads a legacy v1 snapshot without worktree fields and loses no data', () => {
+    const dir = mkdtempSync(path.join(os.tmpdir(), 'fofoca-store-'))
+    tempDirs.push(dir)
+    const file = path.join(dir, 'workspace.json')
+    const session = {
+      id: 's1',
+      name: 'Old',
+      color: '#38bdf8',
+      harnessId: 'shell',
+      cwd: '/tmp',
+      target: { kind: 'native' },
+      order: 0,
+      canvasRect: { x: 0, y: 0, width: 400, height: 300 },
+      createdAt: 1
+    }
+    writeFileSync(
+      file,
+      JSON.stringify({
+        version: 1,
+        viewMode: 'tabs',
+        sessions: [session],
+        edges: [],
+        recentCwds: ['/tmp']
+      }),
+      'utf8'
+    )
+    const loaded = new WorkspaceStorage(file).load()
+    expect(loaded.sessions).toEqual([session])
+    expect(loaded.recentCwds).toEqual(['/tmp'])
+    expect(loaded.worktreeRootOverrides).toBeUndefined()
+  })
+
+  it('round-trips session worktree metadata and worktreeRootOverrides', () => {
+    const dir = mkdtempSync(path.join(os.tmpdir(), 'fofoca-store-'))
+    tempDirs.push(dir)
+    const storage = new WorkspaceStorage(path.join(dir, 'workspace.json'))
+    const worktree = {
+      path: '/repo-worktrees/feat-x',
+      branch: 'feat-x',
+      baseRef: 'main',
+      repoId: '/repo/.git',
+      createdByFofoca: true,
+      state: 'provisioning' as const,
+      createdAt: 99
+    }
+    const worktreeRootOverrides = [
+      { target: { kind: 'native' as const }, repoId: '/repo/.git', root: '/custom' },
+      { target: { kind: 'wsl' as const, distro: 'Ubuntu' }, repoId: '/r2/.git', root: '/home/u/wt' }
+    ]
+
+    storage.save({
+      version: 1,
+      viewMode: 'tabs',
+      edges: [],
+      recentCwds: [],
+      worktreeRootOverrides,
+      sessions: [
+        {
+          id: 's1',
+          name: 'WT',
+          color: '#38bdf8',
+          harnessId: 'claude-code',
+          cwd: worktree.path,
+          target: { kind: 'native' },
+          worktree,
+          order: 0,
+          canvasRect: { x: 0, y: 0, width: 400, height: 300 },
+          createdAt: 1
+        }
+      ]
+    })
+
+    const loaded = storage.load()
+    expect(loaded.sessions[0].worktree).toEqual(worktree)
+    expect(loaded.worktreeRootOverrides).toEqual(worktreeRootOverrides)
+  })
+
+  it('drops malformed worktree metadata and override entries without failing the load', () => {
+    const dir = mkdtempSync(path.join(os.tmpdir(), 'fofoca-store-'))
+    tempDirs.push(dir)
+    const file = path.join(dir, 'workspace.json')
+    writeFileSync(
+      file,
+      JSON.stringify({
+        version: 1,
+        sessions: [{ id: 's1', name: 'x', worktree: { path: 5 } }],
+        worktreeRootOverrides: [
+          { target: { kind: 'bogus' }, repoId: 'a', root: '/x' },
+          { target: { kind: 'native' }, repoId: '', root: '/x' }
+        ]
+      }),
+      'utf8'
+    )
+    const loaded = new WorkspaceStorage(file).load()
+    expect(loaded.sessions).toHaveLength(1)
+    expect(loaded.sessions[0].worktree).toBeUndefined()
+    expect(loaded.worktreeRootOverrides).toBeUndefined()
+  })
+
   it('preserves mcpAutoWake when explicitly set to false and defaults to true when omitted', () => {
     const dir = mkdtempSync(path.join(os.tmpdir(), 'fofoca-store-'))
     tempDirs.push(dir)
