@@ -50,12 +50,20 @@ interface Harness {
  * `hangingAdd` reproduces a `git worktree add` killed mid-checkout (spike #50): git really
  * registers the worktree with the `initializing` lock, then the "process" runs until aborted.
  */
-function makeHarness(options: { hangingAdd?: boolean; failingAdd?: boolean } = {}): Harness {
+function makeHarness(
+  options: {
+    hangingAdd?: boolean
+    failingAdd?: boolean
+    terminateSession?: (sessionId: string) => Promise<boolean>
+    log?: string[]
+  } = {}
+): Harness {
   const commands: string[][] = []
   const progress: WorktreeProgressEvent[] = []
   const exec: GitExec = async (target, cwd, args, runOptions) => {
     commands.push(args)
     allCommands.push(args)
+    options.log?.push(`git ${args.join(' ')}`)
     if (args[0] === 'worktree' && args[1] === 'add') {
       if (options.failingAdd) {
         runOptions.onStderr?.('fatal: simulated failure\n')
@@ -79,6 +87,7 @@ function makeHarness(options: { hangingAdd?: boolean; failingAdd?: boolean } = {
   const provisioner = new WorktreeProvisioner({
     journal,
     exec,
+    terminateSession: options.terminateSession,
     onProgress: (event) => progress.push(event)
   })
   return { provisioner, journal, commands, progress }
@@ -353,6 +362,121 @@ describe('app exit and boot recovery (P12)', () => {
   })
 })
 
+describe('WorktreeProvisioner.remove (B4)', () => {
+  const removeRequest = (slug: string) => ({
+    sessionId: `s-${slug}`,
+    target: native,
+    repoToplevel: repo,
+    path: path.join(wtRoot, slug)
+  })
+
+  async function provisioned(slug: string, h = makeHarness()) {
+    const result = await h.provisioner.provision(request(slug))
+    expect(result.ok).toBe(true)
+    return h
+  }
+
+  it('removes the worktree only after the PTY has confirmed exit, and keeps the branch', async () => {
+    const log: string[] = []
+    const h = makeHarness({
+      log,
+      terminateSession: async () => {
+        log.push('terminate:start')
+        await new Promise((r) => setTimeout(r, 50))
+        log.push('terminate:exited')
+        return true
+      }
+    })
+    await provisioned('rm-ok', h)
+    log.length = 0
+
+    const result = await h.provisioner.remove(removeRequest('rm-ok'))
+
+    expect(result).toEqual({ ok: true, branch: 'wt/rm-ok' })
+    expect(log[0]).toBe('terminate:start')
+    expect(log[1]).toBe('terminate:exited')
+    const removeAt = log.findIndex((l) => l.startsWith('git worktree remove'))
+    expect(removeAt).toBeGreaterThan(1)
+    expect(log.slice(2, removeAt).every((l) => l.startsWith('git worktree list'))).toBe(true)
+    expect(existsSync(path.join(wtRoot, 'rm-ok'))).toBe(false)
+    expect(registeredWorktrees()).not.toContain('rm-ok')
+    expect(branchExists('wt/rm-ok')).toBe(true)
+    expect(hasForce(h.commands)).toBe(false)
+  })
+
+  it('touches nothing when the PTY did not exit', async () => {
+    const log: string[] = []
+    const h = makeHarness({ log, terminateSession: async () => false })
+    await provisioned('rm-alive', h)
+    log.length = 0
+
+    expect(await h.provisioner.remove(removeRequest('rm-alive'))).toEqual({
+      ok: false,
+      reason: 'session-not-exited'
+    })
+    expect(log).toEqual([])
+    expect(existsSync(path.join(wtRoot, 'rm-alive', 'src', 'f0.txt'))).toBe(true)
+  })
+
+  it("refuses a dirty worktree, shows git's message and never forces", async () => {
+    const h = await provisioned('rm-dirty')
+    writeFileSync(path.join(wtRoot, 'rm-dirty', 'unsaved.txt'), 'work in progress')
+
+    const result = await h.provisioner.remove(removeRequest('rm-dirty'))
+
+    expect(result).toMatchObject({ ok: false, reason: 'git-error' })
+    if (!result.ok) expect(result.message).toMatch(/untracked|modified|force/i)
+    expect(existsSync(path.join(wtRoot, 'rm-dirty', 'unsaved.txt'))).toBe(true)
+    expect(registeredWorktrees()).toContain('rm-dirty')
+    expect(hasForce(h.commands)).toBe(false)
+    expect(branchExists('wt/rm-dirty')).toBe(true)
+  })
+
+  it('never removes the main checkout nor a directory git does not know', async () => {
+    const h = makeHarness()
+    expect(await h.provisioner.remove({ ...removeRequest('x'), path: repo })).toEqual({
+      ok: false,
+      reason: 'main-worktree'
+    })
+    const stray = path.join(wtRoot, 'stray')
+    mkdirSync(stray, { recursive: true })
+    expect(await h.provisioner.remove({ ...removeRequest('stray'), path: stray })).toEqual({
+      ok: false,
+      reason: 'not-registered'
+    })
+    expect(existsSync(stray)).toBe(true)
+    expect(existsSync(repo)).toBe(true)
+    expect(h.commands.some((c) => c[0] === 'worktree' && c[1] === 'remove')).toBe(false)
+  })
+
+  it('treats a worktree that is already gone as removed', async () => {
+    const h = makeHarness()
+    expect(
+      await h.provisioner.remove({ ...removeRequest('gone'), path: path.join(wtRoot, 'gone') })
+    ).toEqual({ ok: true })
+  })
+
+  it('rejects relative paths', async () => {
+    const h = makeHarness()
+    expect(await h.provisioner.remove({ ...removeRequest('r'), path: 'relative/wt' })).toEqual({
+      ok: false,
+      reason: 'invalid-request'
+    })
+  })
+
+  it('refuses while the session is still provisioning', async () => {
+    const h = makeHarness({ hangingAdd: true })
+    const pending = h.provisioner.provision(request('rm-busy'))
+    await waitFor(() => h.provisioner.isProvisioning('s-rm-busy'))
+    expect(await h.provisioner.remove(removeRequest('rm-busy'))).toEqual({
+      ok: false,
+      reason: 'provisioning'
+    })
+    await h.provisioner.cancel('s-rm-busy')
+    await pending
+  })
+})
+
 describe('no arbitrary command execution', () => {
   it('only ever ran git worktree add/remove/prune and read-only probes', () => {
     expect(allCommands.length).toBeGreaterThan(0)
@@ -376,7 +500,8 @@ describe('no arbitrary command execution', () => {
       'worktree:cancel',
       'worktree:plan',
       'worktree:progress',
-      'worktree:provision'
+      'worktree:provision',
+      'worktree:remove'
     ])
   })
 })

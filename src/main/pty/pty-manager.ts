@@ -19,6 +19,7 @@ const IDLE_TIMEOUT_MS = 1500
 const MAX_OSC_CARRY_CHARS = 64
 const MAX_ESC_CARRY_CHARS = 256
 const DEBUG_ACTIVITY = process.env.FOFOCA_DEBUG_ACTIVITY === '1'
+const KILL_EXIT_TIMEOUT_MS = 10_000
 
 export type PtyWriteSource = 'user' | 'system'
 
@@ -275,6 +276,8 @@ export function buildCmdExeBatchCommandLine(file: string, args: string[]): strin
 
 export class PtyManager {
   private readonly sessions = new Map<string, ManagedPty>()
+  /** Resolves when the OS process of a session really exits; outlives `kill()` removing the entry. */
+  private readonly exitSignals = new Map<string, Promise<void>>()
 
   constructor(
     private readonly registry: HarnessRegistry,
@@ -339,6 +342,14 @@ export class PtyManager {
       })
       throw err
     }
+
+    const exitSignal = new Promise<void>((resolve) => {
+      ptyProcess.onExit(() => resolve())
+    })
+    this.exitSignals.set(config.id, exitSignal)
+    void exitSignal.then(() => {
+      if (this.exitSignals.get(config.id) === exitSignal) this.exitSignals.delete(config.id)
+    })
 
     const managed: ManagedPty = {
       sessionId: config.id,
@@ -487,6 +498,26 @@ export class PtyManager {
     this.cleanupSession(managed, false)
     this.terminateProcessTree(managed)
     this.sessions.delete(sessionId)
+  }
+
+  /**
+   * Kills the session's process tree and resolves `true` once the PTY has really exited (or there
+   * is nothing running), `false` if it is still alive after `timeoutMs`. Callers that are about to
+   * delete the PTY's working directory must wait for this (ConPTY holds it, `EBUSY`).
+   */
+  async killAndWait(sessionId: string, timeoutMs = KILL_EXIT_TIMEOUT_MS): Promise<boolean> {
+    const exitSignal = this.exitSignals.get(sessionId)
+    if (!exitSignal) return true
+    this.kill(sessionId)
+    let timer: NodeJS.Timeout | undefined
+    const timedOut = new Promise<boolean>((resolve) => {
+      timer = setTimeout(() => resolve(false), timeoutMs)
+    })
+    try {
+      return await Promise.race([exitSignal.then(() => true), timedOut])
+    } finally {
+      clearTimeout(timer)
+    }
   }
 
   killAll(): void {

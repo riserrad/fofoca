@@ -21,6 +21,7 @@ export const IPC_CHANNELS = {
   WORKTREE_PLAN: 'worktree:plan',
   WORKTREE_PROVISION: 'worktree:provision',
   WORKTREE_CANCEL: 'worktree:cancel',
+  WORKTREE_REMOVE: 'worktree:remove',
   WORKTREE_PROGRESS: 'worktree:progress',
   MCP_GET_STATE: 'mcp:get-state',
   MCP_SYNC_TOPOLOGY: 'mcp:sync-topology',
