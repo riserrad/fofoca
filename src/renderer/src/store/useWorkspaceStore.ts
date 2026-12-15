@@ -22,7 +22,8 @@ import type {
   RuntimeSessionState,
   SystemCapabilities,
   TerminalSessionConfig,
-  WorkspaceSnapshot
+  WorkspaceSnapshot,
+  WorktreeRootOverride
 } from '@shared/types'
 import { create } from 'zustand'
 
@@ -60,6 +61,7 @@ interface WorkspaceStoreState {
   launcherCanvasPosition: { x: number; y: number } | null
   canvasFocusRequest: { sessionId: string; nonce: number } | null
   mcpAutoWake: boolean
+  worktreeRootOverrides: WorktreeRootOverride[]
   mcpState: McpBrokerState
   pulsingEdgeIds: Record<string, number>
 
@@ -150,7 +152,8 @@ function scheduleWorkspaceSave(state: WorkspaceStoreState): void {
       canvasViewport: state.canvasViewport ?? undefined,
       recentCwds: state.recentCwds,
       activeSessionId: state.activeSessionId ?? undefined,
-      mcpAutoWake: state.mcpAutoWake
+      mcpAutoWake: state.mcpAutoWake,
+      worktreeRootOverrides: state.worktreeRootOverrides
     }
     void window.fofoca.workspace.save(snapshot)
   }, 400)
@@ -174,6 +177,7 @@ export const useWorkspaceStore = create<WorkspaceStoreState>((set, get) => ({
   launcherCanvasPosition: null,
   canvasFocusRequest: null,
   mcpAutoWake: true,
+  worktreeRootOverrides: [],
   mcpState: {
     status: 'stopped',
     autoWakeEnabled: true,
@@ -226,6 +230,7 @@ export const useWorkspaceStore = create<WorkspaceStoreState>((set, get) => ({
       recentCwds,
       runtimeById,
       mcpAutoWake,
+      worktreeRootOverrides: snapshot.worktreeRootOverrides ?? [],
       mcpState
     })
 

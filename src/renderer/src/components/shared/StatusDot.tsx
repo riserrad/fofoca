@@ -27,6 +27,14 @@ export function StatusDot({
       />
     )
   }
+  if (status === 'provisioning') {
+    return (
+      <span
+        className="inline-flex h-2.5 w-2.5 shrink-0 animate-pulse rounded-full bg-violet-400"
+        title={t('status.provisioning')}
+      />
+    )
+  }
   if (status === 'starting') {
     return (
       <span

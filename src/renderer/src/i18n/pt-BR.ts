@@ -39,6 +39,7 @@ export const ptBR: Record<TranslationKey, string> = {
   'status.busy': 'Ocupado (gerando saída)',
   'status.idle': 'Ocioso / Pronto',
   'status.starting': 'Iniciando...',
+  'status.provisioning': 'Preparando worktree...',
   'status.error': 'Erro ao iniciar',
   'status.exitedCode': 'Encerrado ({code})',
   'status.stopped': 'Parado',

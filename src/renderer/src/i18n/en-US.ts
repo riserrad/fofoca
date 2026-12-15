@@ -37,6 +37,7 @@ export const enUS = {
   'status.busy': 'Busy (streaming output)',
   'status.idle': 'Idle / Ready',
   'status.starting': 'Starting...',
+  'status.provisioning': 'Preparing worktree...',
   'status.error': 'Failed to start',
   'status.exitedCode': 'Exited ({code})',
   'status.stopped': 'Stopped',
