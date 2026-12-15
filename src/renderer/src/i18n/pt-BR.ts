@@ -147,6 +147,37 @@ export const ptBR: Record<TranslationKey, string> = {
   'launcher.launch': 'Iniciar Instância',
   'launcher.canvasTargetBadge': 'Adiciona ao Canvas',
   'launcher.launchOnCanvas': 'Iniciar no Canvas',
+  'launcher.worktree.toggle': 'Isolar em Git Worktree',
+  'launcher.worktree.toggleHint':
+    'Cria uma branch e uma pasta novas para esta sessão. Seu checkout atual não é alterado.',
+  'launcher.worktree.branch': 'Nome da branch e da pasta',
+  'launcher.worktree.useSuggestion': 'Usar o nome sugerido',
+  'launcher.worktree.suffixed': '"{name}" já está em uso, então um sufixo foi adicionado.',
+  'launcher.worktree.baseRef': 'Ref base',
+  'launcher.worktree.localBadge': 'local',
+  'launcher.worktree.remoteBadge': 'remota',
+  'launcher.worktree.noFetchHint':
+    'O Fofoca não faz fetch: refs remotas refletem o seu último git fetch.',
+  'launcher.worktree.root': 'Pasta dos worktrees',
+  'launcher.worktree.rootPlaceholder': 'Padrão: <repo>-worktrees ao lado do repositório',
+  'launcher.worktree.rootHint': 'Lembrada para este repositório.',
+  'launcher.worktree.pathPreview': 'Caminho do worktree',
+  'launcher.worktree.checking': 'Verificando o repositório...',
+  'launcher.worktree.invalidName':
+    'Use letras, dígitos, ".", "_", "-" e "/" (por exemplo reviewer ou feat/login).',
+  'launcher.worktree.invalidRoot': 'A pasta dos worktrees precisa ser um caminho absoluto.',
+  'launcher.worktree.missingBaseRef': 'Escolha uma ref base.',
+  'launcher.worktree.nameUnavailable': '"{name}" não pode ser usado: {reason}.',
+  'launcher.worktree.takenBySession': 'outra sessão do Fofoca já o usa',
+  'launcher.worktree.planFailed': 'Não é possível criar o worktree: {reason}.',
+  'launcher.worktree.flagConflict':
+    'O {flag} do Claude Code cria um worktree próprio. Remova-o dos Argumentos extras ou desligue "Isolar em Git Worktree".',
+  'launcher.worktree.collisionTitle': 'Este repositório já está em uso',
+  'launcher.worktree.collisionBody':
+    '{names} já trabalha neste checkout. Agentes no mesmo checkout podem sobrescrever as alterações uns dos outros.',
+  'launcher.worktree.lowConfidence':
+    'Baixa confiança: o git não respondeu a tempo, então apenas as pastas foram comparadas.',
+  'launcher.worktree.isolateAction': 'Isolar em novo Worktree',
 
   // Canvas
   'canvas.addInstance': 'Adicionar instância',

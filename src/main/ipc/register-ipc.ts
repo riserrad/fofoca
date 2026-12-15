@@ -151,12 +151,16 @@ export function registerIpcHandlers(deps: RegisterIpcDependencies): void {
   // Only named, read-only git operations are exposed; there is no generic "run git" channel.
   ipcMain.handle(
     IPC_CHANNELS.GIT_PROBE_REPO,
-    async (event, payload: { target: ExecutionTarget; cwd: string }) => {
+    async (event, payload: { target: ExecutionTarget; cwd: string; scope?: unknown }) => {
       if (!isTarget(payload?.target) || typeof payload.cwd !== 'string' || !payload.cwd) {
         return { isRepo: false, reason: 'error' }
       }
-      // One live probe per renderer: a newer probe cancels the stale one.
-      return git.probeRepoLatest(`wc:${event.sender.id}`, payload.target, payload.cwd)
+      const scope =
+        typeof payload.scope === 'string' && payload.scope.length > 0 && payload.scope.length <= 128
+          ? payload.scope
+          : 'default'
+      // One live probe per renderer and scope: a newer probe cancels the stale one.
+      return git.probeRepoLatest(`wc:${event.sender.id}:${scope}`, payload.target, payload.cwd)
     }
   )
 
