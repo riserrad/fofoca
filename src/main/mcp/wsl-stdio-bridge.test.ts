@@ -151,7 +151,7 @@ describe('wsl-stdio-bridge', () => {
       self: { id: string; name: string; role: string }
       peers: unknown[]
     }
-    expect(callPayload.self).toEqual({ id: 's1', name: 'Scott', role: 'Architect' })
+    expect(callPayload.self).toMatchObject({ id: 's1', name: 'Scott', role: 'Architect' })
     expect(callPayload.peers).toEqual([])
 
     const mcpSessionId = session.getMcpSessionId() as string

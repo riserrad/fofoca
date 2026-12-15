@@ -13,6 +13,7 @@ import type {
   PtyDataEvent,
   PtyExitEvent,
   PtyStatusEvent,
+  SessionGitMetadataEvent,
   SystemCapabilities,
   TerminalSessionConfig,
   WorkspaceSnapshot,
@@ -81,6 +82,7 @@ export interface FofocaApi {
     wakeSession: (sessionId: string) => Promise<boolean>
     onStateChanged: (cb: (state: McpBrokerState) => void) => () => void
     onEdgeActivity: (cb: (event: McpEdgeActivityEvent) => void) => () => void
+    onGitMetadata: (cb: (event: SessionGitMetadataEvent) => void) => () => void
   }
 }
 
@@ -159,6 +161,11 @@ const api: FofocaApi = {
       const listener = (_event: IpcRendererEvent, payload: McpEdgeActivityEvent) => cb(payload)
       ipcRenderer.on(IPC_CHANNELS.MCP_EDGE_ACTIVITY, listener)
       return () => ipcRenderer.removeListener(IPC_CHANNELS.MCP_EDGE_ACTIVITY, listener)
+    },
+    onGitMetadata: (cb) => {
+      const listener = (_event: IpcRendererEvent, payload: SessionGitMetadataEvent) => cb(payload)
+      ipcRenderer.on(IPC_CHANNELS.MCP_GIT_METADATA, listener)
+      return () => ipcRenderer.removeListener(IPC_CHANNELS.MCP_GIT_METADATA, listener)
     }
   }
 }

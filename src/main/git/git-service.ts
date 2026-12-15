@@ -71,6 +71,10 @@ export function buildGitInvocation(
   return { file: gitBinary, args: ['-C', cwd, ...args], env: { ...process.env, ...GIT_ENV } }
 }
 
+export type GitHeadProbeResult =
+  | { isRepo: true; repoId: string; branch: string; isLinkedWorktree: boolean }
+  | { isRepo: false; reason: GitProbeFailureReason }
+
 export interface WorktreeListEntry {
   path: string
   /** Full ref (`refs/heads/x`), absent when detached. */
@@ -209,6 +213,35 @@ export class GitService {
       defaultBaseRef: base.ref,
       isLocalRef: base.isLocal
     }
+  }
+
+  /**
+   * Cheap identity probe (2 spawns, no base-ref resolution) for the MCP metadata cache.
+   * `branch` is `HEAD` when detached.
+   */
+  async probeHead(
+    target: ExecutionTarget,
+    cwd: string,
+    signal?: AbortSignal
+  ): Promise<GitHeadProbeResult> {
+    const ids = await this.git(
+      target,
+      cwd,
+      ['rev-parse', '--path-format=absolute', '--git-common-dir', '--git-dir'],
+      signal
+    )
+    if (!ids.ok) return { isRepo: false, reason: ids.reason }
+    const [commonDirRaw, gitDirRaw] = ids.stdout.split(/\r?\n/)
+    if (!commonDirRaw || !gitDirRaw) return { isRepo: false, reason: 'error' }
+    const repoId = pathKey(target, commonDirRaw)
+    const isLinkedWorktree = pathKey(target, gitDirRaw) !== repoId
+
+    const branchRun = await this.git(target, cwd, ['symbolic-ref', '--short', '-q', 'HEAD'], signal)
+    if (!branchRun.ok && branchRun.reason === 'cancelled') {
+      return { isRepo: false, reason: 'cancelled' }
+    }
+    const branch = branchRun.ok ? branchRun.stdout.trim() || 'HEAD' : 'HEAD'
+    return { isRepo: true, repoId, branch, isLinkedWorktree }
   }
 
   async listRefs(

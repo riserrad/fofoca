@@ -11,6 +11,15 @@ const sessions: TopologySession[] = [
   { id: 's1', name: 'Terminal', harnessId: 'shell', status: 'idle' }
 ]
 
+const NO_GIT = {
+  cwd: null,
+  target: null,
+  repoId: null,
+  gitBranch: null,
+  isWorktree: null,
+  resolvedAt: null
+}
+
 describe('topology-graph', () => {
   it('filters out shell sessions and self-loops when listing peers', () => {
     const edges: AgentEdge[] = [
@@ -29,7 +38,8 @@ describe('topology-graph', () => {
         canSend: true,
         canReceive: false,
         edgeId: 'e-ab',
-        edgeLabel: 'plan'
+        edgeLabel: 'plan',
+        ...NO_GIT
       }
     ])
     expect(getPeersForSession('b1', sessions, edges)).toEqual([
@@ -41,7 +51,8 @@ describe('topology-graph', () => {
         canSend: false,
         canReceive: true,
         edgeId: 'e-ab',
-        edgeLabel: 'plan'
+        edgeLabel: 'plan',
+        ...NO_GIT
       }
     ])
   })
@@ -62,7 +73,8 @@ describe('topology-graph', () => {
         canSend: true,
         canReceive: true,
         edgeId: 'e2',
-        edgeLabel: 'reply'
+        edgeLabel: 'reply',
+        ...NO_GIT
       }
     ])
   })
@@ -166,7 +178,8 @@ describe('topology-graph', () => {
         canSend: true,
         canReceive: true,
         edgeId: 'e-ac',
-        edgeLabel: undefined
+        edgeLabel: undefined,
+        ...NO_GIT
       }
     ])
 
@@ -175,5 +188,32 @@ describe('topology-graph', () => {
     if (resolved.ok) {
       expect(resolved.peer.id).toBe('a1')
     }
+  })
+
+  it('projects cached git metadata onto peers and nulls it when unknown', () => {
+    const withGit: TopologySession[] = [
+      { id: 'a1', name: 'A', harnessId: 'claude-code', status: 'idle' },
+      {
+        id: 'b1',
+        name: 'B',
+        harnessId: 'claude-code',
+        status: 'idle',
+        cwd: '/repo-wt',
+        target: { kind: 'wsl', distro: 'Ubuntu' },
+        git: { repoId: '/repo/.git', gitBranch: 'feat/x', isWorktree: true, resolvedAt: 42 }
+      }
+    ]
+    const edges: AgentEdge[] = [
+      { id: 'e', sourceId: 'a1', targetId: 'b1', direction: 'bidirectional' }
+    ]
+    expect(getPeersForSession('a1', withGit, edges)[0]).toMatchObject({
+      cwd: '/repo-wt',
+      target: { kind: 'wsl', distro: 'Ubuntu' },
+      repoId: '/repo/.git',
+      gitBranch: 'feat/x',
+      isWorktree: true,
+      resolvedAt: 42
+    })
+    expect(getPeersForSession('b1', withGit, edges)[0]).toMatchObject(NO_GIT)
   })
 })

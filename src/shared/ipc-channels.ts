@@ -28,5 +28,6 @@ export const IPC_CHANNELS = {
   MCP_SET_AUTO_WAKE: 'mcp:set-auto-wake',
   MCP_WAKE_SESSION: 'mcp:wake-session',
   MCP_STATE_CHANGED: 'mcp:state-changed',
-  MCP_EDGE_ACTIVITY: 'mcp:edge-activity'
+  MCP_EDGE_ACTIVITY: 'mcp:edge-activity',
+  MCP_GIT_METADATA: 'mcp:git-metadata'
 } as const

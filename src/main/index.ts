@@ -15,6 +15,7 @@ import { HarnessRegistry } from './harnesses/registry'
 import type { McpLaunchContext } from './harnesses/types'
 import { type McpLifecycleOrchestrator, registerIpcHandlers } from './ipc/register-ipc'
 import { EphemeralConfigManager, sweepOrphanedTempDirs } from './mcp/ephemeral-config'
+import { GitMetadataCache } from './mcp/git-metadata-cache'
 import { InboxStore } from './mcp/inbox-store'
 import { McpBroker } from './mcp/mcp-broker'
 import { isMcpCapableHarness } from './mcp/topology-graph'
@@ -78,12 +79,21 @@ function createMainWindow(): BrowserWindow {
 const registry = new HarnessRegistry()
 const inboxStore = new InboxStore()
 const ephemeralConfig = new EphemeralConfigManager()
+const gitMetadataService = new GitService()
+const gitMetadataCache = new GitMetadataCache({
+  probe: (target, cwd) => gitMetadataService.probeHead(target, cwd),
+  onChange: (sessionId, metadata) => {
+    mcpBroker.updateTopology(buildTopologySessions(), currentEdges)
+    sendToRenderer(IPC_CHANNELS.MCP_GIT_METADATA, { sessionId, metadata })
+  }
+})
 
 let currentSessions: TerminalSessionConfig[] = []
 let currentEdges: AgentEdge[] = []
 const sessionStatuses = new Map<string, SessionStatus>()
 const sessionGenerations = new Map<string, number>()
 const pendingCleanups = new Map<string, Promise<void>>()
+let knownGitSessionIds = new Set<string>()
 
 let mcpBroker: McpBroker
 let wakeupCoordinator: WakeupCoordinator
@@ -96,7 +106,10 @@ function buildTopologySessions(): TopologySession[] {
     name: session.name,
     role: session.role,
     harnessId: session.harnessId,
-    status: sessionStatuses.get(session.id) ?? 'exited'
+    status: sessionStatuses.get(session.id) ?? 'exited',
+    cwd: session.cwd,
+    target: session.target,
+    git: gitMetadataCache.get(session.id)
   }))
 }
 
@@ -131,6 +144,18 @@ function broadcastMcpState(): void {
 function syncTopology(sessions: TerminalSessionConfig[], edges: AgentEdge[]): void {
   currentSessions = sessions
   currentEdges = edges
+  const liveIds = new Set(sessions.map((s) => s.id))
+  for (const session of sessions) {
+    if (isMcpCapableHarness(session.harnessId) && !gitMetadataCache.has(session.id)) {
+      void gitMetadataCache.refresh(session.id, session.target, session.cwd)
+    }
+  }
+  for (const id of knownGitSessionIds) {
+    if (!liveIds.has(id)) {
+      gitMetadataCache.clear(id)
+    }
+  }
+  knownGitSessionIds = liveIds
   mcpBroker.updateTopology(buildTopologySessions(), currentEdges)
   broadcastMcpState()
 }
@@ -164,6 +189,9 @@ async function prepareSessionLaunch(
   if (!isMcpCapableHarness(config.harnessId)) {
     return undefined
   }
+
+  // Worktree is ready and cwd exists by now; never awaited so the launch is not delayed by git.
+  void gitMetadataCache.refresh(config.id, config.target, config.cwd)
 
   const endpointUrl = mcpBroker.getEndpointUrl()
   if (!endpointUrl) {
@@ -203,7 +231,15 @@ ptyManager = new PtyManager(registry, {
     sendToRenderer(IPC_CHANNELS.PTY_DATA, event)
   },
   onStatus: (event) => {
+    const previousStatus = sessionStatuses.get(event.sessionId)
     sessionStatuses.set(event.sessionId, event.status)
+    if (previousStatus === 'busy' && event.status === 'idle') {
+      // The agent (or the user in the terminal) may have run `git checkout`/`switch`.
+      const session = currentSessions.find((s) => s.id === event.sessionId)
+      if (session && isMcpCapableHarness(session.harnessId)) {
+        void gitMetadataCache.refresh(session.id, session.target, session.cwd)
+      }
+    }
     wakeupCoordinator.updateSessionStatus(event.sessionId, event.status, event.needsInput)
     mcpBroker.updateTopology(buildTopologySessions(), currentEdges)
     sendToRenderer(IPC_CHANNELS.PTY_STATUS, event)
@@ -309,7 +345,7 @@ app.whenReady().then(async () => {
     registry,
     storage,
     mcp: mcpOrchestrator,
-    git: new GitService(),
+    git: gitMetadataService,
     worktrees: worktreeProvisioner,
     onProvisioningChange: (sessionId, phase) => {
       // No PTY exists yet, so Main would otherwise see this node as `exited` (topology) or `idle`
