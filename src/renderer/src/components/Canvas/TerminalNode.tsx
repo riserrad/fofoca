@@ -1,6 +1,7 @@
 import { HarnessBadge } from '@renderer/components/shared/HarnessBadge'
 import { McpSessionBadge } from '@renderer/components/shared/McpSessionBadge'
 import { StatusDot } from '@renderer/components/shared/StatusDot'
+import { ProvisioningPlaceholder } from '@renderer/components/Terminal/ProvisioningPlaceholder'
 import { TerminalViewport } from '@renderer/components/Terminal/TerminalViewport'
 import { fitTerminal } from '@renderer/components/Terminal/terminal-registry'
 import { useT } from '@renderer/i18n'
@@ -61,6 +62,8 @@ export function TerminalNode({
 
   const status = runtime?.status ?? 'exited'
   const isStopped = status === 'exited' || status === 'error'
+  const isProvisioning = status === 'provisioning'
+  const isWorktreeRetry = session.worktree?.state === 'failed'
   const isCollapsed = Boolean(session.canvasCollapsed)
   const isActive = activeSessionId === session.id
 
@@ -69,11 +72,13 @@ export function TerminalNode({
       ? t('status.busy')
       : status === 'idle'
         ? t('status.idle')
-        : status === 'starting'
-          ? t('status.starting')
-          : status === 'error'
-            ? t('status.error')
-            : t('status.stopped')
+        : status === 'provisioning'
+          ? t('status.provisioning')
+          : status === 'starting'
+            ? t('status.starting')
+            : status === 'error'
+              ? t('status.error')
+              : t('status.stopped')
 
   const commitRename = (): void => {
     setEditing(false)
@@ -189,20 +194,28 @@ export function TerminalNode({
           >
             <McpSessionBadge sessionId={session.id} />
 
-            <button
-              type="button"
-              onClick={handleStartOrRestart}
-              title={isStopped ? t('header.startTooltip') : t('header.restartTooltip')}
-              className="rounded p-1 text-slate-400 transition hover:bg-slate-800 hover:text-white"
-            >
-              {isStopped ? (
-                <Play className="h-3.5 w-3.5 text-emerald-400" />
-              ) : (
-                <RotateCw className="h-3.5 w-3.5 text-sky-400" />
-              )}
-            </button>
+            {!isProvisioning && (
+              <button
+                type="button"
+                onClick={handleStartOrRestart}
+                title={
+                  isWorktreeRetry
+                    ? t('worktree.retryTooltip')
+                    : isStopped
+                      ? t('header.startTooltip')
+                      : t('header.restartTooltip')
+                }
+                className="rounded p-1 text-slate-400 transition hover:bg-slate-800 hover:text-white"
+              >
+                {isStopped && !isWorktreeRetry ? (
+                  <Play className="h-3.5 w-3.5 text-emerald-400" />
+                ) : (
+                  <RotateCw className="h-3.5 w-3.5 text-sky-400" />
+                )}
+              </button>
+            )}
 
-            {!isStopped && (
+            {!isStopped && !isProvisioning && (
               <button
                 type="button"
                 onClick={() => void killSession(session.id)}
@@ -269,11 +282,15 @@ export function TerminalNode({
         ) : (
           <div className="nodrag nowheel nopan relative flex min-h-0 flex-1 flex-col overflow-hidden bg-[#0b0e14]">
             <div className="relative min-h-0 flex-1 overflow-hidden">
-              <TerminalViewport
-                session={session}
-                active={true}
-                onFocus={() => setActiveSession(session.id)}
-              />
+              {isProvisioning ? (
+                <ProvisioningPlaceholder sessionId={session.id} />
+              ) : (
+                <TerminalViewport
+                  session={session}
+                  active={true}
+                  onFocus={() => setActiveSession(session.id)}
+                />
+              )}
             </div>
 
             {isStopped && (
@@ -290,12 +307,18 @@ export function TerminalNode({
                   onClick={handleStartOrRestart}
                   className="flex shrink-0 items-center gap-1 rounded bg-sky-500 px-2 py-0.5 text-[11px] font-medium text-slate-950 transition hover:bg-sky-400"
                 >
-                  {runtime?.hasEverStarted ? (
+                  {isWorktreeRetry || runtime?.hasEverStarted ? (
                     <RotateCw className="h-3 w-3" />
                   ) : (
                     <Play className="h-3 w-3" />
                   )}
-                  <span>{runtime?.hasEverStarted ? t('header.restart') : t('header.start')}</span>
+                  <span>
+                    {isWorktreeRetry
+                      ? t('worktree.retry')
+                      : runtime?.hasEverStarted
+                        ? t('header.restart')
+                        : t('header.start')}
+                  </span>
                 </button>
               </div>
             )}

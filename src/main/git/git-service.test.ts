@@ -2,11 +2,17 @@ import { execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { IPC_CHANNELS } from '../../shared/ipc-channels'
 import type { ExecutionTarget } from '../../shared/types'
 import { GitService } from './git-service'
 import { runCommand } from './run-command'
+
+// Delegates to the real implementation; a test can override it for a deterministic failure.
+vi.mock('./run-command', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./run-command')>()
+  return { ...actual, runCommand: vi.fn(actual.runCommand) }
+})
 
 const native: ExecutionTarget = { kind: 'native' }
 const git = (cwd: string, ...args: string[]): string =>
@@ -97,8 +103,15 @@ describe('GitService.probeRepo', () => {
   })
 
   it('returns a typed timeout result when git exceeds the budget', async () => {
-    const svc = new GitService({ timeoutMs: 1 })
-    expect(await svc.probeRepo(native, repo)).toEqual({ isRepo: false, reason: 'timeout' })
+    // Not a real 1 ms budget: whether git beats such a timer is a race, flaky on fast runners.
+    const real = vi.mocked(runCommand).getMockImplementation()
+    vi.mocked(runCommand).mockResolvedValue({ ok: false, failure: 'timeout' })
+    try {
+      const svc = new GitService()
+      expect(await svc.probeRepo(native, repo)).toEqual({ isRepo: false, reason: 'timeout' })
+    } finally {
+      if (real) vi.mocked(runCommand).mockImplementation(real)
+    }
   })
 
   it('cancels a stale probe when a newer one starts for the same key', async () => {

@@ -309,7 +309,18 @@ app.whenReady().then(async () => {
     storage,
     mcp: mcpOrchestrator,
     git: new GitService(),
-    worktrees: worktreeProvisioner
+    worktrees: worktreeProvisioner,
+    onProvisioningChange: (sessionId, phase) => {
+      // No PTY exists yet, so Main would otherwise see this node as `exited` (topology) or `idle`
+      // (wake-up default) and inject a wake-up into nothing. Messages wait in the InboxStore; the
+      // PTY's own `starting`/`idle` status events release the pending wake-up after the spawn.
+      // On success the status is left as `provisioning` until that spawn.
+      if (phase === 'succeeded') return
+      const status: SessionStatus = phase === 'started' ? 'provisioning' : 'error'
+      sessionStatuses.set(sessionId, status)
+      wakeupCoordinator.updateSessionStatus(sessionId, status)
+      mcpBroker.updateTopology(buildTopologySessions(), currentEdges)
+    }
   })
 
   mainWindow = createMainWindow()
