@@ -83,6 +83,7 @@ npm run check       # Gate completo (lint + typecheck + test + build)
 | `Ctrl+W` · `Cmd+W`                   | Fechar aba ativa                 |
 | `Ctrl+Shift+F` · `Cmd+Shift+F`       | Abrir/fechar busca no terminal   |
 | `Ctrl+Shift+C` / `V` · `Cmd+C` / `V` | Copiar / Colar no terminal       |
+| `Shift+Enter`                        | Nova linha no prompt do harness  |
 
 ---
 

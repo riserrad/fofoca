@@ -83,6 +83,7 @@ npm run check       # Full verification gate (lint + typecheck + test + build)
 | `Ctrl+W` · `Cmd+W`                   | Close active tab           |
 | `Ctrl+Shift+F` · `Cmd+Shift+F`       | Toggle terminal search bar |
 | `Ctrl+Shift+C` / `V` · `Cmd+C` / `V` | Copy / Paste in terminal   |
+| `Shift+Enter`                        | New line in harness prompt |
 
 ---
 
