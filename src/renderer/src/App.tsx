@@ -9,6 +9,7 @@ import { VerticalTabsSidebar } from './components/Sidebar/VerticalTabsSidebar'
 import { StatusBar } from './components/StatusBar/StatusBar'
 import { TerminalPane } from './components/Terminal/TerminalPane'
 import { TitleBar } from './components/TitleBar/TitleBar'
+import { UpdateBanner } from './components/UpdateBanner/UpdateBanner'
 import { useT } from './i18n'
 import { IS_MAC } from './platform'
 import { useWorkspaceStore } from './store/useWorkspaceStore'
@@ -33,6 +34,7 @@ export function App(): React.JSX.Element {
   const triggerEdgeActivity = useWorkspaceStore((s) => s.triggerEdgeActivity)
   const applyWorktreeProgress = useWorkspaceStore((s) => s.applyWorktreeProgress)
   const applyGitMetadata = useWorkspaceStore((s) => s.applyGitMetadata)
+  const applyUpdateAvailable = useWorkspaceStore((s) => s.applyUpdateAvailable)
 
   // Hydrate capabilities + workspace & subscribe to Main Process PTY & MCP lifecycle events
   useEffect(() => {
@@ -58,16 +60,24 @@ export function App(): React.JSX.Element {
       applyGitMetadata(ev)
     })
 
+    let disposed = false
+    const unsubUpdateAvailable = window.fofoca.update.onAvailable(applyUpdateAvailable)
+    void window.fofoca.update.getState().then((u) => {
+      if (!disposed && u) applyUpdateAvailable(u)
+    })
+
     const unsubWorktreeProgress = window.fofoca.worktree.onProgress((ev) => {
       applyWorktreeProgress(ev)
     })
 
     return () => {
+      disposed = true
       unsubStatus()
       unsubExit()
       unsubMcpState()
       unsubEdgeActivity()
       unsubGitMetadata()
+      unsubUpdateAvailable()
       unsubWorktreeProgress()
     }
   }, [
@@ -77,6 +87,7 @@ export function App(): React.JSX.Element {
     applyMcpState,
     triggerEdgeActivity,
     applyGitMetadata,
+    applyUpdateAvailable,
     applyWorktreeProgress
   ])
 
@@ -142,6 +153,7 @@ export function App(): React.JSX.Element {
   return (
     <div className="flex h-screen w-screen flex-col overflow-hidden bg-[#0b0e14] text-slate-100">
       <TitleBar />
+      <UpdateBanner />
       <div className="flex min-h-0 flex-1 overflow-hidden">
         <VerticalTabsSidebar />
 
