@@ -6,7 +6,7 @@ const makeUpdate = (latestVersion: string): UpdateAvailable => ({
   status: 'update-available',
   currentVersion: '1.0.0',
   latestVersion,
-  releaseUrl: `https://github.com/ricardobf/fofoca/releases/tag/v${latestVersion}`
+  releaseUrl: `https://github.com/riserrad/fofoca/releases/tag/v${latestVersion}`
 })
 
 describe('afterDismiss', () => {

@@ -1,7 +1,7 @@
+import { useT } from '@renderer/i18n'
+import { useWorkspaceStore } from '@renderer/store/useWorkspaceStore'
 import { ExternalLink, X } from 'lucide-react'
 import type React from 'react'
-import { useT } from '../../i18n'
-import { useWorkspaceStore } from '../../store/useWorkspaceStore'
 
 export function UpdateBanner(): React.JSX.Element | null {
   const { t } = useT()
