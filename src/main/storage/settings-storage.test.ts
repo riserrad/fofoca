@@ -95,4 +95,24 @@ describe('SettingsStorage', () => {
     expect(next).toEqual({ ...defaults, lastCheckedAt: 50, dismissedVersion: '0.3.0' })
     expect(new SettingsStorage(file).load()).toEqual(next)
   })
+
+  it('keeps valid rateLimitResetAt, drops invalid values, and clears on undefined', () => {
+    expect(normalizeAppSettings({ rateLimitResetAt: 1_700_000_000_000 })).toEqual({
+      ...defaults,
+      rateLimitResetAt: 1_700_000_000_000
+    })
+    expect(normalizeAppSettings({ rateLimitResetAt: 0 })).toEqual({
+      ...defaults,
+      rateLimitResetAt: 0
+    })
+    for (const invalid of [-1, Number.NaN, Number.POSITIVE_INFINITY, '123', null]) {
+      expect(normalizeAppSettings({ rateLimitResetAt: invalid })).toEqual(defaults)
+    }
+
+    const storage = new SettingsStorage(tempFile())
+    storage.update({ rateLimitResetAt: 5000 })
+    expect(storage.load().rateLimitResetAt).toBe(5000)
+    storage.update({ rateLimitResetAt: undefined })
+    expect(storage.load().rateLimitResetAt).toBeUndefined()
+  })
 })
