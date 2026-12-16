@@ -4,17 +4,23 @@
 
 **Fofoca** is a cross-platform desktop multi-terminal orchestrator designed to run and coordinate multiple AI CLI harnesses (Antigravity CLI, Claude Code, Copilot CLI, and more) side by side.
 
-> **Status**: Phase 2 (Interactive Canvas) and Phase 3 Core (Local MCP Broker + Claude Code CLI support) are live — switch between persistent Vertical Tabs and an interactive Node Canvas with live terminal cards, unidirectional/bidirectional agent wiring, first-class Antigravity (`agy`) and Claude Code (`claude`) launchers, WSL support, and bilingual UI (`en-US` / `pt-BR`).
+> **Status**: Pre-release (`v0.1` in progress) — switch seamlessly between persistent Vertical Tabs and an interactive Node Canvas with live terminal cards, unidirectional/bidirectional agent wiring, an embedded local MCP Broker with idle-TUI wake-up, first-class Antigravity (`agy`) and Claude Code (`claude`) launchers, per-session Git worktree isolation, WSL support, and bilingual UI (`en-US` / `pt-BR`).
 
 ---
 
-## Roadmap
+## Roadmap & Feature Ideas
 
-| Phase                                | Scope                                                                                                                                                                                                                                  | Status               |
-| :----------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :------------------- |
-| **Phase 1 — MVP**                    | Multi-terminal desktop app (Windows, macOS, Linux + WSL) with vertical tabs, live activity status (`busy`/`idle`/`exited`), Antigravity CLI launcher, and workspace persistence.                                                       | **Implemented**      |
-| **Phase 2 — Infinite Canvas**        | Switch seamlessly between Vertical Tabs and an interactive Node Canvas (`@xyflow/react`) where live terminals are draggable/resizable cards connected by visual communication edges.                                                   | **Implemented**      |
-| **Phase 3 — Inter-Harness Protocol** | Embedded local **Fofoca MCP Broker**, ephemeral per-agent config injection, edge-scoped peer discovery/messaging, wake-up protocol for idle TUIs, and additional adapters (`Claude Code` implemented; Copilot CLI, Codex CLI planned). | **Core Implemented** |
+Fofoca tracks feature discovery and prioritization openly in [**GitHub Discussions**](https://github.com/riserrad/fofoca/discussions) rather than maintaining a static checklist in the repository.
+
+- **Current Focus (`v0.1` Release)**: Cross-platform packaged installers and update notifications (Windows, macOS, Linux), PTY/Canvas & local MCP Broker observability and hardening, and additional CLI harness adapters (such as Codex CLI).
+- **Exploring Next (`Post-v0.1`)**: `Shell ↔ Agent` Canvas workflows, bulk context/lifecycle controls, multi-project workspace topologies, and broader harness coverage (such as GitHub Copilot CLI).
+- **Local-First Guardrails**: Fofoca orchestrates CLI tools already installed on your machine — it is not a code editor/IDE replacement, a proprietary LLM wrapper, or a cloud-backed service.
+
+Follow or join the product roadmap:
+
+- [**Pinned Product Roadmap & Triage Radar**](https://github.com/riserrad/fofoca/discussions/95) — curated milestone snapshot updated after each PM triage cycle.
+- [**Approved for Current Milestone (`triage:approved`)**](https://github.com/riserrad/fofoca/discussions/categories/ideas?discussions_q=category%3AIdeas+label%3Atriage%3Aapproved+is%3Aopen) · [**Future Backlog (`triage:deferred`)**](https://github.com/riserrad/fofoca/discussions/categories/ideas?discussions_q=category%3AIdeas+label%3Atriage%3Adeferred+is%3Aopen)
+- [**Propose or Vote on Feature Ideas**](https://github.com/riserrad/fofoca/discussions/categories/ideas)
 
 ---
 

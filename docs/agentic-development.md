@@ -18,7 +18,7 @@ Fofoca is designed from the ground up for **multi-harness Agentic Development** 
    - `verify-fofoca`: deterministic verification & native `node-pty` checks.
    - `bilingual-docs-sync`: ensures `en-US` and `pt-BR` docs and UI i18n stay aligned.
    - `pm-brainstorm`: divergent, problem-first product discovery grounded in `PRODUCT.md`, publishing confirmed ideas to GitHub Discussions (`Ideas`).
-   - `pm-triage`: skeptical, adversarial feature triage using GitHub Discussions (`Ideas`) as source of truth against `PRODUCT.md`.
+   - `pm-triage`: skeptical, adversarial feature triage using GitHub Discussions (`Ideas`) as source of truth against `PRODUCT.md`, syncing `triage:*` labels and the pinned `Fofoca Product Roadmap & Triage Radar` announcement upon confirmation.
 4. **Deterministic Guardrails**:
    - `npm run check` runs Biome (`lint`), TypeScript (`typecheck`), Vitest (`test` including i18n key-parity checks), and `electron-vite build` (`build`).
    - `.github/workflows/ci.yml` enforces this gate across Ubuntu, macOS, and Windows.
