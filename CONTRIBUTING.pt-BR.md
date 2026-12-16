@@ -24,7 +24,7 @@ Obrigado pelo interesse em contribuir com o **Fofoca**!
 
 ## Ideias e Roadmap
 
-Antes de iniciar o desenvolvimento de uma nova funcionalidade visível ao usuário, consulte o [**Product Roadmap & Triage Radar (Fixado)**](https://github.com/riserrad/fofoca/discussions/categories/announcements) e abra ou discuta propostas em [**GitHub Discussions → Ideas**](https://github.com/riserrad/fofoca/discussions/categories/ideas). As ideias passam por triagem com base no [`PRODUCT.md`](./PRODUCT.md) (`triage:approved`, `triage:deferred`, `triage:cut`) para evitar retrabalho em mudanças fora de escopo.
+Antes de iniciar o desenvolvimento de uma nova funcionalidade visível ao usuário, consulte o [**Product Roadmap & Triage Radar (Fixado)**](https://github.com/riserrad/fofoca/discussions/95) e abra ou discuta propostas em [**GitHub Discussions → Ideas**](https://github.com/riserrad/fofoca/discussions/categories/ideas). As ideias passam por triagem com base no [`PRODUCT.md`](./PRODUCT.md) (`triage:approved`, `triage:deferred`, `triage:cut`) para evitar retrabalho em mudanças fora de escopo.
 
 ## Fluxo de Pull Request
 

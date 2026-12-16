@@ -18,7 +18,7 @@ O Fofoca conduz a descoberta e a priorização de funcionalidades abertamente no
 
 Acompanhe ou participe do roadmap:
 
-- [**Product Roadmap & Triage Radar (Fixado)**](https://github.com/riserrad/fofoca/discussions/categories/announcements) — panorama curado de prioridades, atualizado a cada ciclo de triagem.
+- [**Product Roadmap & Triage Radar (Fixado)**](https://github.com/riserrad/fofoca/discussions/95) — panorama curado de prioridades, atualizado a cada ciclo de triagem.
 - [**Aprovadas para o Ciclo Atual (`triage:approved`)**](https://github.com/riserrad/fofoca/discussions/categories/ideas?discussions_q=category%3AIdeas+label%3Atriage%3Aapproved+is%3Aopen) · [**Backlog Futuro (`triage:deferred`)**](https://github.com/riserrad/fofoca/discussions/categories/ideas?discussions_q=category%3AIdeas+label%3Atriage%3Adeferred+is%3Aopen)
 - [**Propor ou Votar em Ideias**](https://github.com/riserrad/fofoca/discussions/categories/ideas)
 

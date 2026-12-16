@@ -24,7 +24,7 @@ Thank you for your interest in contributing to **Fofoca**!
 
 ## Feature Ideas & Roadmap
 
-Before starting work on a new user-facing feature, check the [**Pinned Product Roadmap & Triage Radar**](https://github.com/riserrad/fofoca/discussions/categories/announcements) and open or discuss proposals in [**GitHub Discussions → Ideas**](https://github.com/riserrad/fofoca/discussions/categories/ideas). Feature ideas are triaged against [`PRODUCT.md`](./PRODUCT.md) (`triage:approved`, `triage:deferred`, `triage:cut`) so contributors do not spend time building out-of-scope changes.
+Before starting work on a new user-facing feature, check the [**Pinned Product Roadmap & Triage Radar**](https://github.com/riserrad/fofoca/discussions/95) and open or discuss proposals in [**GitHub Discussions → Ideas**](https://github.com/riserrad/fofoca/discussions/categories/ideas). Feature ideas are triaged against [`PRODUCT.md`](./PRODUCT.md) (`triage:approved`, `triage:deferred`, `triage:cut`) so contributors do not spend time building out-of-scope changes.
 
 ## Pull Request Workflow
 

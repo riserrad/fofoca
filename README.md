@@ -18,7 +18,7 @@ Fofoca tracks feature discovery and prioritization openly in [**GitHub Discussio
 
 Follow or join the product roadmap:
 
-- [**Pinned Product Roadmap & Triage Radar**](https://github.com/riserrad/fofoca/discussions/categories/announcements) — curated milestone snapshot updated after each PM triage cycle.
+- [**Pinned Product Roadmap & Triage Radar**](https://github.com/riserrad/fofoca/discussions/95) — curated milestone snapshot updated after each PM triage cycle.
 - [**Approved for Current Milestone (`triage:approved`)**](https://github.com/riserrad/fofoca/discussions/categories/ideas?discussions_q=category%3AIdeas+label%3Atriage%3Aapproved+is%3Aopen) · [**Future Backlog (`triage:deferred`)**](https://github.com/riserrad/fofoca/discussions/categories/ideas?discussions_q=category%3AIdeas+label%3Atriage%3Adeferred+is%3Aopen)
 - [**Propose or Vote on Feature Ideas**](https://github.com/riserrad/fofoca/discussions/categories/ideas)
 
