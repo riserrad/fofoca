@@ -1,5 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
-import path from 'node:path'
+import { existsSync, readFileSync } from 'node:fs'
 import type {
   AgentEdge,
   CanvasViewport,
@@ -9,6 +8,7 @@ import type {
   WorkspaceSnapshot,
   WorktreeRootOverride
 } from '../../shared/types'
+import { writeJsonAtomic } from './atomic-json'
 
 export function createDefaultWorkspaceSnapshot(): WorkspaceSnapshot {
   return {
@@ -210,10 +210,6 @@ export class WorkspaceStorage {
   }
 
   save(snapshot: WorkspaceSnapshot): void {
-    const dir = path.dirname(this.filePath)
-    mkdirSync(dir, { recursive: true })
-
-    const tmpPath = `${this.filePath}.tmp`
     const canvasViewport = normalizeViewport(snapshot.canvasViewport)
     const normalized: WorkspaceSnapshot = {
       version: 1,
@@ -233,7 +229,6 @@ export class WorkspaceStorage {
       normalized.worktreeRootOverrides = overrides
     }
 
-    writeFileSync(tmpPath, JSON.stringify(normalized, null, 2), 'utf8')
-    renameSync(tmpPath, this.filePath)
+    writeJsonAtomic(this.filePath, normalized)
   }
 }

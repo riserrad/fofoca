@@ -162,6 +162,36 @@ export interface WorkspaceSnapshot {
   worktreeRootOverrides?: WorktreeRootOverride[]
 }
 
+export interface AppSettings {
+  version: 1
+  /** Automatic update check on launch. Default true. */
+  updateChecksEnabled: boolean
+  /** Epoch ms of the last check attempt (any outcome). */
+  lastCheckedAt?: number
+  /** Release version the user dismissed in the banner (e.g. "0.2.0"). */
+  dismissedVersion?: string
+}
+
+/** Fields the renderer may change; lastCheckedAt is main-process bookkeeping only. */
+export type AppSettingsPatch = Partial<
+  Pick<AppSettings, 'updateChecksEnabled' | 'dismissedVersion'>
+>
+
+export interface UpdateAvailable {
+  status: 'update-available'
+  currentVersion: string
+  latestVersion: string
+  /** Built by Fofoca from the validated tag, never taken from the API payload. */
+  releaseUrl: string
+}
+
+export type UpdateCheckResult =
+  | { status: 'up-to-date'; currentVersion: string; latestVersion: string }
+  | UpdateAvailable
+  | { status: 'offline' }
+  | { status: 'rate-limited'; resetAt?: number }
+  | { status: 'error'; message?: string }
+
 export type GitProbeFailureReason = 'not-repo' | 'git-missing' | 'timeout' | 'cancelled' | 'error'
 
 export interface GitRepoInfo {
