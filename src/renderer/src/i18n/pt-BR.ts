@@ -295,5 +295,8 @@ export const ptBR: Record<TranslationKey, string> = {
     'Limite de requisições da API do GitHub atingido. Tente mais tarde.',
   'settings.update.rateLimitedUntil':
     'Limite de requisições da API do GitHub atingido. Tente novamente após {time}.',
-  'settings.update.error': 'Não foi possível verificar atualizações.'
+  'settings.update.error': 'Não foi possível verificar atualizações.',
+  'update.banner.message': 'Fofoca v{version} está disponível (você tem a v{current}).',
+  'update.banner.viewRelease': 'Ver lançamento',
+  'update.banner.dismiss': 'Dispensar'
 }

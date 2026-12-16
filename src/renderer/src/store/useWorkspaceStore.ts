@@ -25,6 +25,7 @@ import type {
   SessionGitMetadataEvent,
   SystemCapabilities,
   TerminalSessionConfig,
+  UpdateAvailable,
   WorkspaceSnapshot,
   WorktreeProgressEvent,
   WorktreeProvisionResult,
@@ -32,6 +33,7 @@ import type {
 } from '@shared/types'
 import { executionTargetKey, WORKTREE_FAILED_ERROR_PREFIX } from '@shared/types'
 import { create } from 'zustand'
+import { afterDismiss } from './update-banner'
 import {
   canOfferWorktreeRemoval,
   findLiveSessionsSharingWorktree,
@@ -84,6 +86,7 @@ interface WorkspaceStoreState {
   pulsingEdgeIds: Record<string, number>
   /** Session whose close awaits the user's choice about its worktree (B4). */
   closeRequestSessionId: string | null
+  updateAvailable: UpdateAvailable | null
 
   hydrate: () => Promise<void>
   setLocale: (locale: AppLocale) => void
@@ -160,6 +163,8 @@ interface WorkspaceStoreState {
   applyMcpState: (state: McpBrokerState) => void
   applyGitMetadata: (event: SessionGitMetadataEvent) => void
   triggerEdgeActivity: (edgeId: string) => void
+  applyUpdateAvailable: (update: UpdateAvailable | null) => void
+  dismissUpdate: () => Promise<void>
 }
 
 let saveTimer: ReturnType<typeof setTimeout> | null = null
@@ -220,6 +225,7 @@ export const useWorkspaceStore = create<WorkspaceStoreState>((set, get) => ({
   gitBySession: {},
   pulsingEdgeIds: {},
   closeRequestSessionId: null,
+  updateAvailable: null,
 
   hydrate: async () => {
     const [capabilities, snapshot, mcpState] = await Promise.all([
@@ -968,6 +974,22 @@ export const useWorkspaceStore = create<WorkspaceStoreState>((set, get) => ({
       mcpState,
       mcpAutoWake: mcpState.autoWakeEnabled
     })
+  },
+
+  applyUpdateAvailable: (update) => {
+    set({ updateAvailable: update })
+  },
+
+  dismissUpdate: async () => {
+    const current = get().updateAvailable
+    if (!current) return
+    const version = current.latestVersion
+    set((prev) => ({ updateAvailable: afterDismiss(prev.updateAvailable, version) }))
+    try {
+      await window.fofoca.update.dismiss(version)
+    } catch (err) {
+      console.warn('Failed to persist dismissed update version:', err)
+    }
   },
 
   applyGitMetadata: ({ sessionId, metadata }) => {

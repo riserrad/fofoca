@@ -290,7 +290,10 @@ export const enUS = {
   'settings.update.offline': 'Unable to check for updates while offline.',
   'settings.update.rateLimited': 'GitHub API rate limit reached. Try again later.',
   'settings.update.rateLimitedUntil': 'GitHub API rate limit reached. Try again after {time}.',
-  'settings.update.error': 'Could not check for updates.'
+  'settings.update.error': 'Could not check for updates.',
+  'update.banner.message': 'Fofoca v{version} is available (you have v{current}).',
+  'update.banner.viewRelease': 'View release',
+  'update.banner.dismiss': 'Dismiss'
 } as const
 
 export type TranslationKey = keyof typeof enUS
