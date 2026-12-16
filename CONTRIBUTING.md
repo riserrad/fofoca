@@ -22,6 +22,10 @@ Thank you for your interest in contributing to **Fofoca**!
 
 > On Windows PowerShell, use `npm.cmd` / `npx.cmd` if `.ps1` execution policy is restricted. If your `.npmrc` sets `ignore-scripts=true`, `npm run rebuild-pty` and `npm run dev` automatically invoke `npm run ensure-runtime` to fetch the Electron binary and ensure macOS `node-pty` helper permissions.
 
+## Feature Ideas & Roadmap
+
+Before starting work on a new user-facing feature, check the [**Pinned Product Roadmap & Triage Radar**](https://github.com/riserrad/fofoca/discussions/95) and open or discuss proposals in [**GitHub Discussions → Ideas**](https://github.com/riserrad/fofoca/discussions/categories/ideas). Feature ideas are triaged against [`PRODUCT.md`](./PRODUCT.md) (`triage:approved`, `triage:deferred`, `triage:cut`) so contributors do not spend time building out-of-scope changes.
+
 ## Pull Request Workflow
 
 1. Create a focused branch from `main` (e.g., `feat/claude-code-adapter`, `fix/wsl-cwd-escape`).
