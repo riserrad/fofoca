@@ -28,6 +28,7 @@ export function App(): React.JSX.Element {
   const applyMcpState = useWorkspaceStore((s) => s.applyMcpState)
   const triggerEdgeActivity = useWorkspaceStore((s) => s.triggerEdgeActivity)
   const applyWorktreeProgress = useWorkspaceStore((s) => s.applyWorktreeProgress)
+  const applyGitMetadata = useWorkspaceStore((s) => s.applyGitMetadata)
 
   // Hydrate capabilities + workspace & subscribe to Main Process PTY & MCP lifecycle events
   useEffect(() => {
@@ -49,6 +50,10 @@ export function App(): React.JSX.Element {
       triggerEdgeActivity(ev.edgeId)
     })
 
+    const unsubGitMetadata = window.fofoca.mcp.onGitMetadata((ev) => {
+      applyGitMetadata(ev)
+    })
+
     const unsubWorktreeProgress = window.fofoca.worktree.onProgress((ev) => {
       applyWorktreeProgress(ev)
     })
@@ -58,6 +63,7 @@ export function App(): React.JSX.Element {
       unsubExit()
       unsubMcpState()
       unsubEdgeActivity()
+      unsubGitMetadata()
       unsubWorktreeProgress()
     }
   }, [
@@ -66,6 +72,7 @@ export function App(): React.JSX.Element {
     applyPtyExit,
     applyMcpState,
     triggerEdgeActivity,
+    applyGitMetadata,
     applyWorktreeProgress
   ])
 

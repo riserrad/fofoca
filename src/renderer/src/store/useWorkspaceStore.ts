@@ -21,6 +21,8 @@ import type {
   HarnessId,
   McpBrokerState,
   RuntimeSessionState,
+  SessionGitMetadata,
+  SessionGitMetadataEvent,
   SystemCapabilities,
   TerminalSessionConfig,
   WorkspaceSnapshot,
@@ -76,6 +78,8 @@ interface WorkspaceStoreState {
   mcpAutoWake: boolean
   worktreeRootOverrides: WorktreeRootOverride[]
   mcpState: McpBrokerState
+  /** Latest git snapshot per session, pushed by Main's `GitMetadataCache` (never probed here). */
+  gitBySession: Record<string, SessionGitMetadata>
   pulsingEdgeIds: Record<string, number>
   /** Session whose close awaits the user's choice about its worktree (B4). */
   closeRequestSessionId: string | null
@@ -151,6 +155,7 @@ interface WorkspaceStoreState {
   setMcpAutoWake: (enabled: boolean) => Promise<void>
   wakeMcpSession: (sessionId: string) => Promise<void>
   applyMcpState: (state: McpBrokerState) => void
+  applyGitMetadata: (event: SessionGitMetadataEvent) => void
   triggerEdgeActivity: (edgeId: string) => void
 }
 
@@ -208,6 +213,7 @@ export const useWorkspaceStore = create<WorkspaceStoreState>((set, get) => ({
     autoWakeEnabled: true,
     sessions: {}
   },
+  gitBySession: {},
   pulsingEdgeIds: {},
   closeRequestSessionId: null,
 
@@ -949,6 +955,17 @@ export const useWorkspaceStore = create<WorkspaceStoreState>((set, get) => ({
     set({
       mcpState,
       mcpAutoWake: mcpState.autoWakeEnabled
+    })
+  },
+
+  applyGitMetadata: ({ sessionId, metadata }) => {
+    set((prev) => {
+      if (!metadata) {
+        if (!(sessionId in prev.gitBySession)) return prev
+        const { [sessionId]: _removed, ...rest } = prev.gitBySession
+        return { gitBySession: rest }
+      }
+      return { gitBySession: { ...prev.gitBySession, [sessionId]: metadata } }
     })
   },
 
