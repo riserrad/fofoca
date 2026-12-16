@@ -385,6 +385,11 @@ app.whenReady().then(async () => {
   })
 
   mainWindow = createMainWindow()
+  mainWindow.once('show', () => {
+    void updateService
+      .runAutoCheckIfDue()
+      .catch((err) => console.warn('[Fofoca] Auto update check failed:', err))
+  })
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) {

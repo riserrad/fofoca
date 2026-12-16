@@ -16,12 +16,11 @@ export function normalizeAppSettings(value: unknown): AppSettings {
   if (typeof c.updateChecksEnabled === 'boolean') {
     settings.updateChecksEnabled = c.updateChecksEnabled
   }
-  if (
-    typeof c.lastCheckedAt === 'number' &&
-    Number.isFinite(c.lastCheckedAt) &&
-    c.lastCheckedAt >= 0
-  ) {
-    settings.lastCheckedAt = c.lastCheckedAt
+  for (const key of ['lastCheckedAt', 'rateLimitResetAt'] as const) {
+    const val = c[key]
+    if (typeof val === 'number' && Number.isFinite(val) && val >= 0) {
+      settings[key] = val
+    }
   }
   if (typeof c.dismissedVersion === 'string' && c.dismissedVersion.trim()) {
     settings.dismissedVersion = c.dismissedVersion.trim()

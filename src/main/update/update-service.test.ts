@@ -4,7 +4,13 @@ import path from 'node:path'
 import type { UpdateAvailable } from '@shared/types'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { SettingsStorage } from '../storage/settings-storage'
-import { isNewerThanDismissed, isOwnReleaseUrl, UpdateService } from './update-service'
+import {
+  AUTO_CHECK_INTERVAL_MS,
+  isAutoCheckDue,
+  isNewerThanDismissed,
+  isOwnReleaseUrl,
+  UpdateService
+} from './update-service'
 
 function jsonResponse(body: unknown, init?: ResponseInit): Response {
   return new Response(JSON.stringify(body), {
@@ -244,6 +250,7 @@ describe('UpdateService', () => {
       const updated = service.setSettings({
         updateChecksEnabled: 'yes',
         lastCheckedAt: 999_999,
+        rateLimitResetAt: 888_888,
         dismissedVersion: '0.2.0-beta.1'
       })
 
@@ -257,7 +264,8 @@ describe('UpdateService', () => {
       const validUpdated = service.setSettings({
         updateChecksEnabled: false,
         dismissedVersion: 'v0.2.0',
-        lastCheckedAt: 42
+        lastCheckedAt: 42,
+        rateLimitResetAt: 99_999
       })
       expect(validUpdated).toEqual({
         version: 1,
@@ -291,6 +299,247 @@ describe('UpdateService', () => {
       expect(service.getAvailable()).toBeNull()
     })
   })
+
+  describe('runAutoCheckIfDue', () => {
+    const BASE_NOW = 1_700_000_000_000
+
+    it('returns null without fetching or writing when updateChecksEnabled is false', async () => {
+      const settings = createStorage()
+      settings.update({ updateChecksEnabled: false })
+      const fetchImpl = vi.fn(async () => jsonResponse({ tag_name: 'v0.2.0' }))
+      const notify = vi.fn()
+      const service = new UpdateService({
+        settings,
+        getCurrentVersion: () => '0.1.0',
+        notify,
+        fetchImpl: fetchImpl as unknown as typeof fetch,
+        now: () => BASE_NOW
+      })
+
+      const result = await service.runAutoCheckIfDue()
+      expect(result).toBeNull()
+      expect(fetchImpl).not.toHaveBeenCalled()
+      expect(service.getSettings().lastCheckedAt).toBeUndefined()
+      expect(notify).not.toHaveBeenCalled()
+    })
+
+    it('fetches and records lastCheckedAt when never checked before', async () => {
+      const settings = createStorage()
+      const fetchImpl = vi.fn(async () => jsonResponse({ tag_name: 'v0.1.0' }))
+      const service = new UpdateService({
+        settings,
+        getCurrentVersion: () => '0.1.0',
+        notify: vi.fn(),
+        fetchImpl: fetchImpl as unknown as typeof fetch,
+        now: () => BASE_NOW
+      })
+
+      const result = await service.runAutoCheckIfDue()
+      expect(result?.status).toBe('up-to-date')
+      expect(fetchImpl).toHaveBeenCalledTimes(1)
+      expect(service.getSettings().lastCheckedAt).toBe(BASE_NOW)
+    })
+
+    it('skips at 24h - 1ms without fetching or writing, and runs at exactly 24h', async () => {
+      const settings = createStorage()
+      settings.update({ lastCheckedAt: BASE_NOW })
+      let currentNow = BASE_NOW + AUTO_CHECK_INTERVAL_MS - 1
+      const fetchImpl = vi.fn(async () => jsonResponse({ tag_name: 'v0.1.0' }))
+      const service = new UpdateService({
+        settings,
+        getCurrentVersion: () => '0.1.0',
+        notify: vi.fn(),
+        fetchImpl: fetchImpl as unknown as typeof fetch,
+        now: () => currentNow
+      })
+
+      expect(await service.runAutoCheckIfDue()).toBeNull()
+      expect(fetchImpl).not.toHaveBeenCalled()
+      expect(service.getSettings().lastCheckedAt).toBe(BASE_NOW)
+
+      currentNow = BASE_NOW + AUTO_CHECK_INTERVAL_MS
+      const result = await service.runAutoCheckIfDue()
+      expect(result?.status).toBe('up-to-date')
+      expect(fetchImpl).toHaveBeenCalledTimes(1)
+      expect(service.getSettings().lastCheckedAt).toBe(currentNow)
+    })
+
+    it('runs when lastCheckedAt is in the future (clock-skew guard)', async () => {
+      const settings = createStorage()
+      settings.update({ lastCheckedAt: BASE_NOW + 60_000 })
+      const fetchImpl = vi.fn(async () => jsonResponse({ tag_name: 'v0.1.0' }))
+      const service = new UpdateService({
+        settings,
+        getCurrentVersion: () => '0.1.0',
+        notify: vi.fn(),
+        fetchImpl: fetchImpl as unknown as typeof fetch,
+        now: () => BASE_NOW
+      })
+
+      const result = await service.runAutoCheckIfDue()
+      expect(result?.status).toBe('up-to-date')
+      expect(fetchImpl).toHaveBeenCalledTimes(1)
+      expect(service.getSettings().lastCheckedAt).toBe(BASE_NOW)
+    })
+
+    it('persists rateLimitResetAt on 403, skips until reset, then runs and clears it on success', async () => {
+      const settings = createStorage()
+      const resetSec = Math.floor((BASE_NOW + AUTO_CHECK_INTERVAL_MS + 60_000) / 1000)
+      const resetMs = resetSec * 1000
+      let currentNow = BASE_NOW
+      let returnRateLimit = true
+      const fetchImpl = vi.fn(async () =>
+        returnRateLimit
+          ? new Response(null, { status: 403, headers: { 'X-RateLimit-Reset': String(resetSec) } })
+          : jsonResponse({ tag_name: 'v0.1.0' })
+      )
+      const service = new UpdateService({
+        settings,
+        getCurrentVersion: () => '0.1.0',
+        notify: vi.fn(),
+        fetchImpl: fetchImpl as unknown as typeof fetch,
+        now: () => currentNow
+      })
+
+      const first = await service.runAutoCheckIfDue()
+      expect(first).toEqual({ status: 'rate-limited', resetAt: resetMs })
+      expect(service.getSettings().rateLimitResetAt).toBe(resetMs)
+
+      // Past 24h from lastCheckedAt, but still before rateLimitResetAt -> skipped
+      currentNow = resetMs - 1
+      expect(await service.runAutoCheckIfDue()).toBeNull()
+      expect(fetchImpl).toHaveBeenCalledTimes(1)
+
+      // At/after reset -> runs and clears rateLimitResetAt on success
+      currentNow = resetMs
+      returnRateLimit = false
+      const second = await service.runAutoCheckIfDue()
+      expect(second?.status).toBe('up-to-date')
+      expect(fetchImpl).toHaveBeenCalledTimes(2)
+      expect(service.getSettings().rateLimitResetAt).toBeUndefined()
+    })
+
+    it('records only lastCheckedAt on 429 without X-RateLimit-Reset header', async () => {
+      const settings = createStorage()
+      const fetchImpl = vi.fn(async () => new Response(null, { status: 429 }))
+      const service = new UpdateService({
+        settings,
+        getCurrentVersion: () => '0.1.0',
+        notify: vi.fn(),
+        fetchImpl: fetchImpl as unknown as typeof fetch,
+        now: () => BASE_NOW
+      })
+
+      const result = await service.runAutoCheckIfDue()
+      expect(result).toEqual({ status: 'rate-limited', resetAt: undefined })
+      expect(service.getSettings().lastCheckedAt).toBe(BASE_NOW)
+      expect(service.getSettings().rateLimitResetAt).toBeUndefined()
+    })
+
+    it('ignores rateLimitResetAt more than AUTO_CHECK_INTERVAL_MS in the future', async () => {
+      const settings = createStorage()
+      settings.update({ rateLimitResetAt: BASE_NOW + AUTO_CHECK_INTERVAL_MS + 1 })
+      const fetchImpl = vi.fn(async () => jsonResponse({ tag_name: 'v0.1.0' }))
+      const service = new UpdateService({
+        settings,
+        getCurrentVersion: () => '0.1.0',
+        notify: vi.fn(),
+        fetchImpl: fetchImpl as unknown as typeof fetch,
+        now: () => BASE_NOW
+      })
+
+      const result = await service.runAutoCheckIfDue()
+      expect(result?.status).toBe('up-to-date')
+      expect(fetchImpl).toHaveBeenCalledTimes(1)
+      expect(service.getSettings().rateLimitResetAt).toBeUndefined()
+    })
+
+    it.each([
+      {
+        name: 'offline',
+        fetchImpl: async () => {
+          throw new TypeError('network down')
+        },
+        expectedStatus: 'offline'
+      },
+      {
+        name: '500',
+        fetchImpl: async () => new Response(null, { status: 500 }),
+        expectedStatus: 'error'
+      }
+    ])(
+      'does not notify or throw on $name and records lastCheckedAt',
+      async ({ fetchImpl, expectedStatus }) => {
+        const settings = createStorage()
+        const notify = vi.fn()
+        const service = new UpdateService({
+          settings,
+          getCurrentVersion: () => '0.1.0',
+          notify,
+          fetchImpl: fetchImpl as unknown as typeof fetch,
+          now: () => BASE_NOW
+        })
+
+        const result = await service.runAutoCheckIfDue()
+        expect(result?.status).toBe(expectedStatus)
+        expect(notify).not.toHaveBeenCalled()
+        expect(service.getSettings().lastCheckedAt).toBe(BASE_NOW)
+      }
+    )
+
+    it('notifies once for newer non-dismissed release and suppresses dismissed version', async () => {
+      const settings = createStorage()
+      const notify = vi.fn()
+      const service = new UpdateService({
+        settings,
+        getCurrentVersion: () => '0.1.0',
+        notify,
+        fetchImpl: (async () => jsonResponse({ tag_name: 'v0.2.0' })) as unknown as typeof fetch,
+        now: () => BASE_NOW
+      })
+
+      const first = await service.runAutoCheckIfDue()
+      expect(first).toEqual(makeUpdate('0.2.0'))
+      expect(notify).toHaveBeenCalledTimes(1)
+      expect(notify).toHaveBeenCalledWith(makeUpdate('0.2.0'))
+
+      notify.mockClear()
+      service.dismiss('0.2.0')
+      settings.update({ lastCheckedAt: BASE_NOW - AUTO_CHECK_INTERVAL_MS })
+
+      const second = await service.runAutoCheckIfDue()
+      expect(second).toEqual(makeUpdate('0.2.0'))
+      expect(notify).not.toHaveBeenCalled()
+    })
+
+    it('shares a single fetch when checkNow() and runAutoCheckIfDue() run concurrently', async () => {
+      const settings = createStorage()
+      let resolveFetch!: (res: Response) => void
+      const fetchImpl = vi.fn(
+        () =>
+          new Promise<Response>((resolve) => {
+            resolveFetch = resolve
+          })
+      )
+      const notify = vi.fn()
+      const service = new UpdateService({
+        settings,
+        getCurrentVersion: () => '0.1.0',
+        notify,
+        fetchImpl: fetchImpl as unknown as typeof fetch,
+        now: () => BASE_NOW
+      })
+
+      const p1 = service.checkNow()
+      const p2 = service.runAutoCheckIfDue()
+      expect(fetchImpl).toHaveBeenCalledTimes(1)
+
+      resolveFetch(jsonResponse({ tag_name: 'v0.2.0' }))
+      const [r1, r2] = await Promise.all([p1, p2])
+      expect(r1).toEqual(r2)
+      expect(notify).toHaveBeenCalledTimes(1)
+    })
+  })
 })
 
 describe('isNewerThanDismissed', () => {
@@ -322,5 +571,62 @@ describe('isOwnReleaseUrl', () => {
     { url: 123, expected: false }
   ])('returns $expected for $url', ({ url, expected }) => {
     expect(isOwnReleaseUrl(url)).toBe(expected)
+  })
+})
+
+describe('isAutoCheckDue', () => {
+  const NOW = 1_700_000_000_000
+
+  it('returns false when updateChecksEnabled is false', () => {
+    expect(isAutoCheckDue({ version: 1, updateChecksEnabled: false }, NOW)).toBe(false)
+  })
+
+  it('returns true when never checked', () => {
+    expect(isAutoCheckDue({ version: 1, updateChecksEnabled: true }, NOW)).toBe(true)
+  })
+
+  it('respects 24h interval and handles clock skew on lastCheckedAt', () => {
+    expect(
+      isAutoCheckDue(
+        {
+          version: 1,
+          updateChecksEnabled: true,
+          lastCheckedAt: NOW - AUTO_CHECK_INTERVAL_MS + 1
+        },
+        NOW
+      )
+    ).toBe(false)
+    expect(
+      isAutoCheckDue(
+        {
+          version: 1,
+          updateChecksEnabled: true,
+          lastCheckedAt: NOW - AUTO_CHECK_INTERVAL_MS
+        },
+        NOW
+      )
+    ).toBe(true)
+    expect(
+      isAutoCheckDue({ version: 1, updateChecksEnabled: true, lastCheckedAt: NOW + 1000 }, NOW)
+    ).toBe(true)
+  })
+
+  it('respects rateLimitResetAt within interval and ignores skewed values beyond interval', () => {
+    expect(
+      isAutoCheckDue({ version: 1, updateChecksEnabled: true, rateLimitResetAt: NOW + 60_000 }, NOW)
+    ).toBe(false)
+    expect(
+      isAutoCheckDue({ version: 1, updateChecksEnabled: true, rateLimitResetAt: NOW }, NOW)
+    ).toBe(true)
+    expect(
+      isAutoCheckDue(
+        {
+          version: 1,
+          updateChecksEnabled: true,
+          rateLimitResetAt: NOW + AUTO_CHECK_INTERVAL_MS + 1
+        },
+        NOW
+      )
+    ).toBe(true)
   })
 })

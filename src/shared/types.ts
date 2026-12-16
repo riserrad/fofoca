@@ -168,6 +168,8 @@ export interface AppSettings {
   updateChecksEnabled: boolean
   /** Epoch ms of the last check attempt (any outcome). */
   lastCheckedAt?: number
+  /** Epoch ms before which automatic checks must not hit GitHub (from X-RateLimit-Reset). Main-only. */
+  rateLimitResetAt?: number
   /** Release version the user dismissed in the banner (e.g. "0.2.0"). */
   dismissedVersion?: string
 }
