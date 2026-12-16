@@ -48,6 +48,7 @@
     "@xyflow/react": "^13.1.0",
     "lucide-react": "^0.511.0",
     "node-pty": "^1.0.0",
+    "semver": "^7.7.0",
     "zod": "^4.6.7",
     "zustand": "^5.0.5"
   },
@@ -58,6 +59,7 @@
     "@types/node": "^22.15.29",
     "@types/react": "^19.1.6",
     "@types/react-dom": "^19.1.5",
+    "@types/semver": "^7.8.0",
     "@vitejs/plugin-react": "^4.5.1",
     "electron": "^36.3.2",
     "electron-builder": "^26.0.12",
