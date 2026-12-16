@@ -24,10 +24,18 @@
 - **Canvas Interativo (`@xyflow/react`)**: Adicione instâncias existentes (pelo seletor ou arrastando da barra lateral) ou crie novas direto no Canvas, redimensione/recolha cards com terminais totalmente interativos e conecte instâncias com fios unidirecionais (`A → B`) ou bidirecionais (`A ↔ B`).
 - **Launcher Dedicado para Antigravity**: Detecta automaticamente o binário `agy` e os modelos via `agy models`, expõe `--mode`, `--effort`, `--prompt-interactive`, `--add-dir`, `--continue`, `--sandbox`, `--dangerously-skip-permissions` e exibe um preview do comando em tempo real.
 - **Launcher de Primeira Classe para Claude Code**: Detecta automaticamente o binário `claude` (nativo ou WSL), expõe `--model`, `--permission-mode`, `--effort`, `--add-dir`, `--continue`, `--dangerously-skip-permissions`, prompt inicial e integra cada sessão automaticamente ao MCP Broker local via `--mcp-config` e `--allowedTools` efêmeros sem alterar a configuração global.
+- **Isolamento por Git Worktree**: no launcher, ative "Isolar em Git Worktree" para dar a cada agente sua própria branch e pasta (`<repo>-worktrees/<slug>`), de modo que agentes concorrentes nunca dividam a árvore de trabalho nem o `.git/index.lock`. O nó aparece imediatamente enquanto o worktree é preparado (progresso, cancelar, tentar de novo), avisa quando outra sessão já usa o mesmo repositório e mostra a branch ativa nas abas e cards.
 - **MCP Broker Local e Wake-up de TUIs**: Agentes conectados por arestas no Canvas (`agy` e `claude`) descobrem pares e trocam mensagens localmente (`fofoca_list_peers`, `fofoca_send_message`, `fofoca_read_inbox`) com wake-up automático de TUIs ociosos.
 - **Cross-Platform & WSL**: Usa ConPTY no Windows, PTY POSIX no macOS/Linux (com resolução de `PATH` de login shell) e detecção de distros WSL via `wsl.exe` no Windows.
 - **Terminal de Alta Fidelidade**: Baseado em `@xterm/xterm` (TrueColor, Unicode 11, links clicáveis, busca interna, WebGL com fallback automático para canvas) e batching de saída IPC.
 - **Interface Bilíngue**: Alterne entre inglês (`en-US`, padrão) e português (`pt-BR`) diretamente na barra de status.
+
+### Isolamento por Git Worktree: o que o Fofoca faz e não faz
+
+- **"Pronto" = um terminal aberto no novo worktree.** O Fofoca só executa `git worktree add` (preparar um worktree em um monorepo grande pode levar minutos). Ele **não** instala dependências, copia arquivos `.env` nem executa hooks de setup: o Fofoca não conhece a stack do seu repositório, então rode o install no novo terminal ou peça ao agente.
+- Fechar uma aba ou card nunca apaga nada. A sessão que criou um worktree pode oferecer removê-lo (nunca com `--force`; um worktree sujo permanece intacto). Branches nunca são apagadas.
+- Peers no Canvas só veem o trabalho **commitado** da branch uns dos outros: faça commit antes de pedir review. O Fofoca nunca executa `git fetch` por você.
+- Detalhes e justificativas: [ADR 0003](./docs/pt-BR/adr/0003-git-worktree-isolation.md).
 
 ---
 
@@ -82,7 +90,7 @@ npm run check       # Gate completo (lint + typecheck + test + build)
 
 - [Visão Geral da Arquitetura](./docs/pt-BR/architecture.md)
 - [Guia de Desenvolvimento Agêntico](./docs/pt-BR/agentic-development.md) & [AGENTS.md](./AGENTS.md)
-- [ADRs (Registros de Decisão Arquitetural)](./docs/pt-BR/adr/0001-electron-node-pty-stack.md)
+- [ADRs (Registros de Decisão Arquitetural)](./docs/pt-BR/adr/0001-electron-node-pty-stack.md) · [Canvas e MCP](./docs/pt-BR/adr/0002-canvas-and-mcp-communication.md) · [Isolamento por Git worktree](./docs/pt-BR/adr/0003-git-worktree-isolation.md)
 - [Guia de Contribuição](./CONTRIBUTING.pt-BR.md) · [Política de Segurança](./SECURITY.md) · [Código de Conduta](./CODE_OF_CONDUCT.md)
 
 ## Licença

@@ -13,16 +13,19 @@
 
 - **Not a full IDE:** Does not replace VS Code, Cursor, or code editors; focus remains strictly on visual orchestration of terminals and CLI harnesses.
 - **Not a proprietary LLM wrapper:** Does not require custom API keys for core functionality or reimplement harness internals—it orchestrates CLIs already installed on the user's machine.
+- **Not a repo bootstrapper:** Fofoca does not know the repository's stack and never runs repo-defined setup commands (dependency install, `postCreateCommand`, `.env` copying). For Git worktree isolation it only runs `git worktree add`; "ready" means a terminal is open in the worktree, and installing dependencies is up to the user or the agent (ADR 0003, decision P4).
+- **Never destroys user work or branches:** Fofoca never deletes Git branches and never removes a worktree with `--force`, except one it created that never left `provisioning` (decisions P5/P13). Closing a tab or card never removes files.
 - **No mandatory cloud infrastructure:** Local-first desktop application (MIT open-source). Hosted backends, user accounts, cloud sync, or invasive telemetry are out of scope.
 
 ## 3. Current Stage & Next Milestone (`v0.1`)
 
 - **Current Stage:** Pre-release (`Phase 1 — MVP`, `Phase 2 — Interactive Canvas`, and `Phase 3 Core — Local MCP Broker & Claude Code Adapter` implemented; no public `v0.1` release yet).
-- **Implemented Today:** Persistent Vertical Tabs + Interactive Node Canvas (`@xyflow/react`) sharing live PTYs, visual agent wiring (`A → B` / `A ↔ B`), first-class launchers for Antigravity CLI (`agy`) and Claude Code CLI (`claude`), native/WSL shells, activity status (`busy`/`idle`/`exited`), embedded local MCP Broker (`fofoca_list_peers`, `fofoca_send_message`, `fofoca_read_inbox`) with ephemeral per-session config injection and idle-TUI wake-up, workspace persistence, and bilingual UI (`en-US` + `pt-BR`).
+- **Implemented Today:** Persistent Vertical Tabs + Interactive Node Canvas (`@xyflow/react`) sharing live PTYs, visual agent wiring (`A → B` / `A ↔ B`), first-class launchers for Antigravity CLI (`agy`) and Claude Code CLI (`claude`), native/WSL shells, activity status (`busy`/`idle`/`exited`), embedded local MCP Broker (`fofoca_list_peers`, `fofoca_send_message`, `fofoca_read_inbox`) with ephemeral per-session config injection and idle-TUI wake-up, Git worktree isolation per session (Launcher toggle, async provisioning, branch badge, git-aware peers), workspace persistence, and bilingual UI (`en-US` + `pt-BR`).
 - **Mandatory `v0.1` Launch Goals:**
   1. **Cross-platform stability & distribution:** Reliable packaged installers and polished PTY + Tabs/Canvas stability across Windows (ConPTY + WSL), macOS, and Linux.
   2. **Multi-harness breadth (partially delivered):** First-class Claude Code CLI (`claude`) adapter delivered alongside `agy`; optionally add 1 more CLI harness adapter (e.g., Codex CLI or GitHub Copilot CLI).
   3. **Phase 3 MVP (Local Inter-Harness MCP Broker — delivered):** Embedded local MCP Broker with ephemeral per-session config injection, edge-scoped peer discovery/messaging (`fofoca_list_peers`, `fofoca_send_message`, `fofoca_read_inbox`), and idle-TUI wake-up.
+- **Approved `v0.1` scope — Git worktree isolation (implemented):** Launcher toggle with async provisioning, same-repository collision warning, opt-in owner-only teardown, branch badge, and git-aware `fofoca_list_peers` (ADR 0003). Bespoke git status/diff/commit/merge UIs remain out of scope.
 - **Deferred Past `v0.1` (unless directly unblocking a `v0.1` goal):** Workspace/session template marketplaces, plugin ecosystems, custom theme builders, bespoke git/diff UIs, or remote/multi-machine orchestration.
 
 ## 4. Architecture & Maintenance Constraints
@@ -41,13 +44,13 @@ Any proposed feature idea must be **cut or deferred** if it:
 1. **Does not advance a mandatory `v0.1` goal** (cross-platform stability/distribution, additional harness breadth, or hardening the Phase 3 local MCP Broker).
 2. **Breaks cross-platform parity** or requires heavy OS-specific workarounds without delivering core value.
 3. **Duplicates capabilities the underlying CLIs or editors already handle well** (e.g., building a bespoke diff editor or custom chat UI instead of delegating to the terminal/harness).
-4. **Increases zero-config friction:** Users should be able to launch Fofoca and spin up installed CLI harnesses in under 1 minute without manual config hacks.
+4. **Increases zero-config friction:** Users should be able to launch Fofoca and spin up installed CLI harnesses in under 1 minute without manual config hacks. _Clarification:_ the 1-minute limit measures **configuration** friction, not repository provisioning time (`git worktree add` can take minutes in monorepos and is not counted).
 5. **Introduces remote/cloud sync or multi-machine distributed state** (_clarification:_ local single-machine inter-agent coordination via the embedded MCP Broker is explicitly **in scope** for Phase 3; remote sync and hosted backends are out of scope).
 6. **Creates disproportionate maintenance burden** across native PTYs, Electron IPC, or `en-US`/`pt-BR` parity relative to user impact.
 
 ## 6. Success Signals for `v0.1`
 
-- **Time-to-value:** A new user launches Fofoca and runs 2+ concurrent CLI agents in under 1 minute.
+- **Time-to-value:** A new user launches Fofoca and gets 2+ concurrent CLI agents ready in a few clicks, with no manual config hacks. Repository provisioning time (`git worktree add`, which can take minutes in monorepos) is explicitly not counted (decision P2).
 - **Zero state loss:** Switching Vertical Tabs ↔ Canvas or dragging/resizing live cards never resets TUI state.
 - **Working local "fofoca":** Two edge-connected agents on the Canvas exchange messages locally via the Fofoca MCP Broker without modifying global harness configs.
 - **Clean release readiness:** Verification gate (`npm run check`) and packaged builds succeed across Windows, macOS, and Linux.
