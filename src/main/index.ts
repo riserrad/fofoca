@@ -24,8 +24,10 @@ import { isMcpCapableHarness } from './mcp/topology-graph'
 import type { TopologySession } from './mcp/types'
 import { WakeupCoordinator } from './mcp/wakeup-coordinator'
 import { PtyManager } from './pty/pty-manager'
+import { SettingsStorage } from './storage/settings-storage'
 import { markInterruptedProvisioning, WorkspaceStorage } from './storage/workspace-storage'
 import { probeSystemCapabilities } from './system/system-probe'
+import { UpdateService } from './update/update-service'
 
 let mainWindow: BrowserWindow | null = null
 
@@ -351,6 +353,15 @@ app.whenReady().then(async () => {
   // Warm system probe early so the Launcher opens instantaneously
   void probeSystemCapabilities()
 
+  const settingsStorage = new SettingsStorage(
+    path.join(app.getPath('userData'), 'fofoca-settings.json')
+  )
+  const updateService = new UpdateService({
+    settings: settingsStorage,
+    getCurrentVersion: () => app.getVersion(),
+    notify: (u) => sendToRenderer(IPC_CHANNELS.UPDATE_AVAILABLE, u)
+  })
+
   registerIpcHandlers({
     getWindow: () => mainWindow,
     ptyManager,
@@ -359,6 +370,7 @@ app.whenReady().then(async () => {
     mcp: mcpOrchestrator,
     git: gitMetadataService,
     worktrees: worktreeProvisioner,
+    updates: updateService,
     onProvisioningChange: (sessionId, phase) => {
       // No PTY exists yet, so Main would otherwise see this node as `exited` (topology) or `idle`
       // (wake-up default) and inject a wake-up into nothing. Messages wait in the InboxStore; the

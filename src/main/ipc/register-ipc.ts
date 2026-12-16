@@ -17,7 +17,9 @@ import type { McpLaunchContext } from '../harnesses/types'
 import { assertWslCwdExists } from '../pty/cwd-validation'
 import type { PtyManager } from '../pty/pty-manager'
 import type { WorkspaceStorage } from '../storage/workspace-storage'
+import { openExternalHttpUrl } from '../system/open-external'
 import { probeSystemCapabilities } from '../system/system-probe'
+import { isOwnReleaseUrl, type UpdateService } from '../update/update-service'
 
 export interface McpLifecycleOrchestrator {
   getState: () => McpBrokerState
@@ -36,6 +38,7 @@ interface RegisterIpcDependencies {
   mcp: McpLifecycleOrchestrator
   git: GitService
   worktrees: WorktreeProvisioner
+  updates: UpdateService
   /** Lets Main treat a session with no PTY yet as `provisioning` (MCP routing, wake-ups). */
   onProvisioningChange?: (sessionId: string, phase: 'started' | 'succeeded' | 'failed') => void
 }
@@ -54,7 +57,7 @@ export function isTarget(value: unknown): value is ExecutionTarget {
 }
 
 export function registerIpcHandlers(deps: RegisterIpcDependencies): void {
-  const { getWindow, ptyManager, registry, storage, mcp, git, worktrees } = deps
+  const { getWindow, ptyManager, registry, storage, mcp, git, worktrees, updates } = deps
 
   ipcMain.handle(IPC_CHANNELS.SYSTEM_CAPABILITIES, async (_event, forceRefresh?: boolean) => {
     return probeSystemCapabilities(Boolean(forceRefresh))
@@ -82,14 +85,7 @@ export function registerIpcHandlers(deps: RegisterIpcDependencies): void {
   })
 
   ipcMain.handle(IPC_CHANNELS.SYSTEM_OPEN_EXTERNAL, async (_event, rawUrl: string) => {
-    try {
-      const parsed = new URL(rawUrl)
-      if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
-        await shell.openExternal(parsed.toString())
-      }
-    } catch {
-      // Ignore malformed URLs
-    }
+    await openExternalHttpUrl(rawUrl)
   })
 
   ipcMain.handle(IPC_CHANNELS.HARNESS_PREVIEW, async (_event, config: TerminalSessionConfig) => {
@@ -256,5 +252,30 @@ export function registerIpcHandlers(deps: RegisterIpcDependencies): void {
 
   ipcMain.handle(IPC_CHANNELS.MCP_WAKE_SESSION, async (_event, sessionId: string) => {
     return mcp.wakeSession(sessionId)
+  })
+
+  ipcMain.handle(IPC_CHANNELS.SETTINGS_GET, async () => {
+    return updates.getSettings()
+  })
+
+  ipcMain.handle(IPC_CHANNELS.SETTINGS_SET, async (_event, patch: unknown) => {
+    return updates.setSettings(patch)
+  })
+
+  ipcMain.handle(IPC_CHANNELS.UPDATE_CHECK, async () => {
+    return updates.checkNow()
+  })
+
+  ipcMain.handle(IPC_CHANNELS.UPDATE_DISMISS, async (_event, version: unknown) => {
+    return updates.dismiss(version)
+  })
+
+  ipcMain.handle(IPC_CHANNELS.UPDATE_GET_STATE, async () => {
+    return updates.getAvailable()
+  })
+
+  ipcMain.handle(IPC_CHANNELS.UPDATE_OPEN_RELEASE, async (_event, url: unknown) => {
+    if (!isOwnReleaseUrl(url)) return
+    await openExternalHttpUrl(url)
   })
 }

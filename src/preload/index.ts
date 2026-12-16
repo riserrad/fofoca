@@ -2,6 +2,8 @@ import { contextBridge, type IpcRendererEvent, ipcRenderer } from 'electron'
 import { IPC_CHANNELS } from '../shared/ipc-channels'
 import type {
   AgentEdge,
+  AppSettings,
+  AppSettingsPatch,
   ExecutionTarget,
   GitBranchWorktreeResult,
   GitListRefsResult,
@@ -16,6 +18,8 @@ import type {
   SessionGitMetadataEvent,
   SystemCapabilities,
   TerminalSessionConfig,
+  UpdateAvailable,
+  UpdateCheckResult,
   WorkspaceSnapshot,
   WorktreePlanRequest,
   WorktreePlanResult,
@@ -83,6 +87,17 @@ export interface FofocaApi {
     onStateChanged: (cb: (state: McpBrokerState) => void) => () => void
     onEdgeActivity: (cb: (event: McpEdgeActivityEvent) => void) => () => void
     onGitMetadata: (cb: (event: SessionGitMetadataEvent) => void) => () => void
+  }
+  settings: {
+    get: () => Promise<AppSettings>
+    set: (patch: AppSettingsPatch) => Promise<AppSettings>
+  }
+  update: {
+    check: () => Promise<UpdateCheckResult>
+    dismiss: (version: string) => Promise<AppSettings>
+    getState: () => Promise<UpdateAvailable | null>
+    openRelease: (url: string) => Promise<void>
+    onAvailable: (cb: (u: UpdateAvailable) => void) => () => void
   }
 }
 
@@ -166,6 +181,21 @@ const api: FofocaApi = {
       const listener = (_event: IpcRendererEvent, payload: SessionGitMetadataEvent) => cb(payload)
       ipcRenderer.on(IPC_CHANNELS.MCP_GIT_METADATA, listener)
       return () => ipcRenderer.removeListener(IPC_CHANNELS.MCP_GIT_METADATA, listener)
+    }
+  },
+  settings: {
+    get: () => ipcRenderer.invoke(IPC_CHANNELS.SETTINGS_GET),
+    set: (patch) => ipcRenderer.invoke(IPC_CHANNELS.SETTINGS_SET, patch)
+  },
+  update: {
+    check: () => ipcRenderer.invoke(IPC_CHANNELS.UPDATE_CHECK),
+    dismiss: (version) => ipcRenderer.invoke(IPC_CHANNELS.UPDATE_DISMISS, version),
+    getState: () => ipcRenderer.invoke(IPC_CHANNELS.UPDATE_GET_STATE),
+    openRelease: (url) => ipcRenderer.invoke(IPC_CHANNELS.UPDATE_OPEN_RELEASE, url),
+    onAvailable: (cb) => {
+      const listener = (_event: IpcRendererEvent, payload: UpdateAvailable) => cb(payload)
+      ipcRenderer.on(IPC_CHANNELS.UPDATE_AVAILABLE, listener)
+      return () => ipcRenderer.removeListener(IPC_CHANNELS.UPDATE_AVAILABLE, listener)
     }
   }
 }
