@@ -14,18 +14,19 @@ This file is the canonical instruction source for all AI coding agents working i
 
 ## 2. Architecture Map
 
-| Directory             | Responsibility                                                                                                                                         |
-| :-------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/shared/`         | Canonical types (`types.ts`) and typed IPC channel constants (`ipc-channels.ts`). Keep `canvasRect`, `edges[]`, and `viewMode` intact for Phase 2/3.   |
-| `src/main/index.ts`   | Electron `BrowserWindow` lifecycle and global `before-quit` / `window-all-closed` PTY teardown.                                                        |
-| `src/main/ipc/`       | `ipcMain` handlers (`register-ipc.ts`).                                                                                                                |
-| `src/main/system/`    | `SystemProbe` (`agy` and `claude` detection, `agy models`, shell detection, macOS/Linux login-shell `PATH`, UTF-16LE `wsl.exe` parsing).               |
-| `src/main/harnesses/` | Extensible `HarnessAdapter` implementations (`antigravity-adapter.ts`, `claude-code-adapter.ts`, `shell-adapter.ts`, `registry.ts`).                   |
-| `src/main/mcp/`       | Embedded local `McpBroker` (`127.0.0.1`), `EphemeralConfigManager`, `InboxStore`, `topology-graph.ts`, `WakeupCoordinator`, and `wsl-stdio-bridge.ts`. |
-| `src/main/pty/`       | `PtyManager` wrapping `node-pty` (16 ms IPC output batching, 64 KB ring buffer, `busy`/`idle` tracker, process-tree kill).                             |
-| `src/main/storage/`   | Atomic JSON persistence (`userData/fofoca-workspace.json`).                                                                                            |
-| `src/preload/`        | `contextBridge` exposing `window.fofoca`.                                                                                                              |
-| `src/renderer/src/`   | React UI (`store/useWorkspaceStore.ts`, `i18n/`, `components/Sidebar/`, `Terminal/`, `Launcher/`, `StatusBar/`).                                       |
+| Directory             | Responsibility                                                                                                                                                                  |
+| :-------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `src/shared/`         | Canonical types (`types.ts`) and typed IPC channel constants (`ipc-channels.ts`). Keep `canvasRect`, `edges[]`, and `viewMode` intact for Phase 2/3.                            |
+| `src/main/index.ts`   | Electron `BrowserWindow` lifecycle and global `before-quit` / `window-all-closed` PTY teardown.                                                                                 |
+| `src/main/ipc/`       | `ipcMain` handlers (`register-ipc.ts`).                                                                                                                                         |
+| `src/main/system/`    | `SystemProbe` (`agy` and `claude` detection, `agy models`, shell detection, macOS/Linux login-shell `PATH`, UTF-16LE `wsl.exe` parsing).                                        |
+| `src/main/harnesses/` | Extensible `HarnessAdapter` implementations (`antigravity-adapter.ts`, `claude-code-adapter.ts`, `shell-adapter.ts`, `registry.ts`).                                            |
+| `src/main/git/`       | Target-native `GitService` (named read-only probes), `WorktreeProvisioner` (async `git worktree add`, cancel, boot recovery, opt-in remove), worktree journal and path helpers. |
+| `src/main/mcp/`       | Embedded local `McpBroker` (`127.0.0.1`), `EphemeralConfigManager`, `InboxStore`, `topology-graph.ts`, `GitMetadataCache`, `WakeupCoordinator`, and `wsl-stdio-bridge.ts`.      |
+| `src/main/pty/`       | `PtyManager` wrapping `node-pty` (16 ms IPC output batching, 64 KB ring buffer, `busy`/`idle` tracker, process-tree kill).                                                      |
+| `src/main/storage/`   | Atomic JSON persistence (`userData/fofoca-workspace.json`).                                                                                                                     |
+| `src/preload/`        | `contextBridge` exposing `window.fofoca`.                                                                                                                                       |
+| `src/renderer/src/`   | React UI (`store/useWorkspaceStore.ts`, `i18n/`, `components/Sidebar/`, `Terminal/`, `Launcher/`, `StatusBar/`).                                                                |
 
 ---
 
@@ -74,5 +75,7 @@ Check `.agents/skills/` when relevant:
 - **Syncing `en-US` and `pt-BR` docs/i18n**: `.agents/skills/bilingual-docs-sync/SKILL.md`
 - **Product brainstorming**: `.agents/skills/pm-brainstorm/SKILL.md`
 - **Product triage & prioritization**: `.agents/skills/pm-triage/SKILL.md`
+
+Git worktree isolation (ADR 0003): Fofoca only runs `git worktree add`, never `--force` outside the never-left-`provisioning` exception, never deletes branches, and never runs repo-defined setup.
 
 Product & architecture context: `PRODUCT.md`, `docs/architecture.md`, and `docs/adr/`.
