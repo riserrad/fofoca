@@ -7,7 +7,9 @@ import { NewInstanceModal } from './components/Launcher/NewInstanceModal'
 import { VerticalTabsSidebar } from './components/Sidebar/VerticalTabsSidebar'
 import { StatusBar } from './components/StatusBar/StatusBar'
 import { TerminalPane } from './components/Terminal/TerminalPane'
+import { TitleBar } from './components/TitleBar/TitleBar'
 import { useT } from './i18n'
+import { IS_MAC } from './platform'
 import { useWorkspaceStore } from './store/useWorkspaceStore'
 
 export function App(): React.JSX.Element {
@@ -78,10 +80,8 @@ export function App(): React.JSX.Element {
 
   // Global keyboard shortcuts
   useEffect(() => {
-    const isMac = navigator.platform.toUpperCase().includes('MAC')
-
     const onKeyDown = (e: KeyboardEvent): void => {
-      const mod = isMac ? e.metaKey : e.ctrlKey
+      const mod = IS_MAC ? e.metaKey : e.ctrlKey
       const key = e.key.toLowerCase()
 
       if (mod && !e.shiftKey && key === 'n') {
@@ -138,6 +138,7 @@ export function App(): React.JSX.Element {
 
   return (
     <div className="flex h-screen w-screen flex-col overflow-hidden bg-[#0b0e14] text-slate-100">
+      <TitleBar />
       <div className="flex min-h-0 flex-1 overflow-hidden">
         <VerticalTabsSidebar />
 

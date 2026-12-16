@@ -1,3 +1,4 @@
+import { IS_MAC } from '@renderer/platform'
 import type { HarnessId } from '@shared/types'
 import { FitAddon } from '@xterm/addon-fit'
 import { SearchAddon } from '@xterm/addon-search'
@@ -97,7 +98,6 @@ function getOrCreateInstance(
     return existing
   }
 
-  const isMac = navigator.platform.toUpperCase().includes('MAC')
   const hostEl = document.createElement('div')
   hostEl.className = 'h-full w-full'
   getParkingContainer().appendChild(hostEl)
@@ -183,7 +183,7 @@ function getOrCreateInstance(
 
     if (ev.type !== 'keydown') return true
 
-    const mod = isMac ? ev.metaKey : ev.ctrlKey
+    const mod = IS_MAC ? ev.metaKey : ev.ctrlKey
     const key = ev.key.toLowerCase()
 
     // App-level shortcuts should bubble to window instead of being swallowed by xterm
@@ -203,8 +203,8 @@ function getOrCreateInstance(
 
     // Copy & Paste
     if (
-      (isMac && ev.metaKey && !ev.shiftKey && key === 'c' && term.hasSelection()) ||
-      (!isMac && ev.ctrlKey && ev.shiftKey && key === 'c')
+      (IS_MAC && ev.metaKey && !ev.shiftKey && key === 'c' && term.hasSelection()) ||
+      (!IS_MAC && ev.ctrlKey && ev.shiftKey && key === 'c')
     ) {
       const selection = term.getSelection()
       if (selection) {
@@ -214,8 +214,8 @@ function getOrCreateInstance(
     }
 
     if (
-      (isMac && ev.metaKey && !ev.shiftKey && key === 'v') ||
-      (!isMac && ev.ctrlKey && ev.shiftKey && key === 'v')
+      (IS_MAC && ev.metaKey && !ev.shiftKey && key === 'v') ||
+      (!IS_MAC && ev.ctrlKey && ev.shiftKey && key === 'v')
     ) {
       void navigator.clipboard.readText().then((text) => {
         if (text) {

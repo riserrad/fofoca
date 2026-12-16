@@ -5,6 +5,7 @@ import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { IPC_CHANNELS } from '../../shared/ipc-channels'
 import type { ExecutionTarget } from '../../shared/types'
+import { removeTempDirBestEffort } from '../test-utils/temp-dir'
 import { GitService } from './git-service'
 import { runCommand } from './run-command'
 
@@ -38,7 +39,7 @@ beforeAll(() => {
 })
 
 afterAll(() => {
-  rmSync(tmp, { recursive: true, force: true })
+  removeTempDirBestEffort(tmp)
 })
 
 describe('GitService.probeHead', () => {

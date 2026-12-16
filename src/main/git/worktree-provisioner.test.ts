@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
@@ -9,6 +9,7 @@ import type {
   WorktreeProgressEvent,
   WorktreeProvisionRequest
 } from '../../shared/types'
+import { removeTempDirBestEffort } from '../test-utils/temp-dir'
 import { WorktreeJournal } from './worktree-journal'
 import {
   defaultGitExec,
@@ -135,7 +136,7 @@ beforeEach(() => {
 })
 
 afterAll(() => {
-  rmSync(tmp, { recursive: true, force: true })
+  removeTempDirBestEffort(tmp)
 })
 
 describe('isForceRemovalAllowed (P5)', () => {

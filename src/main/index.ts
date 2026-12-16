@@ -1,3 +1,4 @@
+import { release } from 'node:os'
 import path from 'node:path'
 import { app, BrowserWindow, shell } from 'electron'
 import { IPC_CHANNELS } from '../shared/ipc-channels'
@@ -8,6 +9,7 @@ import type {
   SessionStatus,
   TerminalSessionConfig
 } from '../shared/types'
+import { macTrafficLightPosition, parseDarwinMajor, TITLEBAR_HEIGHT } from '../shared/window-chrome'
 import { GitService } from './git/git-service'
 import { WorktreeJournal } from './git/worktree-journal'
 import { WorktreeProvisioner } from './git/worktree-provisioner'
@@ -42,7 +44,17 @@ function createMainWindow(): BrowserWindow {
     show: false,
     backgroundColor: '#0b0e14',
     title: 'Fofoca',
-    titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'default',
+    // macOS: hide the native title bar; the Renderer's <TitleBar /> strip is the
+    // drag region and hosts the traffic lights (issue #38).
+    ...(process.platform === 'darwin'
+      ? {
+          titleBarStyle: 'hidden' as const,
+          trafficLightPosition: macTrafficLightPosition(
+            TITLEBAR_HEIGHT,
+            parseDarwinMajor(release())
+          )
+        }
+      : { titleBarStyle: 'default' as const }),
     webPreferences: {
       preload: path.join(__dirname, '../preload/index.js'),
       contextIsolation: true,
