@@ -272,7 +272,25 @@ export const enUS = {
   'mcp.reason.needsInput': 'waiting for user input',
   'mcp.reason.userTyping': 'user typing in prompt',
   'mcp.reason.cooldown': 'input cooldown',
-  'mcp.reason.sessionUnavailable': 'session not ready'
+  'mcp.reason.sessionUnavailable': 'session not ready',
+
+  // Settings
+  'settings.open': 'Settings',
+  'settings.title': 'Settings',
+  'settings.close': 'Close',
+  'settings.section.updates': 'Updates',
+  'settings.update.autoLabel': 'Check for updates automatically',
+  'settings.update.autoHelp':
+    'Sends an unauthenticated request to GitHub (api.github.com) from your IP on launch, at most once every 24 hours. No other data is collected.',
+  'settings.update.checkButton': 'Check for updates',
+  'settings.update.checking': 'Checking for updates...',
+  'settings.update.upToDate': "You're up to date (v{version}).",
+  'settings.update.available': 'Update available: v{version}',
+  'settings.update.viewRelease': 'View release',
+  'settings.update.offline': 'Unable to check for updates while offline.',
+  'settings.update.rateLimited': 'GitHub API rate limit reached. Try again later.',
+  'settings.update.rateLimitedUntil': 'GitHub API rate limit reached. Try again after {time}.',
+  'settings.update.error': 'Could not check for updates.'
 } as const
 
 export type TranslationKey = keyof typeof enUS
