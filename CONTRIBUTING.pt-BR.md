@@ -22,6 +22,10 @@ Obrigado pelo interesse em contribuir com o **Fofoca**!
 
 > No Windows PowerShell, use `npm.cmd` / `npx.cmd` caso a execução de scripts `.ps1` esteja bloqueada. Se o seu `.npmrc` definir `ignore-scripts=true`, `npm run rebuild-pty` e `npm run dev` executam automaticamente `npm run ensure-runtime` para baixar o binário do Electron e garantir as permissões do helper do `node-pty` no macOS.
 
+## Ideias e Roadmap
+
+Antes de iniciar o desenvolvimento de uma nova funcionalidade visível ao usuário, consulte o [**Product Roadmap & Triage Radar (Fixado)**](https://github.com/riserrad/fofoca/discussions/categories/announcements) e abra ou discuta propostas em [**GitHub Discussions → Ideas**](https://github.com/riserrad/fofoca/discussions/categories/ideas). As ideias passam por triagem com base no [`PRODUCT.md`](./PRODUCT.md) (`triage:approved`, `triage:deferred`, `triage:cut`) para evitar retrabalho em mudanças fora de escopo.
+
 ## Fluxo de Pull Request
 
 1. Crie uma branch focada a partir de `main` (ex.: `feat/claude-code-adapter`, `fix/wsl-cwd-escape`).

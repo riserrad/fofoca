@@ -18,7 +18,7 @@ O Fofoca foi estruturado para **Agentic Development multi-harness** — permitin
    - `verify-fofoca`: runbook de verificação determinística e checagem do `node-pty` nativo.
    - `bilingual-docs-sync`: garante que documentação (`en-US`/`pt-BR`) e chaves de i18n permaneçam sincronizadas.
    - `pm-brainstorm`: descoberta divergente de produto orientada a problemas, ancorada no `PRODUCT.md`, publicando ideias confirmadas em GitHub Discussions (`Ideas`).
-   - `pm-triage`: triagem adversarial e priorização cética de features usando GitHub Discussions (`Ideas`) como fonte de verdade contra o `PRODUCT.md`.
+   - `pm-triage`: triagem adversarial e priorização cética de features usando GitHub Discussions (`Ideas`) como fonte de verdade contra o `PRODUCT.md`, sincronizando labels `triage:*` e a Discussion fixada `Fofoca Product Roadmap & Triage Radar` após confirmação.
 4. **Guardrails Determinísticos**:
    - `npm run check` executa Biome (`lint`), TypeScript (`typecheck`), Vitest (`test`, incluindo teste de paridade i18n) e `electron-vite build` (`build`).
    - `.github/workflows/ci.yml` aplica esse gate em matriz Ubuntu, macOS e Windows.

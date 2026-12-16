@@ -46,28 +46,34 @@ Always deliver your triage in these five sections:
 4. **Single Next Step:**
    - Recommend **exactly 1 idea** to move into an isolated technical specification session next (e.g., `/grill-me` or `/plan`), and explain why it wins over the other candidates right now.
 5. **Proposed GitHub Discussions Sync (Requires Confirmation):**
-   - List the exact GitHub actions you propose to take (e.g., posting a concise PM triage comment with verdict + rationale on each evaluated Discussion, and optionally closing `Cut` Discussions as `OUTDATED` or `DUPLICATE`), and wait for explicit user approval before executing any mutation.
+   - List the exact GitHub actions you propose to take and wait for explicit user approval before executing any mutation:
+     1. Apply the verdict label (`triage:approved`, `triage:deferred`, or `triage:cut`) and remove stale `triage:*` labels (such as `triage:pending`) on each evaluated Discussion.
+     2. Post a concise PM triage comment with verdict + rationale on each evaluated Discussion, and optionally close `Cut` Discussions as `OUTDATED` or `DUPLICATE`.
+     3. Create (if not found) or update the canonical **`Fofoca Product Roadmap & Triage Radar`** Discussion in **`Announcements`** (`slug == "announcements"`) so the pinned public roadmap reflects all currently open `triage:approved` (`v0.1`) and `triage:deferred` (`Post-v0.1`) Discussions, plus `PRODUCT.md` guardrails.
 
 ## GitHub Discussions Protocol (`gh api graphql`)
 
 GitHub Discussions is GraphQL-only. Always pass string arguments with `-f var=value` (never inline double-quoted literals in the query) so Windows PowerShell does not strip quotes.
 
-1. **Resolve repo owner/name and the `Ideas` `categoryId` (`slug == "ideas"`):**
+1. **Resolve repo owner/name, `repositoryId`, discussion categories (`ideas` + `announcements`), `triage:*` label IDs, and existing `Announcements` discussions:**
 
 ```bash
 gh repo view --json nameWithOwner --jq .nameWithOwner
-gh api graphql -f owner=<OWNER> -f name=<REPO> -f query='query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) { id discussionCategories(first: 20) { nodes { id name slug } } } }'
+gh api graphql -f owner=<OWNER> -f name=<REPO> -f query='query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) { id discussionCategories(first: 20) { nodes { id name slug } } labels(first: 30, query: "triage:") { nodes { id name } } pinnedDiscussions(first: 10) { nodes { discussion { id number title url } } } } }'
+gh api graphql -f owner=<OWNER> -f name=<REPO> -f categoryId=<ANNOUNCEMENTS_CATEGORY_ID> -f query='query($owner: String!, $name: String!, $categoryId: ID!) { repository(owner: $owner, name: $name) { discussions(first: 20, categoryId: $categoryId, states: [OPEN]) { nodes { id number title url } } } }'
 ```
 
 2. **Fetch open `Ideas` discussions (source of truth):**
 
 ```bash
-gh api graphql -f owner=<OWNER> -f name=<REPO> -f categoryId=<IDEAS_CATEGORY_ID> -f query='query($owner: String!, $name: String!, $categoryId: ID!) { repository(owner: $owner, name: $name) { discussions(first: 50, categoryId: $categoryId, states: [OPEN], orderBy: {field: UPDATED_AT, direction: DESC}) { nodes { id number title url body upvoteCount createdAt updatedAt author { login } labels(first: 10) { nodes { name } } comments(last: 5) { totalCount nodes { author { login } body createdAt } } } } } }'
+gh api graphql -f owner=<OWNER> -f name=<REPO> -f categoryId=<IDEAS_CATEGORY_ID> -f query='query($owner: String!, $name: String!, $categoryId: ID!) { repository(owner: $owner, name: $name) { discussions(first: 50, categoryId: $categoryId, states: [OPEN], orderBy: {field: UPDATED_AT, direction: DESC}) { nodes { id number title url body upvoteCount createdAt updatedAt author { login } labels(first: 10) { nodes { id name } } comments(last: 5) { totalCount nodes { author { login } body createdAt } } } } } }'
 ```
 
-3. **Post a PM triage comment (ONLY after explicit user confirmation):**
+3. **Apply/remove `triage:*` labels and post a PM triage comment (ONLY after explicit user confirmation):**
 
 ```bash
+gh api graphql -f labelableId=<DISCUSSION_NODE_ID> -f labelId=<TRIAGE_LABEL_ID> -f query='mutation($labelableId: ID!, $labelId: ID!) { addLabelsToLabelable(input: {labelableId: $labelableId, labelIds: [$labelId]}) { labelable { ... on Discussion { number } } } }'
+gh api graphql -f labelableId=<DISCUSSION_NODE_ID> -f labelId=<STALE_TRIAGE_LABEL_ID> -f query='mutation($labelableId: ID!, $labelId: ID!) { removeLabelsFromLabelable(input: {labelableId: $labelableId, labelIds: [$labelId]}) { labelable { ... on Discussion { number } } } }'
 gh api graphql -f discussionId=<DISCUSSION_NODE_ID> -f body="<COMMENT_MARKDOWN>" -f query='mutation($discussionId: ID!, $body: String!) { addDiscussionComment(input: {discussionId: $discussionId, body: $body}) { comment { url } } }'
 ```
 
@@ -75,4 +81,24 @@ gh api graphql -f discussionId=<DISCUSSION_NODE_ID> -f body="<COMMENT_MARKDOWN>"
 
 ```bash
 gh api graphql -f discussionId=<DISCUSSION_NODE_ID> -f query='mutation($discussionId: ID!) { closeDiscussion(input: {discussionId: $discussionId, reason: OUTDATED}) { discussion { number url closed } } }'
+```
+
+5. **Create or update the Pinned Product Roadmap Discussion in `Announcements` (ONLY after explicit user confirmation):**
+
+Look for an existing open Discussion in `Announcements` titled `Fofoca Product Roadmap & Triage Radar`. Structure its Markdown body in English with:
+
+- Header + last-updated date + links to live filtered `Ideas` (`triage:approved`, `triage:deferred`, and all `Ideas`).
+- **Shipped Highlights:** 3–5 concise bullets of core capabilities already live in `main`.
+- **Current Milestone Focus (`v0.1` — `triage:approved`):** Markdown table or bullet list linking every open `triage:approved` Discussion (`#number`, title, and 1-line scope/guardrail summary).
+- **Future Backlog (`Post-v0.1` — `triage:deferred`):** bullet list linking open `triage:deferred` Discussions with their revisit triggers.
+- **Local-First Guardrails (What Fofoca Is Not):** concise summary of `PRODUCT.md` Anti-Goals.
+
+Pass multiline bodies safely (e.g., via `--input` JSON payload or file). Note that GitHub's GraphQL API does **not** expose a `pinDiscussion` mutation: if creating the Discussion for the first time, remind the maintainer to click **Pin discussion** once in the GitHub web UI (subsequent `updateDiscussion` calls preserve its pinned state).
+
+```bash
+# Update existing Roadmap Discussion:
+gh api graphql -f discussionId=<ROADMAP_DISCUSSION_ID> -f title="Fofoca Product Roadmap & Triage Radar" -f body="<ROADMAP_MARKDOWN>" -f query='mutation($discussionId: ID!, $title: String!, $body: String!) { updateDiscussion(input: {discussionId: $discussionId, title: $title, body: $body}) { discussion { number url updatedAt } } }'
+
+# Or create it on first run if missing:
+gh api graphql -f repositoryId=<REPO_ID> -f categoryId=<ANNOUNCEMENTS_CATEGORY_ID> -f title="Fofoca Product Roadmap & Triage Radar" -f body="<ROADMAP_MARKDOWN>" -f query='mutation($repositoryId: ID!, $categoryId: ID!, $title: String!, $body: String!) { createDiscussion(input: {repositoryId: $repositoryId, categoryId: $categoryId, title: $title, body: $body}) { discussion { id number url } } }'
 ```

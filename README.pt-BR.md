@@ -4,17 +4,23 @@
 
 **Fofoca** é um aplicativo desktop multi-terminal cross-platform projetado para executar e orquestrar múltiplas instâncias de harnesses de IA em CLI (Antigravity CLI, Claude Code, Copilot CLI e outros) lado a lado.
 
-> **Status**: Fase 2 (Canvas Interativo) e Fase 3 Core (MCP Broker Local + suporte ao Claude Code CLI) concluídas — alterne entre Abas Verticais persistentes e um Canvas interativo de nós com cards de terminal vivos, fios unidirecionais/bidirecionais, launchers de primeira classe para Antigravity (`agy`) e Claude Code (`claude`), suporte a WSL e interface bilíngue (`en-US` / `pt-BR`).
+> **Status**: Pré-lançamento (`v0.1` em andamento) — alterne entre Abas Verticais persistentes e um Canvas interativo de nós com cards de terminal vivos, conexões unidirecionais/bidirecionais entre agentes, MCP Broker local embutido com wake-up de TUIs ociosos, launchers de primeira classe para Antigravity (`agy`) e Claude Code (`claude`), isolamento por Git worktree, suporte a WSL e interface bilíngue (`en-US` / `pt-BR`).
 
 ---
 
-## Roadmap
+## Roadmap e Ideias
 
-| Fase                                   | Escopo                                                                                                                                                                                                                                                 | Status                  |
-| :------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :---------------------- |
-| **Fase 1 — MVP**                       | App desktop multi-terminal (Windows, macOS, Linux + WSL) com abas verticais, indicador de status ao vivo (`busy`/`idle`/`exited`), launcher de Antigravity CLI e persistência de workspace.                                                            | **Implementado**        |
-| **Fase 2 — Canvas Infinito**           | Alternância fluida entre Abas Verticais e um Canvas interativo de nós (`@xyflow/react`), onde terminais vivos são cards arrastáveis/redimensionáveis ligados por arestas visuais de comunicação.                                                       | **Implementado**        |
-| **Fase 3 — Protocolo Inter-Harnesses** | **Fofoca MCP Broker** local embutido, injeção efêmera de configuração por agente, descoberta/mensageria guiada pelas arestas, protocolo de wake-up para TUIs ociosos e novos adapters (`Claude Code` implementado; Copilot CLI, Codex CLI planejados). | **Implementado (Core)** |
+O Fofoca conduz a descoberta e a priorização de funcionalidades abertamente no [**GitHub Discussions**](https://github.com/riserrad/fofoca/discussions), em vez de manter uma lista estática dentro do repositório.
+
+- **Foco Atual (Release `v0.1`)**: Instaladores empacotados e notificações de atualização multiplataforma (Windows, macOS, Linux), observabilidade e robustez de PTY/Canvas e do MCP Broker local, além de novos adapters de harnesses de CLI (como Codex CLI).
+- **Explorando a Seguir (`Pós-v0.1`)**: Fluxos `Shell ↔ Agent` no Canvas, controles em massa de contexto e ciclo de vida, topologias/workspaces multi-projeto e cobertura adicional de harnesses (como GitHub Copilot CLI).
+- **Princípios Local-First**: O Fofoca orquestra ferramentas de CLI já instaladas na sua máquina — não pretende substituir sua IDE/editor de código, atuar como wrapper proprietário de LLM nem depender de serviços em nuvem.
+
+Acompanhe ou participe do roadmap:
+
+- [**Product Roadmap & Triage Radar (Fixado)**](https://github.com/riserrad/fofoca/discussions/categories/announcements) — panorama curado de prioridades, atualizado a cada ciclo de triagem.
+- [**Aprovadas para o Ciclo Atual (`triage:approved`)**](https://github.com/riserrad/fofoca/discussions/categories/ideas?discussions_q=category%3AIdeas+label%3Atriage%3Aapproved+is%3Aopen) · [**Backlog Futuro (`triage:deferred`)**](https://github.com/riserrad/fofoca/discussions/categories/ideas?discussions_q=category%3AIdeas+label%3Atriage%3Adeferred+is%3Aopen)
+- [**Propor ou Votar em Ideias**](https://github.com/riserrad/fofoca/discussions/categories/ideas)
 
 ---
 
