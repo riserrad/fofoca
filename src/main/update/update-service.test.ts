@@ -132,7 +132,7 @@ describe('UpdateService', () => {
       expect(service.getAvailable()).toBeNull()
     })
 
-    it('clears stored update on non-update-available outcomes', async () => {
+    it('clears stored update when a subsequent check returns up-to-date', async () => {
       const settings = createStorage()
       const notify = vi.fn()
       let shouldUpdate = true
@@ -151,9 +151,56 @@ describe('UpdateService', () => {
       expect(service.getAvailable()).not.toBeNull()
 
       shouldUpdate = false
-      await service.checkNow()
+      const result = await service.checkNow()
+      expect(result.status).toBe('up-to-date')
       expect(service.getAvailable()).toBeNull()
     })
+
+    it.each([
+      {
+        name: 'offline',
+        nextFetch: async () => {
+          throw new TypeError('network down')
+        },
+        expectedStatus: 'offline'
+      },
+      {
+        name: 'rate-limited',
+        nextFetch: async () => new Response(null, { status: 429 }),
+        expectedStatus: 'rate-limited'
+      },
+      {
+        name: 'error',
+        nextFetch: async () => new Response(null, { status: 500 }),
+        expectedStatus: 'error'
+      }
+    ])(
+      'preserves stored update when a subsequent check returns $name',
+      async ({ nextFetch, expectedStatus }) => {
+        const settings = createStorage()
+        const notify = vi.fn()
+        let failNext = false
+        const service = new UpdateService({
+          settings,
+          getCurrentVersion: () => '0.1.0',
+          notify,
+          fetchImpl: (async () =>
+            failNext
+              ? nextFetch()
+              : jsonResponse({ tag_name: 'v0.2.0' })) as unknown as typeof fetch,
+          now: () => 5000
+        })
+
+        const available = await service.checkNow()
+        expect(available.status).toBe('update-available')
+        expect(service.getAvailable()).toEqual(available)
+
+        failNext = true
+        const next = await service.checkNow()
+        expect(next.status).toBe(expectedStatus)
+        expect(service.getAvailable()).toEqual(available)
+      }
+    )
 
     it('shares a single in-flight fetch across concurrent checkNow calls', async () => {
       const settings = createStorage()

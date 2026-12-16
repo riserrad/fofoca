@@ -98,7 +98,7 @@ export class UpdateService {
       } else {
         this.available = null
       }
-    } else {
+    } else if (result.status === 'up-to-date') {
       this.available = null
     }
 
