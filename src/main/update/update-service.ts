@@ -4,6 +4,24 @@ import type { SettingsStorage } from '../storage/settings-storage'
 import { checkForUpdate, parseStableTag, UPDATE_REPO } from './update-checker'
 
 const OWN_RELEASE_URL_PREFIX = `https://github.com/${UPDATE_REPO}/releases/tag/`
+export const AUTO_CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000
+
+export function isAutoCheckDue(settings: AppSettings, now: number): boolean {
+  if (!settings.updateChecksEnabled) {
+    return false
+  }
+  if (
+    settings.rateLimitResetAt !== undefined &&
+    now < settings.rateLimitResetAt &&
+    settings.rateLimitResetAt - now <= AUTO_CHECK_INTERVAL_MS
+  ) {
+    return false
+  }
+  if (settings.lastCheckedAt === undefined || settings.lastCheckedAt > now) {
+    return true
+  }
+  return now - settings.lastCheckedAt >= AUTO_CHECK_INTERVAL_MS
+}
 
 export interface UpdateServiceDeps {
   settings: SettingsStorage
@@ -67,6 +85,14 @@ export class UpdateService {
     return this.inFlight
   }
 
+  async runAutoCheckIfDue(): Promise<UpdateCheckResult | null> {
+    const now = this.deps.now ?? Date.now
+    if (!isAutoCheckDue(this.deps.settings.load(), now())) {
+      return null
+    }
+    return this.checkNow()
+  }
+
   dismiss(version: unknown): AppSettings {
     const bare = parseStableTag(version)
     if (bare === null) {
@@ -89,7 +115,10 @@ export class UpdateService {
       fetchImpl: this.deps.fetchImpl
     })
     const now = this.deps.now ?? Date.now
-    const currentSettings = this.deps.settings.update({ lastCheckedAt: now() })
+    const currentSettings = this.deps.settings.update({
+      lastCheckedAt: now(),
+      rateLimitResetAt: result.status === 'rate-limited' ? result.resetAt : undefined
+    })
 
     if (result.status === 'update-available') {
       if (isNewerThanDismissed(result, currentSettings.dismissedVersion)) {
