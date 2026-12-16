@@ -4,6 +4,7 @@ import { useEffect } from 'react'
 import { CanvasView } from './components/Canvas/CanvasView'
 import { CloseSessionDialog } from './components/Dialogs/CloseSessionDialog'
 import { NewInstanceModal } from './components/Launcher/NewInstanceModal'
+import { SettingsDialog } from './components/Settings/SettingsDialog'
 import { VerticalTabsSidebar } from './components/Sidebar/VerticalTabsSidebar'
 import { StatusBar } from './components/StatusBar/StatusBar'
 import { TerminalPane } from './components/Terminal/TerminalPane'
@@ -19,6 +20,7 @@ export function App(): React.JSX.Element {
   const viewMode = useWorkspaceStore((s) => s.viewMode)
   const activeSessionId = useWorkspaceStore((s) => s.activeSessionId)
   const launcherOpen = useWorkspaceStore((s) => s.launcherOpen)
+  const settingsOpen = useWorkspaceStore((s) => s.settingsOpen)
   const hydrate = useWorkspaceStore((s) => s.hydrate)
   const openLauncher = useWorkspaceStore((s) => s.openLauncher)
   const requestCloseSession = useWorkspaceStore((s) => s.requestCloseSession)
@@ -90,7 +92,7 @@ export function App(): React.JSX.Element {
         return
       }
 
-      if (launcherOpen) return
+      if (launcherOpen || settingsOpen) return
 
       if (mod && !e.shiftKey && key === 'w') {
         if (viewMode === 'tabs' && activeSessionId) {
@@ -126,6 +128,7 @@ export function App(): React.JSX.Element {
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [
     launcherOpen,
+    settingsOpen,
     viewMode,
     sessions,
     activeSessionId,
@@ -203,6 +206,7 @@ export function App(): React.JSX.Element {
       <StatusBar />
       <NewInstanceModal />
       <CloseSessionDialog />
+      <SettingsDialog />
     </div>
   )
 }

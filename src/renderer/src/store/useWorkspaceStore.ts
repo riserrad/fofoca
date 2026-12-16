@@ -74,6 +74,7 @@ interface WorkspaceStoreState {
   launcherDefaultHarness: HarnessId
   launcherAddToCanvas: boolean
   launcherCanvasPosition: { x: number; y: number } | null
+  settingsOpen: boolean
   canvasFocusRequest: { sessionId: string; nonce: number } | null
   mcpAutoWake: boolean
   worktreeRootOverrides: WorktreeRootOverride[]
@@ -93,6 +94,8 @@ interface WorkspaceStoreState {
     options?: { addToCanvas?: boolean; canvasPosition?: { x: number; y: number } }
   ) => void
   closeLauncher: () => void
+  openSettings: () => void
+  closeSettings: () => void
   setActiveSession: (sessionId: string) => void
   cycleActiveSession: (direction: 1 | -1) => void
   activateSessionByIndex: (zeroBasedIndex: number) => void
@@ -205,6 +208,7 @@ export const useWorkspaceStore = create<WorkspaceStoreState>((set, get) => ({
   launcherDefaultHarness: 'antigravity',
   launcherAddToCanvas: false,
   launcherCanvasPosition: null,
+  settingsOpen: false,
   canvasFocusRequest: null,
   mcpAutoWake: true,
   worktreeRootOverrides: [],
@@ -311,6 +315,14 @@ export const useWorkspaceStore = create<WorkspaceStoreState>((set, get) => ({
       launcherAddToCanvas: false,
       launcherCanvasPosition: null
     })
+  },
+
+  openSettings: () => {
+    set({ settingsOpen: true })
+  },
+
+  closeSettings: () => {
+    set({ settingsOpen: false })
   },
 
   setActiveSession: (sessionId) => {

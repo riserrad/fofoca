@@ -1,5 +1,6 @@
 import { useT } from '@renderer/i18n'
 import { useWorkspaceStore } from '@renderer/store/useWorkspaceStore'
+import { Settings } from 'lucide-react'
 import type React from 'react'
 import { useMemo } from 'react'
 
@@ -13,6 +14,7 @@ export function StatusBar(): React.JSX.Element {
   const mcpState = useWorkspaceStore((s) => s.mcpState)
   const setLocale = useWorkspaceStore((s) => s.setLocale)
   const setMcpAutoWake = useWorkspaceStore((s) => s.setMcpAutoWake)
+  const openSettings = useWorkspaceStore((s) => s.openSettings)
 
   const counts = useMemo(() => {
     let running = 0
@@ -150,6 +152,16 @@ export function StatusBar(): React.JSX.Element {
           className="rounded border border-slate-800 bg-slate-900/80 px-1.5 py-0.5 text-[10px] font-medium text-slate-300 transition hover:border-slate-700 hover:text-white"
         >
           {locale === 'en-US' ? 'EN' : 'PT-BR'}
+        </button>
+
+        <button
+          type="button"
+          onClick={openSettings}
+          title={t('settings.open')}
+          aria-label={t('settings.open')}
+          className="rounded border border-slate-800 bg-slate-900/80 p-1 text-slate-300 transition hover:border-slate-700 hover:text-white"
+        >
+          <Settings className="h-3 w-3" />
         </button>
       </div>
     </footer>

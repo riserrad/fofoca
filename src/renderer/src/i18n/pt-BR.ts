@@ -275,5 +275,25 @@ export const ptBR: Record<TranslationKey, string> = {
   'mcp.reason.needsInput': 'aguardando resposta do usuário',
   'mcp.reason.userTyping': 'usuário digitando no prompt',
   'mcp.reason.cooldown': 'aguardando pausa na digitação',
-  'mcp.reason.sessionUnavailable': 'sessão indisponível'
+  'mcp.reason.sessionUnavailable': 'sessão indisponível',
+
+  // Configurações
+  'settings.open': 'Configurações',
+  'settings.title': 'Configurações',
+  'settings.close': 'Fechar',
+  'settings.section.updates': 'Atualizações',
+  'settings.update.autoLabel': 'Verificar atualizações automaticamente',
+  'settings.update.autoHelp':
+    'Envia uma requisição não autenticada ao GitHub (api.github.com) a partir do seu IP ao iniciar, no máximo uma vez a cada 24 horas. Nenhum outro dado é coletado.',
+  'settings.update.checkButton': 'Verificar atualizações',
+  'settings.update.checking': 'Verificando atualizações...',
+  'settings.update.upToDate': 'Você está usando a versão mais recente (v{version}).',
+  'settings.update.available': 'Atualização disponível: v{version}',
+  'settings.update.viewRelease': 'Ver lançamento',
+  'settings.update.offline': 'Não foi possível verificar atualizações sem conexão.',
+  'settings.update.rateLimited':
+    'Limite de requisições da API do GitHub atingido. Tente mais tarde.',
+  'settings.update.rateLimitedUntil':
+    'Limite de requisições da API do GitHub atingido. Tente novamente após {time}.',
+  'settings.update.error': 'Não foi possível verificar atualizações.'
 }
