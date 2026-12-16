@@ -1,9 +1,15 @@
+import type { HarnessId } from '@shared/types'
 import { FitAddon } from '@xterm/addon-fit'
 import { SearchAddon } from '@xterm/addon-search'
 import { Unicode11Addon } from '@xterm/addon-unicode11'
 import { WebLinksAddon } from '@xterm/addon-web-links'
 import { WebglAddon } from '@xterm/addon-webgl'
 import { Terminal } from '@xterm/xterm'
+import {
+  HARNESS_NEWLINE_SEQUENCE,
+  isPlainShiftEnter,
+  supportsShiftEnterNewline
+} from './terminal-keys'
 
 const TERMINAL_THEME = {
   background: '#0b0e14',
@@ -31,6 +37,7 @@ const TERMINAL_THEME = {
 
 interface ManagedTerminalInstance {
   sessionId: string
+  harnessId: HarnessId
   hostEl: HTMLDivElement
   term: Terminal
   fitAddon: FitAddon
@@ -45,6 +52,7 @@ interface ManagedTerminalInstance {
 
 export interface AttachTerminalParams {
   sessionId: string
+  harnessId: HarnessId
   hasEverStarted: boolean
   restoredMessage: string
   slotEl: HTMLElement
@@ -80,6 +88,7 @@ function isSlotVisible(slot: HTMLElement | null): slot is HTMLElement {
 
 function getOrCreateInstance(
   sessionId: string,
+  harnessId: HarnessId,
   hasEverStarted: boolean,
   restoredMessage: string
 ): ManagedTerminalInstance {
@@ -132,6 +141,7 @@ function getOrCreateInstance(
 
   const inst: ManagedTerminalInstance = {
     sessionId,
+    harnessId,
     hostEl,
     term,
     fitAddon,
@@ -160,6 +170,17 @@ function getOrCreateInstance(
   hostEl.addEventListener('mousedown', onHostMouseDown)
 
   term.attachCustomKeyEventHandler((ev) => {
+    // xterm.js sends a bare CR for Shift+Enter, which makes harness TUIs submit.
+    // Send ESC+CR (what Alt+Enter already sends) so it inserts a newline instead.
+    // Swallow keypress/keyup too: xterm's keypress path would still emit CR.
+    if (supportsShiftEnterNewline(inst.harnessId) && isPlainShiftEnter(ev)) {
+      if (ev.type === 'keydown') {
+        ev.preventDefault()
+        window.fofoca.pty.write(sessionId, HARNESS_NEWLINE_SEQUENCE)
+      }
+      return false
+    }
+
     if (ev.type !== 'keydown') return true
 
     const mod = isMac ? ev.metaKey : ev.ctrlKey
@@ -231,6 +252,7 @@ function getOrCreateInstance(
 
 export function attachTerminal({
   sessionId,
+  harnessId,
   hasEverStarted,
   restoredMessage,
   slotEl,
@@ -238,7 +260,8 @@ export function attachTerminal({
   onToggleSearch,
   onFocus
 }: AttachTerminalParams): void {
-  const inst = getOrCreateInstance(sessionId, hasEverStarted, restoredMessage)
+  const inst = getOrCreateInstance(sessionId, harnessId, hasEverStarted, restoredMessage)
+  inst.harnessId = harnessId
   inst.onToggleSearch = onToggleSearch
   inst.onFocus = onFocus
 

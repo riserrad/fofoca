@@ -38,6 +38,7 @@ export function TerminalViewport({
 
     attachTerminal({
       sessionId: session.id,
+      harnessId: session.harnessId,
       hasEverStarted: Boolean(runtime?.hasEverStarted),
       restoredMessage: t('terminal.restoredMessage', { name: session.name }),
       slotEl: slot,
