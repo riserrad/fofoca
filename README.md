@@ -17,11 +17,9 @@ A local-first desktop terminal orchestrator for Antigravity CLI, Claude Code, an
 
 </div>
 
-<!-- Uncomment once docs/assets/fofoca-demo.gif is recorded:
 <p align="center">
   <img src="./docs/assets/fofoca-demo.gif" alt="Fofoca Demo - Tabs, Git Worktree Isolation, and Canvas Agent Wiring" width="900" />
 </p>
--->
 
 ---
 

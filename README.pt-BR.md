@@ -17,11 +17,9 @@ Orquestrador desktop multi-terminal local-first para Antigravity CLI, Claude Cod
 
 </div>
 
-<!-- Descomente assim que docs/assets/fofoca-demo.gif for gravado:
 <p align="center">
   <img src="./docs/assets/fofoca-demo.gif" alt="Fofoca Demo - Abas, Isolamento por Git Worktree e Conexão de Agentes no Canvas" width="900" />
 </p>
--->
 
 ---
 
