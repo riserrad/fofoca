@@ -35,6 +35,7 @@ Follow or join the product roadmap:
 - **Cross-Platform & WSL Ready**: Uses ConPTY on Windows, POSIX PTY on macOS/Linux (with login-shell `PATH` resolution), and `wsl.exe` distro detection on Windows.
 - **High-Fidelity Terminal**: Powered by `@xterm/xterm` (TrueColor, Unicode 11, clickable links, in-terminal search, WebGL with automatic canvas fallback) and IPC output batching.
 - **Bilingual UI**: Switch between English (`en-US`, default) and Portuguese (`pt-BR`) directly from the status bar.
+- **Update Notifications**: On launch, at most once every 24 hours, Fofoca checks GitHub for a newer stable release and shows a dismissible banner linking to its Release page. It is notify-only: nothing is downloaded or installed; you install the new version yourself. Turn it off in **Settings** (gear in the status bar), where a manual **Check for updates** button is always available.
 
 ### Git Worktree Isolation: what Fofoca does and does not do
 
@@ -42,6 +43,14 @@ Follow or join the product roadmap:
 - Closing a tab or card never deletes anything. The session that created a worktree can offer to remove it (never with `--force`; a dirty worktree is left intact). Branches are never deleted.
 - Peers on the Canvas see only **committed** work of each other's branch: commit before asking for review. Fofoca never runs `git fetch` for you.
 - Details and rationale: [ADR 0003](./docs/adr/0003-git-worktree-isolation.md).
+
+### Update check: what is sent
+
+- **This is the only network request Fofoca itself makes.** The MCP Broker listens only on `127.0.0.1`; the CLIs you launch (`agy`, `claude`, ...) make their own requests.
+- **The request**: one unauthenticated `GET https://api.github.com/repos/riserrad/fofoca/releases/latest` with the headers `Accept: application/vnd.github+json`, `X-GitHub-Api-Version: 2022-11-28` and `User-Agent: Fofoca-update-check`, and a 5-second timeout.
+- **What is not sent**: your app version, any identifier, account, or usage data. The version comparison happens on your machine. GitHub sees what any HTTP request exposes: your IP address and standard request headers.
+- **When**: on launch (after the window is shown), at most once every 24 hours, and whenever you click **Check for updates** in Settings. Automatic checks fail silently (offline, rate-limited, errors); manual checks report the result.
+- **Opt-out**: uncheck **Check for updates automatically** in Settings. The choice, the last check time and a dismissed version are stored locally in `fofoca-settings.json` in the app's user-data folder. Dismissing the banner hides it until a newer version is released.
 
 ---
 

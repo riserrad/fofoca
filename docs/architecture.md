@@ -33,11 +33,15 @@ flowchart TB
         Registry["HarnessRegistry (Antigravity, Claude Code, Shell)"]
         Pty["PtyManager (node-pty + 16ms batching + ring buffer)"]
         Storage["WorkspaceStorage (atomic JSON)"]
+        Update["UpdateService (GitHub Releases check)"]
+        Settings["SettingsStorage (fofoca-settings.json)"]
         Ipc --> Probe
         Ipc --> Registry
         Ipc --> Pty
         Ipc --> Storage
+        Ipc --> Update
         Registry --> Pty
+        Update --> Settings
     end
 
     Stage <--> Api
@@ -82,3 +86,12 @@ flowchart TB
     - **Antigravity (`agy`)**: a managed global `agy` plugin (`~/.gemini/config/plugins/fofoca/`, native and WSL2) with `tools.<tool>.eager: true` and per-session `bridge-config.json` + `--settings` (read-only merge) passed via `FOFOCA_MCP_BRIDGE_CONFIG` (`wsl-stdio-bridge.js` with `ELECTRON_RUN_AS_NODE=1` and inert mode outside Fofoca).
     - **Claude Code (`claude`)**: a per-session ephemeral `claude-mcp-config.json` (Streamable HTTP on native and WSL mirrored networking, or `wsl-stdio-bridge.js` stdio bridge on WSL NAT) injected by `ClaudeCodeAdapter` (`claude-code-adapter.ts`) via `--mcp-config <path>` and `--allowedTools mcp__fofoca__*` without mutating global Claude config.
   - `WakeupCoordinator` pairs `AGY_CLI_OSC94=on` (`OSC 9;4` parsing) and `PtyManager` user-input tracking (`userInputDirty`, 3500 ms cooldown, 700 ms debounce) with a manual Wake button and `StatusBar` Auto-wake toggle.
+
+- **Update Notification & Settings (`src/main/update/`, `src/main/storage/settings-storage.ts`)**:
+  - Notify-only: nothing is downloaded or installed. This is the only network request Fofoca itself makes (the MCP Broker binds `127.0.0.1`).
+  - `update-checker.ts` (Electron-free) sends one unauthenticated `GET https://api.github.com/repos/riserrad/fofoca/releases/latest` (repository hardcoded; headers `Accept`, `X-GitHub-Api-Version`, `User-Agent: Fofoca-update-check`; no app version or identifiers) with a 5 s `AbortController` timeout, and maps the outcome to the `UpdateCheckResult` union (`up-to-date | update-available | offline | rate-limited | error`) in `src/shared/types.ts`.
+  - Trust boundary: drafts and prereleases are ignored, `tag_name` must match a strict stable-semver regex, comparison with `app.getVersion()` uses `semver`, and the API's `html_url` is never used: the Release URL is built locally. `update:open-release` accepts only this repository's `/releases/tag/` URLs and opens them through `openExternalHttpUrl`.
+  - `UpdateService` runs the automatic check after the main window is shown, only when `updateChecksEnabled` is on and at least 24 h have passed since `lastCheckedAt` (recorded on every outcome); on 403/429 it stores `X-RateLimit-Reset` as `rateLimitResetAt` and skips until then. Automatic failures are silent. The manual check (Settings) always runs, reports every outcome, and always reports an available update; concurrent checks share one in-flight request.
+  - An available update not newer than `dismissedVersion` is not pushed. Otherwise `update:available` is pushed to the renderer, where `UpdateBanner` shows it; dismissing persists `dismissedVersion`, so the banner returns only for a newer version.
+  - `SettingsStorage` persists `userData/fofoca-settings.json` (atomic write, separate from `fofoca-workspace.json`; defaults applied per key on read) with `updateChecksEnabled` (default `true`), `lastCheckedAt`, `rateLimitResetAt` and `dismissedVersion`.
+  - IPC: `settings:get`, `settings:set` (only `updateChecksEnabled` and `dismissedVersion` are accepted from the renderer), `update:check`, `update:dismiss`, `update:open-release`, `update:get-state`, and the `update:available` event. The `SettingsDialog` opens from the `StatusBar` gear; its toggle help text discloses the request.
