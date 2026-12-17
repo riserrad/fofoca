@@ -35,6 +35,7 @@ Acompanhe ou participe do roadmap:
 - **Cross-Platform & WSL**: Usa ConPTY no Windows, PTY POSIX no macOS/Linux (com resolução de `PATH` de login shell) e detecção de distros WSL via `wsl.exe` no Windows.
 - **Terminal de Alta Fidelidade**: Baseado em `@xterm/xterm` (TrueColor, Unicode 11, links clicáveis, busca interna, WebGL com fallback automático para canvas) e batching de saída IPC.
 - **Interface Bilíngue**: Alterne entre inglês (`en-US`, padrão) e português (`pt-BR`) diretamente na barra de status.
+- **Notificações de Atualização**: Ao iniciar, no máximo uma vez a cada 24 horas, o Fofoca consulta o GitHub em busca de uma release estável mais nova e mostra um banner dispensável com link para a página da Release. Ele apenas notifica: nada é baixado nem instalado; você instala a nova versão por conta própria. Desative em **Configurações** (engrenagem na barra de status), onde o botão manual **Verificar atualizações** está sempre disponível.
 
 ### Isolamento por Git Worktree: o que o Fofoca faz e não faz
 
@@ -42,6 +43,14 @@ Acompanhe ou participe do roadmap:
 - Fechar uma aba ou card nunca apaga nada. A sessão que criou um worktree pode oferecer removê-lo (nunca com `--force`; um worktree sujo permanece intacto). Branches nunca são apagadas.
 - Peers no Canvas só veem o trabalho **commitado** da branch uns dos outros: faça commit antes de pedir review. O Fofoca nunca executa `git fetch` por você.
 - Detalhes e justificativas: [ADR 0003](./docs/pt-BR/adr/0003-git-worktree-isolation.md).
+
+### Verificação de atualização: o que é enviado
+
+- **Esta é a única requisição de rede que o próprio Fofoca faz.** O MCP Broker escuta apenas em `127.0.0.1`; as CLIs que você executa (`agy`, `claude`, ...) fazem suas próprias requisições.
+- **A requisição**: um único `GET https://api.github.com/repos/riserrad/fofoca/releases/latest` não autenticado, com os headers `Accept: application/vnd.github+json`, `X-GitHub-Api-Version: 2022-11-28` e `User-Agent: Fofoca-update-check`, e timeout de 5 segundos.
+- **O que não é enviado**: a versão do app, qualquer identificador, conta ou dado de uso. A comparação de versões acontece na sua máquina. O GitHub vê o que qualquer requisição HTTP expõe: seu endereço IP e os headers padrão da requisição.
+- **Quando**: ao iniciar (depois que a janela aparece), no máximo uma vez a cada 24 horas, e sempre que você clica em **Verificar atualizações** em Configurações. Verificações automáticas falham em silêncio (offline, rate limit, erros); verificações manuais mostram o resultado.
+- **Opt-out**: desmarque **Verificar atualizações automaticamente** em Configurações. A escolha, o horário da última verificação e a versão dispensada ficam salvos localmente em `fofoca-settings.json`, na pasta de dados do usuário do app. Dispensar o banner o esconde até que uma versão mais nova seja lançada.
 
 ---
 

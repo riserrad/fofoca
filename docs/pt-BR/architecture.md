@@ -33,11 +33,15 @@ flowchart TB
         Registry["HarnessRegistry (Antigravity, Claude Code, Shell)"]
         Pty["PtyManager (node-pty + batching 16ms + ring buffer)"]
         Storage["WorkspaceStorage (JSON atômico)"]
+        Update["UpdateService (verificação de Releases no GitHub)"]
+        Settings["SettingsStorage (fofoca-settings.json)"]
         Ipc --> Probe
         Ipc --> Registry
         Ipc --> Pty
         Ipc --> Storage
+        Ipc --> Update
         Registry --> Pty
+        Update --> Settings
     end
 
     Stage <--> Api
@@ -82,3 +86,12 @@ flowchart TB
     - **Antigravity (`agy`)**: um plugin global gerenciado do `agy` (`~/.gemini/config/plugins/fofoca/`, nativo e WSL2) com `tools.<tool>.eager: true` e arquivos por sessão `bridge-config.json` + `--settings` (merge _read-only_) via `FOFOCA_MCP_BRIDGE_CONFIG` (`wsl-stdio-bridge.js` com `ELECTRON_RUN_AS_NODE=1` e modo inerte fora do Fofoca).
     - **Claude Code (`claude`)**: um arquivo efêmero por sessão `claude-mcp-config.json` (Streamable HTTP em alvos nativos e WSL com rede `mirrored`, ou ponte stdio `wsl-stdio-bridge.js` em WSL NAT) injetado pelo `ClaudeCodeAdapter` (`claude-code-adapter.ts`) via `--mcp-config <path>` e `--allowedTools mcp__fofoca__*` sem alterar a configuração global do Claude.
   - `WakeupCoordinator` combina `AGY_CLI_OSC94=on` (parsing `OSC 9;4`) e rastreamento de digitação no `PtyManager` (`userInputDirty`, cooldown de 3500 ms, debounce de 700 ms) com botão manual "Acordar" e toggle Auto-wake na `StatusBar`.
+
+- **Notificação de Atualização e Configurações (`src/main/update/`, `src/main/storage/settings-storage.ts`)**:
+  - Apenas notifica: nada é baixado nem instalado. Esta é a única requisição de rede que o próprio Fofoca faz (o MCP Broker escuta em `127.0.0.1`).
+  - `update-checker.ts` (sem dependência de Electron) envia um único `GET https://api.github.com/repos/riserrad/fofoca/releases/latest` não autenticado (repositório fixo no código; headers `Accept`, `X-GitHub-Api-Version`, `User-Agent: Fofoca-update-check`; sem versão do app nem identificadores) com timeout de 5 s via `AbortController`, e mapeia o resultado para a union `UpdateCheckResult` (`up-to-date | update-available | offline | rate-limited | error`) em `src/shared/types.ts`.
+  - Fronteira de confiança: drafts e prereleases são ignorados, `tag_name` precisa casar com uma regex estrita de semver estável, a comparação com `app.getVersion()` usa `semver`, e o `html_url` da API nunca é usado: a URL da Release é montada localmente. `update:open-release` só aceita URLs `/releases/tag/` deste repositório e as abre via `openExternalHttpUrl`.
+  - `UpdateService` executa a verificação automática depois que a janela principal aparece, apenas quando `updateChecksEnabled` está ativo e já se passaram 24 h desde `lastCheckedAt` (registrado em qualquer resultado); em 403/429 guarda `X-RateLimit-Reset` como `rateLimitResetAt` e pula até lá. Falhas automáticas são silenciosas. A verificação manual (Configurações) sempre roda, mostra qualquer resultado e sempre informa uma atualização disponível; verificações simultâneas compartilham uma única requisição em andamento.
+  - Uma atualização disponível que não seja mais nova que `dismissedVersion` não é enviada. Caso contrário, o evento `update:available` é enviado ao renderer, onde o `UpdateBanner` a exibe; dispensar persiste `dismissedVersion`, então o banner só volta para uma versão mais nova.
+  - `SettingsStorage` persiste `userData/fofoca-settings.json` (escrita atômica, separado do `fofoca-workspace.json`; defaults aplicados por chave na leitura) com `updateChecksEnabled` (padrão `true`), `lastCheckedAt`, `rateLimitResetAt` e `dismissedVersion`.
+  - IPC: `settings:get`, `settings:set` (o renderer só pode alterar `updateChecksEnabled` e `dismissedVersion`), `update:check`, `update:dismiss`, `update:open-release`, `update:get-state` e o evento `update:available`. O `SettingsDialog` abre pela engrenagem da `StatusBar`; o texto de ajuda do toggle informa a requisição.
