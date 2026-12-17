@@ -4,9 +4,9 @@
 
 # Fofoca
 
-**Get the best out of every AI coding CLI by letting different harnesses work - and talk - side by side.**
+**Get the best out of every AI coding CLI by letting them work - and talk - side by side.**
 
-A local-first desktop terminal orchestrator for Antigravity CLI, Claude Code, and native/WSL shells.
+A local-first desktop terminal orchestrator for Antigravity CLI, Claude Code, and your regular shells (including WSL on Windows).
 
 [![CI](https://github.com/riserrad/fofoca/actions/workflows/ci.yml/badge.svg)](https://github.com/riserrad/fofoca/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
@@ -29,7 +29,7 @@ A local-first desktop terminal orchestrator for Antigravity CLI, Claude Code, an
 
 _Fofoca_ is Brazilian Portuguese for **gossip** - passing information along by word of mouth. In the app, your AI agents do the same: they pass context directly across terminals on their own, so you don't have to copy and paste back and forth.
 
-In agentic coding, **the harness makes all the difference**. Different CLI harnesses excel at different tasks - architecture, deep refactoring, verification, or shell workflows - yet running them concurrently usually leads to lost TUI tabs and `.git/index.lock` collisions. Fofoca lets you combine heterogeneous harnesses and extract the full potential of each one.
+When coding with AI agents, **the harness - the CLI tool wrapped around the model - makes all the difference**. Different CLIs excel at different tasks - architecture, deep refactoring, verification, or shell workflows - yet running them in parallel usually turns into a mess of terminal tabs and agents stepping on each other's files and Git state. Fofoca lets you run different CLIs together and get the best out of each one.
 
 ```mermaid
 flowchart LR
@@ -39,22 +39,22 @@ flowchart LR
     subgraph WT2["Git Worktree: feat/impl"]
         B["Antigravity CLI"]
     end
-    M["Local MCP Broker (127.0.0.1)"]
+    M["Fofoca message hub (runs locally)"]
 
-    A <-->|"1. Visual Canvas Wire"| B
-    A <-->|"2. MCP (fofoca_*)"| M
-    B <-->|"2. MCP (fofoca_*)"| M
+    A <-->|"1. You draw a wire"| B
+    A <-->|"2. Send / read messages"| M
+    B <-->|"2. Send / read messages"| M
 ```
 
 ---
 
 ## Highlights
 
-- **Tabs & Infinite Canvas, Zero State Loss** - Switch between persistent Vertical Tabs and a spatial Canvas of live, resizable terminal cards without resetting running TUIs or scrollback.
-- **Visual Agent Wiring & Auto-Wake** - Draw unidirectional (`A → B`) or bidirectional (`A ↔ B`) wires on the Canvas so connected harnesses discover peers and exchange MCP messages locally, waking idle agents when a message arrives.
-- **One-Toggle Git Worktree Isolation** - Launch each agent on its own branch and worktree folder from the launcher so parallel sessions never collide on files or `.git/index.lock` ([ADR 0003](./docs/adr/0003-git-worktree-isolation.md)).
-- **First-Class CLI Launchers** - Dedicated launchers for **Antigravity CLI** (`agy`) and **Claude Code** (`claude`), plus native/WSL shells; Claude receives an ephemeral per-session `--mcp-config` and `agy` uses a Fofoca-managed plugin, never editing your own CLI settings files.
-- **Cross-Platform, WSL & Bilingual** - Native ConPTY and `wsl.exe` distro integration on Windows, POSIX PTY on macOS and Linux, with instant `en-US` / `pt-BR` UI switching.
+- **Tabs & Infinite Canvas, nothing resets** - Switch between vertical tabs and a canvas of live, resizable terminal cards without restarting what's running or losing terminal history.
+- **Visual Agent Wiring & Auto-Wake** - Draw one-way (`A → B`) or two-way (`A ↔ B`) wires on the Canvas so connected agents can see and message each other through MCP (the standard protocol AI CLIs use to call tools), waking idle agents when a message arrives.
+- **One-Toggle Git Worktree Isolation** - Launch each agent on its own branch and Git worktree (a separate checkout of the same repo) from the launcher so parallel agents never overwrite each other's work ([design notes](./docs/adr/0003-git-worktree-isolation.md)).
+- **Built-in CLI Launchers** - Dedicated launchers for **Antigravity CLI** (`agy`) and **Claude Code** (`claude`), plus regular and WSL shells; Fofoca connects them automatically (a temporary config for Claude Code, a Fofoca-owned plugin for `agy`) and never edits your own CLI settings.
+- **Windows, macOS, Linux & WSL** - Runs natively on all three, detects your WSL distros automatically, and switches the UI between English and Portuguese (Brazil) instantly.
 
 ---
 
@@ -66,21 +66,21 @@ flowchart LR
 git clone https://github.com/riserrad/fofoca.git
 cd fofoca
 npm install
-npm run rebuild-pty
+npm run rebuild-pty # compile the terminal library for Electron
 npm run dev
 ```
 
 ### Prerequisites
 
 - **Node.js LTS** (`>= 20.0.0`)
-- **Native C++ build tools** (to compile `node-pty` for Electron):
+- **Native C++ build tools** (to compile `node-pty`, the terminal library, for Electron):
   - **Windows**: Visual Studio 2022 Build Tools (_Desktop development with C++_ + _Spectre-mitigated libraries_)
   - **macOS**: Xcode Command Line Tools (`xcode-select --install`)
   - **Linux**: `python3`, `make`, `g++`
-- **AI CLI Harnesses (optional)**: Install **Antigravity CLI** (`agy`) and/or **Claude Code** (`claude`) natively or inside WSL for automatic detection and Canvas MCP integration.
+- **AI coding CLIs (optional)**: Install **Antigravity CLI** (`agy`) and/or **Claude Code** (`claude`), on your OS or inside WSL; Fofoca detects them and connects them on the Canvas.
 
 <details>
-<summary><strong>Platform build notes & verification commands</strong></summary>
+<summary><strong>Troubleshooting & contributor commands</strong></summary>
 
 <br />
 
@@ -110,7 +110,7 @@ npm run check       # Full verification gate (lint + typecheck + test + build)
 | `Ctrl+W` · `Cmd+W`                   | Close active tab           |
 | `Ctrl+Shift+F` · `Cmd+Shift+F`       | Toggle terminal search bar |
 | `Ctrl+Shift+C` / `V` · `Cmd+C` / `V` | Copy / Paste in terminal   |
-| `Shift+Enter`                        | New line in harness prompt |
+| `Shift+Enter`                        | New line in agent prompt   |
 
 </details>
 
@@ -118,19 +118,19 @@ npm run check       # Full verification gate (lint + typecheck + test + build)
 
 ## Local-First & Privacy
 
-- **Bring your own CLIs** - Fofoca is not an IDE replacement, proprietary LLM wrapper, or cloud service. It orchestrates the CLI tools already installed on your machine with zero user accounts or hosted backends.
-- **Non-destructive Git by design** - Worktree isolation only runs `git worktree add`: it does not install dependencies or copy `.env` files, never deletes branches, and never force-removes dirty worktrees. Closing a tab or card never deletes files, and peers see only committed work - commit before asking for review ([ADR 0003](./docs/adr/0003-git-worktree-isolation.md)).
-- **Transparent network footprint** - The MCP Broker binds strictly to `127.0.0.1` (the CLIs you launch, such as `agy` or `claude`, make their own network requests). The **only** outbound request Fofoca itself makes is an opt-out, notify-only GitHub Releases check (at most once every 24h on launch) that sends no app version, identifiers, or usage data - GitHub sees your IP like any standard HTTP request. Disable it anytime in **Settings** ([details](./docs/architecture.md#key-subsystems)).
+- **Bring your own CLIs** - Fofoca is not an IDE replacement, proprietary LLM wrapper, or cloud service. It runs the CLI tools already installed on your machine with zero user accounts or hosted backends.
+- **Non-destructive Git by design** - Worktree isolation only runs `git worktree add`: it does not install dependencies or copy `.env` files, never deletes branches, and never force-removes worktrees with uncommitted changes. Closing a tab or card never deletes files, and connected agents only see each other's committed work - commit before asking for a review ([design notes](./docs/adr/0003-git-worktree-isolation.md)).
+- **Transparent network footprint** - Fofoca's message hub only accepts connections from your own machine (`127.0.0.1`); the CLIs you launch, such as `agy` or `claude`, make their own network requests. The **only** outbound request Fofoca itself makes is an update check on GitHub Releases (at most once every 24 hours on launch; you can turn it off, and it only notifies, never downloads). It sends no app version, identifiers, or usage data - GitHub sees your IP like any standard HTTP request. Disable it anytime in **Settings** ([details](./docs/architecture.md#key-subsystems)).
 
 ---
 
 ## Roadmap & Documentation
 
-Feature discovery and triage happen openly in [**GitHub Discussions**](https://github.com/riserrad/fofoca/discussions):
+Ideas are proposed, discussed, and prioritized openly in [**GitHub Discussions**](https://github.com/riserrad/fofoca/discussions):
 
-- **Roadmap & Ideas**: [Product Roadmap & Triage Radar (`v0.1` & beyond)](https://github.com/riserrad/fofoca/discussions/95) · [Propose or Vote on Ideas](https://github.com/riserrad/fofoca/discussions/categories/ideas)
-- **Architecture & ADRs**: [Architecture Overview](./docs/architecture.md) · [ADR 0001 (Stack)](./docs/adr/0001-electron-node-pty-stack.md) · [ADR 0002 (Canvas & MCP)](./docs/adr/0002-canvas-and-mcp-communication.md) · [ADR 0003 (Git Worktrees)](./docs/adr/0003-git-worktree-isolation.md)
-- **Contributing & Governance**: [Contributing Guide](./CONTRIBUTING.md) · [Agentic Development](./docs/agentic-development.md) · [AGENTS.md](./AGENTS.md) · [Security Policy](./SECURITY.md) · [Code of Conduct](./CODE_OF_CONDUCT.md)
+- **Roadmap & Ideas**: [Product roadmap (`v0.1` and beyond)](https://github.com/riserrad/fofoca/discussions/95) · [Propose or vote on ideas](https://github.com/riserrad/fofoca/discussions/categories/ideas)
+- **Architecture & design decisions (ADRs)**: [Architecture Overview](./docs/architecture.md) · [ADR 0001 (Stack)](./docs/adr/0001-electron-node-pty-stack.md) · [ADR 0002 (Canvas & MCP)](./docs/adr/0002-canvas-and-mcp-communication.md) · [ADR 0003 (Git Worktrees)](./docs/adr/0003-git-worktree-isolation.md)
+- **Contributing & Governance**: [Contributing Guide](./CONTRIBUTING.md) · [Developing Fofoca with AI agents](./docs/agentic-development.md) · [AGENTS.md](./AGENTS.md) · [Security Policy](./SECURITY.md) · [Code of Conduct](./CODE_OF_CONDUCT.md)
 
 ## License
 
