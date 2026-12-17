@@ -1,82 +1,91 @@
-[English](./README.md) | **Português (Brasil)**
+<div align="center">
+
+[English](./README.md) · **Português (Brasil)**
 
 # Fofoca
 
-**Fofoca** é um aplicativo desktop multi-terminal cross-platform projetado para executar e orquestrar múltiplas instâncias de harnesses de IA em CLI (Antigravity CLI, Claude Code, Copilot CLI e outros) lado a lado.
+**Extraia o máximo de cada CLI de IA colocando diferentes harnesses para trabalhar - e conversar - lado a lado.**
 
-> **Status**: Pré-lançamento (`v0.1` em andamento) — alterne entre Abas Verticais persistentes e um Canvas interativo de nós com cards de terminal vivos, conexões unidirecionais/bidirecionais entre agentes, MCP Broker local embutido com wake-up de TUIs ociosos, launchers de primeira classe para Antigravity (`agy`) e Claude Code (`claude`), isolamento por Git worktree, suporte a WSL e interface bilíngue (`en-US` / `pt-BR`).
+Orquestrador desktop multi-terminal local-first para Antigravity CLI, Claude Code e shells nativos/WSL.
 
----
+[![CI](https://github.com/riserrad/fofoca/actions/workflows/ci.yml/badge.svg)](https://github.com/riserrad/fofoca/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
+[![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux%20%7C%20WSL-informational)](#pré-requisitos)
+[![Status](https://img.shields.io/badge/status-v0.1%20pre--release-orange)](https://github.com/riserrad/fofoca/discussions/95)
 
-## Roadmap e Ideias
+[Por que o Fofoca?](#por-que-o-fofoca) · [Destaques](#destaques) · [Primeiros Passos](#primeiros-passos) · [Arquitetura](./docs/pt-BR/architecture.md) · [Roadmap](https://github.com/riserrad/fofoca/discussions/95) · [Contribuindo](./CONTRIBUTING.pt-BR.md)
 
-O Fofoca conduz a descoberta e a priorização de funcionalidades abertamente no [**GitHub Discussions**](https://github.com/riserrad/fofoca/discussions), em vez de manter uma lista estática dentro do repositório.
+</div>
 
-- **Foco Atual (Release `v0.1`)**: Instaladores empacotados e notificações de atualização multiplataforma (Windows, macOS, Linux), observabilidade e robustez de PTY/Canvas e do MCP Broker local, além de novos adapters de harnesses de CLI (como Codex CLI).
-- **Explorando a Seguir (`Pós-v0.1`)**: Fluxos `Shell ↔ Agent` no Canvas, controles em massa de contexto e ciclo de vida, topologias/workspaces multi-projeto e cobertura adicional de harnesses (como GitHub Copilot CLI).
-- **Princípios Local-First**: O Fofoca orquestra ferramentas de CLI já instaladas na sua máquina — não pretende substituir sua IDE/editor de código, atuar como wrapper proprietário de LLM nem depender de serviços em nuvem.
-
-Acompanhe ou participe do roadmap:
-
-- [**Product Roadmap & Triage Radar (Fixado)**](https://github.com/riserrad/fofoca/discussions/95) — panorama curado de prioridades, atualizado a cada ciclo de triagem.
-- [**Aprovadas para o Ciclo Atual (`triage:approved`)**](https://github.com/riserrad/fofoca/discussions/categories/ideas?discussions_q=category%3AIdeas+label%3Atriage%3Aapproved+is%3Aopen) · [**Backlog Futuro (`triage:deferred`)**](https://github.com/riserrad/fofoca/discussions/categories/ideas?discussions_q=category%3AIdeas+label%3Atriage%3Adeferred+is%3Aopen)
-- [**Propor ou Votar em Ideias**](https://github.com/riserrad/fofoca/discussions/categories/ideas)
-
----
-
-## Funcionalidades Principais
-
-- **Abas Verticais Persistentes**: Execute múltiplas instâncias do Antigravity CLI (`agy`), Claude Code CLI (`claude`) e terminais nativos/WSL lado a lado; alterne entre abas sem perder o estado da TUI nem o histórico.
-- **Canvas Interativo (`@xyflow/react`)**: Adicione instâncias existentes (pelo seletor ou arrastando da barra lateral) ou crie novas direto no Canvas, redimensione/recolha cards com terminais totalmente interativos e conecte instâncias com fios unidirecionais (`A → B`) ou bidirecionais (`A ↔ B`).
-- **Launcher Dedicado para Antigravity**: Detecta automaticamente o binário `agy` e os modelos via `agy models`, expõe `--mode`, `--effort`, `--prompt-interactive`, `--add-dir`, `--continue`, `--sandbox`, `--dangerously-skip-permissions` e exibe um preview do comando em tempo real.
-- **Launcher de Primeira Classe para Claude Code**: Detecta automaticamente o binário `claude` (nativo ou WSL), expõe `--model`, `--permission-mode`, `--effort`, `--add-dir`, `--continue`, `--dangerously-skip-permissions`, prompt inicial e integra cada sessão automaticamente ao MCP Broker local via `--mcp-config` e `--allowedTools` efêmeros sem alterar a configuração global.
-- **Isolamento por Git Worktree**: no launcher, ative "Isolar em Git Worktree" para dar a cada agente sua própria branch e pasta (`<repo>-worktrees/<slug>`), de modo que agentes concorrentes nunca dividam a árvore de trabalho nem o `.git/index.lock`. O nó aparece imediatamente enquanto o worktree é preparado (progresso, cancelar, tentar de novo), avisa quando outra sessão já usa o mesmo repositório e mostra a branch ativa nas abas e cards.
-- **MCP Broker Local e Wake-up de TUIs**: Agentes conectados por arestas no Canvas (`agy` e `claude`) descobrem pares e trocam mensagens localmente (`fofoca_list_peers`, `fofoca_send_message`, `fofoca_read_inbox`) com wake-up automático de TUIs ociosos.
-- **Cross-Platform & WSL**: Usa ConPTY no Windows, PTY POSIX no macOS/Linux (com resolução de `PATH` de login shell) e detecção de distros WSL via `wsl.exe` no Windows.
-- **Terminal de Alta Fidelidade**: Baseado em `@xterm/xterm` (TrueColor, Unicode 11, links clicáveis, busca interna, WebGL com fallback automático para canvas) e batching de saída IPC.
-- **Interface Bilíngue**: Alterne entre inglês (`en-US`, padrão) e português (`pt-BR`) diretamente na barra de status.
-- **Notificações de Atualização**: Ao iniciar, no máximo uma vez a cada 24 horas, o Fofoca consulta o GitHub em busca de uma release estável mais nova e mostra um banner dispensável com link para a página da Release. Ele apenas notifica: nada é baixado nem instalado; você instala a nova versão por conta própria. Desative em **Configurações** (engrenagem na barra de status), onde o botão manual **Verificar atualizações** está sempre disponível.
-
-### Isolamento por Git Worktree: o que o Fofoca faz e não faz
-
-- **"Pronto" = um terminal aberto no novo worktree.** O Fofoca só executa `git worktree add` (preparar um worktree em um monorepo grande pode levar minutos). Ele **não** instala dependências, copia arquivos `.env` nem executa hooks de setup: o Fofoca não conhece a stack do seu repositório, então rode o install no novo terminal ou peça ao agente.
-- Fechar uma aba ou card nunca apaga nada. A sessão que criou um worktree pode oferecer removê-lo (nunca com `--force`; um worktree sujo permanece intacto). Branches nunca são apagadas.
-- Peers no Canvas só veem o trabalho **commitado** da branch uns dos outros: faça commit antes de pedir review. O Fofoca nunca executa `git fetch` por você.
-- Detalhes e justificativas: [ADR 0003](./docs/pt-BR/adr/0003-git-worktree-isolation.md).
-
-### Verificação de atualização: o que é enviado
-
-- **Esta é a única requisição de rede que o próprio Fofoca faz.** O MCP Broker escuta apenas em `127.0.0.1`; as CLIs que você executa (`agy`, `claude`, ...) fazem suas próprias requisições.
-- **A requisição**: um único `GET https://api.github.com/repos/riserrad/fofoca/releases/latest` não autenticado, com os headers `Accept: application/vnd.github+json`, `X-GitHub-Api-Version: 2022-11-28` e `User-Agent: Fofoca-update-check`, e timeout de 5 segundos.
-- **O que não é enviado**: a versão do app, qualquer identificador, conta ou dado de uso. A comparação de versões acontece na sua máquina. O GitHub vê o que qualquer requisição HTTP expõe: seu endereço IP e os headers padrão da requisição.
-- **Quando**: ao iniciar (depois que a janela aparece), no máximo uma vez a cada 24 horas, e sempre que você clica em **Verificar atualizações** em Configurações. Verificações automáticas falham em silêncio (offline, rate limit, erros); verificações manuais mostram o resultado.
-- **Opt-out**: desmarque **Verificar atualizações automaticamente** em Configurações. A escolha, o horário da última verificação e a versão dispensada ficam salvos localmente em `fofoca-settings.json`, na pasta de dados do usuário do app. Dispensar o banner o esconde até que uma versão mais nova seja lançada.
+<!-- Descomente assim que docs/assets/fofoca-demo.gif for gravado:
+<p align="center">
+  <img src="./docs/assets/fofoca-demo.gif" alt="Fofoca Demo - Abas, Isolamento por Git Worktree e Conexão de Agentes no Canvas" width="900" />
+</p>
+-->
 
 ---
 
-## Pré-requisitos
+## Por que o Fofoca?
 
-- **Node.js LTS** (`>= 20.0.0`)
-- **Windows**: Visual Studio 2022 Build Tools com o workload **Desenvolvimento para desktop com C++** e **bibliotecas com mitigação de Spectre** (necessário para compilar o `node-pty` para o ABI do Electron).
-- **macOS**: Xcode Command Line Tools (`xcode-select --install`).
-- **Linux**: `python3`, `make`, `g++` (para `node-pty`).
-- **Harnesses de IA em CLI (opcional)**: Instale o **Antigravity CLI** (`agy`) e/ou o **Claude Code CLI** (`claude`) localmente ou em uma distro WSL no Windows para detecção automática e integração com o MCP Broker.
+**Fofoca** (em inglês, _gossip_) é passar informação de boca em boca. No app, seus agentes de IA fazem o mesmo: repassam contexto entre terminais por conta própria, sem você precisar copiar e colar de um lado para o outro.
+
+No desenvolvimento agêntico, **o harness faz toda a diferença**. Diferentes harnesses de CLI têm potenciais distintos - arquitetura, refatoração profunda, verificação ou automação em shell - mas executá-los em paralelo normalmente gera abas TUI perdidas e colisões de `.git/index.lock`. O Fofoca permite combinar diferentes harnesses e extrair o máximo potencial de cada um.
+
+```mermaid
+flowchart LR
+    subgraph WT1["Git Worktree: feat/plan"]
+        A["Claude Code"]
+    end
+    subgraph WT2["Git Worktree: feat/impl"]
+        B["Antigravity CLI"]
+    end
+    M["MCP Broker Local (127.0.0.1)"]
+
+    A <-->|"1. Conexão Visual no Canvas"| B
+    A <-->|"2. MCP (fofoca_*)"| M
+    B <-->|"2. MCP (fofoca_*)"| M
+```
+
+---
+
+## Destaques
+
+- **Abas e Canvas Infinito, Zero Perda de Estado** - Alterne entre Abas Verticais persistentes e um Canvas espacial de cards de terminal vivos e redimensionáveis sem reiniciar TUIs em execução nem perder o histórico.
+- **Conexão Visual entre Agentes e Auto-Wake** - Desenhe conexões unidirecionais (`A → B`) ou bidirecionais (`A ↔ B`) no Canvas para que os harnesses conectados descubram pares e troquem mensagens MCP localmente, acordando agentes ociosos quando uma mensagem chega.
+- **Isolamento por Git Worktree com Um Clique** - Inicie cada agente em sua própria branch e pasta de worktree direto pelo launcher para que sessões paralelas nunca disputem arquivos ou o `.git/index.lock` ([ADR 0003](./docs/pt-BR/adr/0003-git-worktree-isolation.md)).
+- **Launchers de Primeira Classe para CLIs** - Launchers dedicados para **Antigravity CLI** (`agy`) e **Claude Code** (`claude`), além de shells nativos/WSL; o Claude recebe `--mcp-config` efêmero por sessão e o `agy` usa um plugin gerenciado pelo Fofoca, sem editar seus próprios arquivos de configuração das CLIs.
+- **Multiplataforma, WSL e Bilíngue** - ConPTY nativo e integração com distros `wsl.exe` no Windows, PTY POSIX no macOS e Linux, com troca instantânea de idioma (`en-US` / `pt-BR`) na barra de status.
 
 ---
 
 ## Primeiros Passos
 
+> Instaladores pré-compilados para Windows, macOS e Linux estão previstos para a release [`v0.1`](https://github.com/riserrad/fofoca/discussions/95). Para executar a partir do código-fonte (requer **Node.js ≥ 20** e ferramentas de build C++ - veja [Pré-requisitos](#pré-requisitos)):
+
 ```bash
+git clone https://github.com/riserrad/fofoca.git
+cd fofoca
 npm install
 npm run rebuild-pty
 npm run dev
 ```
 
-> **Nota para Windows PowerShell**: Se a política de execução do PowerShell bloquear `npm.ps1`, execute com `npm.cmd` e `npx.cmd` (por exemplo, `npm.cmd run dev`).
->
-> **Nota para macOS / Node 24+ e `ignore-scripts`**: `npm run rebuild-pty` e `npm run dev` executam automaticamente `npm run ensure-runtime` para verificar/baixar o binário do Electron (mesmo quando o `.npmrc` define `ignore-scripts=true` ou uma instalação anterior não extraiu o `electron`) e ajustar as permissões do `spawn-helper` do `node-pty` no macOS.
+### Pré-requisitos
 
-### Comandos de Verificação
+- **Node.js LTS** (`>= 20.0.0`)
+- **Ferramentas nativas de compilação C++** (para compilar o `node-pty` para o Electron):
+  - **Windows**: Visual Studio 2022 Build Tools (_Desenvolvimento para desktop com C++_ + _bibliotecas com mitigação de Spectre_)
+  - **macOS**: Xcode Command Line Tools (`xcode-select --install`)
+  - **Linux**: `python3`, `make`, `g++`
+- **Harnesses de IA em CLI (opcional)**: Instale o **Antigravity CLI** (`agy`) e/ou o **Claude Code** (`claude`) nativamente ou em uma distro WSL para detecção automática e integração via MCP no Canvas.
+
+<details>
+<summary><strong>Notas de build por plataforma e comandos de verificação</strong></summary>
+
+<br />
+
+- **Windows PowerShell**: Se a política de execução bloquear `npm.ps1`, utilize `npm.cmd` e `npx.cmd` (ex.: `npm.cmd run dev`).
+- **macOS / Node 24+ e `ignore-scripts`**: `npm run rebuild-pty` e `npm run dev` executam automaticamente `npm run ensure-runtime` para verificar/baixar o binário do Electron e ajustar as permissões do `spawn-helper` do `node-pty` no macOS.
 
 ```bash
 npm run lint        # Verificação de lint e formatação com Biome
@@ -86,28 +95,42 @@ npm run build       # Build de produção via electron-vite
 npm run check       # Gate completo (lint + typecheck + test + build)
 ```
 
----
+</details>
 
-## Atalhos de Teclado
+<details>
+<summary><strong>Atalhos de Teclado</strong></summary>
+
+<br />
 
 | Atalho (`Win/Linux` · `macOS`)       | Ação                             |
 | :----------------------------------- | :------------------------------- |
 | `Ctrl+N` · `Cmd+N`                   | Abrir launcher de Nova Instância |
-| `Ctrl+1..9` · `Cmd+1..9`             | Alternar para a aba 1–9          |
+| `Ctrl+1..9` · `Cmd+1..9`             | Alternar para a aba 1-9          |
 | `Ctrl+Tab` / `Ctrl+Shift+Tab`        | Navegar entre abas               |
 | `Ctrl+W` · `Cmd+W`                   | Fechar aba ativa                 |
 | `Ctrl+Shift+F` · `Cmd+Shift+F`       | Abrir/fechar busca no terminal   |
 | `Ctrl+Shift+C` / `V` · `Cmd+C` / `V` | Copiar / Colar no terminal       |
 | `Shift+Enter`                        | Nova linha no prompt do harness  |
 
+</details>
+
 ---
 
-## Documentação
+## Local-First e Privacidade
 
-- [Visão Geral da Arquitetura](./docs/pt-BR/architecture.md)
-- [Guia de Desenvolvimento Agêntico](./docs/pt-BR/agentic-development.md) & [AGENTS.md](./AGENTS.md)
-- [ADRs (Registros de Decisão Arquitetural)](./docs/pt-BR/adr/0001-electron-node-pty-stack.md) · [Canvas e MCP](./docs/pt-BR/adr/0002-canvas-and-mcp-communication.md) · [Isolamento por Git worktree](./docs/pt-BR/adr/0003-git-worktree-isolation.md)
-- [Guia de Contribuição](./CONTRIBUTING.pt-BR.md) · [Política de Segurança](./SECURITY.md) · [Código de Conduta](./CODE_OF_CONDUCT.md)
+- **Use suas próprias CLIs** - O Fofoca não substitui sua IDE, não é um wrapper proprietário de LLM nem um serviço em nuvem. Ele orquestra as ferramentas de CLI já instaladas na sua máquina sem contas de usuário nem backends hospedados.
+- **Git não destrutivo por design** - O isolamento por worktree executa apenas `git worktree add`: não instala dependências nem copia arquivos `.env`, nunca apaga branches e nunca remove worktrees sujos à força. Fechar uma aba ou card nunca exclui arquivos, e os pares no Canvas veem apenas trabalho commitado - faça commit antes de pedir review ([ADR 0003](./docs/pt-BR/adr/0003-git-worktree-isolation.md)).
+- **Transparência total de rede** - O MCP Broker escuta exclusivamente em `127.0.0.1` (as CLIs que você inicia, como `agy` ou `claude`, fazem suas próprias requisições de rede). A **única** requisição externa feita pelo próprio Fofoca é uma verificação opt-out de novas versões no GitHub Releases (apenas notificação, no máximo uma vez a cada 24h ao iniciar), sem enviar versão do app, identificadores ou dados de uso - o GitHub vê apenas seu IP como em qualquer requisição HTTP padrão. Desative quando quiser em **Configurações** ([detalhes](./docs/pt-BR/architecture.md#subsistemas-principais)).
+
+---
+
+## Roadmap e Documentação
+
+A descoberta e a triagem de funcionalidades acontecem abertamente no [**GitHub Discussions**](https://github.com/riserrad/fofoca/discussions):
+
+- **Roadmap e Ideias**: [Product Roadmap & Triage Radar (`v0.1` e além)](https://github.com/riserrad/fofoca/discussions/95) · [Propor ou Votar em Ideias](https://github.com/riserrad/fofoca/discussions/categories/ideas)
+- **Arquitetura e ADRs**: [Visão Geral da Arquitetura](./docs/pt-BR/architecture.md) · [ADR 0001 (Stack)](./docs/pt-BR/adr/0001-electron-node-pty-stack.md) · [ADR 0002 (Canvas e MCP)](./docs/pt-BR/adr/0002-canvas-and-mcp-communication.md) · [ADR 0003 (Git Worktrees)](./docs/pt-BR/adr/0003-git-worktree-isolation.md)
+- **Contribuição e Governança**: [Guia de Contribuição](./CONTRIBUTING.pt-BR.md) · [Desenvolvimento Agêntico](./docs/pt-BR/agentic-development.md) · [AGENTS.md](./AGENTS.md) · [Política de Segurança](./SECURITY.md) · [Código de Conduta](./CODE_OF_CONDUCT.md)
 
 ## Licença
 
