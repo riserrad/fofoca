@@ -6,7 +6,7 @@
 
 - **One-liner:** A cross-platform, local-first multi-terminal orchestrator (Vertical Tabs + Interactive Infinite Canvas) built to run, monitor, and visually wire multiple AI CLI harnesses (Antigravity CLI, Claude Code, Codex CLI, GitHub Copilot CLI, and native/WSL shells) so they can work and communicate side by side.
 - **Primary Target User:** Software engineers running parallel agentic workflows (across multiple git worktrees, repositories, or concurrent CLI sessions) who struggle with context switching, visual clutter, and manual copy-pasting between agents in traditional tabbed terminals.
-- **Core Problem:** Managing state, spatial visibility, and inter-agent coordination across concurrent AI CLI sessions without losing running TUI context or mutating global CLI configurations.
+- **Core Problem:** Managing state, spatial visibility, and inter-agent coordination across concurrent AI CLI sessions without losing running TUI context or editing the user's own CLI settings files.
 - **Core Differentiator ("Why Fofoca"):** Beyond hosting live terminals on an infinite canvas, users draw visual edges between agents (`A → B`, `A ↔ B`) so harnesses can discover and message edge-connected peers through an embedded local MCP Broker (`127.0.0.1`) with ephemeral per-session config injection (see `docs/adr/0002-canvas-and-mcp-communication.md`).
 
 ## 2. Anti-Goals (What Fofoca is NOT)
@@ -35,7 +35,7 @@
 - **Product-Impacting Invariants:**
   - **Terminal state preservation:** Switching between Vertical Tabs and Canvas (or between tabs) must never reset running TUIs or scrollback.
   - **Bilingual parity (`en-US` + `pt-BR`):** Every user-facing UI feature and public doc must ship in both languages, adding real scope cost to UI-heavy features.
-  - **Strict Electron security & zero global mutation:** Keep `contextIsolation: true`, `nodeIntegration: false`, typed preload IPC only, and never mutate global harness configs (e.g., `~/.gemini`).
+  - **Strict Electron security & non-invasive harness config:** Keep `contextIsolation: true`, `nodeIntegration: false`, typed preload IPC only, and never edit the user's own CLI settings files (Claude Code uses an ephemeral per-session `--mcp-config`; Antigravity uses a Fofoca-managed plugin under `~/.gemini/config/plugins/fofoca/` paired with per-session `--settings`).
 
 ## 5. Idea Triage & Cut Criteria (`-> v0.1`)
 
@@ -52,5 +52,5 @@ Any proposed feature idea must be **cut or deferred** if it:
 
 - **Time-to-value:** A new user launches Fofoca and gets 2+ concurrent CLI agents ready in a few clicks, with no manual config hacks. Repository provisioning time (`git worktree add`, which can take minutes in monorepos) is explicitly not counted (decision P2).
 - **Zero state loss:** Switching Vertical Tabs ↔ Canvas or dragging/resizing live cards never resets TUI state.
-- **Working local "fofoca":** Two edge-connected agents on the Canvas exchange messages locally via the Fofoca MCP Broker without modifying global harness configs.
+- **Working local "fofoca":** Two edge-connected agents on the Canvas exchange messages locally via the Fofoca MCP Broker without editing the user's own harness settings files.
 - **Clean release readiness:** Verification gate (`npm run check`) and packaged builds succeed across Windows, macOS, and Linux.
