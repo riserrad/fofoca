@@ -159,6 +159,8 @@ interface WorkspaceStoreState {
   ) => void
   applyPtyExit: (sessionId: string, exitCode: number, signal?: number) => void
   setMcpAutoWake: (enabled: boolean) => Promise<void>
+  /** Soft-resets the given agent sessions (Main re-validates); fire-and-forget, no feedback surface. */
+  resetAgentContexts: (sessionIds: string[]) => Promise<void>
   wakeMcpSession: (sessionId: string) => Promise<void>
   applyMcpState: (state: McpBrokerState) => void
   applyGitMetadata: (event: SessionGitMetadataEvent) => void
@@ -967,6 +969,14 @@ export const useWorkspaceStore = create<WorkspaceStoreState>((set, get) => ({
 
   wakeMcpSession: async (sessionId) => {
     await window.fofoca.mcp.wakeSession(sessionId)
+  },
+
+  resetAgentContexts: async (sessionIds) => {
+    try {
+      await window.fofoca.mcp.resetContext(sessionIds)
+    } catch (err) {
+      console.error('[Fofoca] Context reset failed:', err)
+    }
   },
 
   applyMcpState: (mcpState) => {

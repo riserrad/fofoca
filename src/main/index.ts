@@ -16,6 +16,7 @@ import { WorktreeProvisioner } from './git/worktree-provisioner'
 import { HarnessRegistry } from './harnesses/registry'
 import type { McpLaunchContext } from './harnesses/types'
 import { type McpLifecycleOrchestrator, registerIpcHandlers } from './ipc/register-ipc'
+import { executeContextReset } from './mcp/context-reset'
 import { EphemeralConfigManager, sweepOrphanedTempDirs } from './mcp/ephemeral-config'
 import { GitMetadataCache } from './mcp/git-metadata-cache'
 import { InboxStore } from './mcp/inbox-store'
@@ -138,7 +139,8 @@ function getMcpBrokerState(): McpBrokerState {
       sessionId: session.id,
       unreadCount: inboxStore.getUnreadCount(session.id),
       pendingWakeup: wake.pendingWakeup,
-      wakeupBlockedReason: wake.wakeupBlockedReason
+      wakeupBlockedReason: wake.wakeupBlockedReason,
+      userInputDirty: wake.userInputDirty
     }
   }
 
@@ -301,6 +303,18 @@ const mcpOrchestrator: McpLifecycleOrchestrator = {
     return getMcpBrokerState()
   },
   wakeSession: (sessionId) => wakeupCoordinator.triggerManualWake(sessionId),
+  resetContext: (expectedIds) =>
+    executeContextReset(expectedIds, {
+      sessions: () => currentSessions,
+      getStatus: (id) => sessionStatuses.get(id) ?? 'exited',
+      getInputState: (id) => ptyManager.getInputState(id),
+      hasInFlightWakeup: (id) => wakeupCoordinator.hasInFlightInjection(id),
+      getResetInput: (harnessId) => registry.getContextResetInput(harnessId),
+      cancelWakeup: (id) => wakeupCoordinator.cancelPending(id),
+      purgeInbox: (id) => inboxStore.clearSession(id),
+      writeSystem: (id, data) => ptyManager.writeSystem(id, data),
+      onDone: () => broadcastMcpState()
+    }),
   prepareSessionLaunch: (config) => prepareSessionLaunch(config),
   cleanupSession: (sessionId) => cleanupSessionMcp(sessionId)
 }

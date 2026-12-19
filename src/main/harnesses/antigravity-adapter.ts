@@ -8,6 +8,7 @@ export { formatDisplayCommand, shellQuotePosix, splitExtraArgs }
 export class AntigravityAdapter implements HarnessAdapter {
   readonly id = 'antigravity' as const
   readonly displayName = 'Antigravity CLI'
+  readonly contextResetInput = ['/clear', '\r'] as const
 
   buildAgyArgs(config: TerminalSessionConfig, mcpContext?: McpLaunchContext): string[] {
     const opts = config.antigravity

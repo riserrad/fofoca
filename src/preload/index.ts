@@ -4,6 +4,7 @@ import type {
   AgentEdge,
   AppSettings,
   AppSettingsPatch,
+  ContextResetResult,
   ExecutionTarget,
   GitBranchWorktreeResult,
   GitListRefsResult,
@@ -84,6 +85,7 @@ export interface FofocaApi {
     syncTopology: (sessions: TerminalSessionConfig[], edges: AgentEdge[]) => Promise<void>
     setAutoWake: (enabled: boolean) => Promise<McpBrokerState>
     wakeSession: (sessionId: string) => Promise<boolean>
+    resetContext: (sessionIds: string[]) => Promise<ContextResetResult>
     onStateChanged: (cb: (state: McpBrokerState) => void) => () => void
     onEdgeActivity: (cb: (event: McpEdgeActivityEvent) => void) => () => void
     onGitMetadata: (cb: (event: SessionGitMetadataEvent) => void) => () => void
@@ -167,6 +169,7 @@ const api: FofocaApi = {
       ipcRenderer.invoke(IPC_CHANNELS.MCP_SYNC_TOPOLOGY, { sessions, edges }),
     setAutoWake: (enabled) => ipcRenderer.invoke(IPC_CHANNELS.MCP_SET_AUTO_WAKE, enabled),
     wakeSession: (sessionId) => ipcRenderer.invoke(IPC_CHANNELS.MCP_WAKE_SESSION, sessionId),
+    resetContext: (sessionIds) => ipcRenderer.invoke(IPC_CHANNELS.MCP_RESET_CONTEXT, sessionIds),
     onStateChanged: (cb) => {
       const listener = (_event: IpcRendererEvent, payload: McpBrokerState) => cb(payload)
       ipcRenderer.on(IPC_CHANNELS.MCP_STATE_CHANGED, listener)

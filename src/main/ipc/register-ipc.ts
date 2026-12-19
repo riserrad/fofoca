@@ -2,6 +2,7 @@ import { type BrowserWindow, dialog, ipcMain, shell } from 'electron'
 import { IPC_CHANNELS } from '../../shared/ipc-channels'
 import type {
   AgentEdge,
+  ContextResetResult,
   ExecutionTarget,
   McpBrokerState,
   TerminalSessionConfig,
@@ -26,6 +27,7 @@ export interface McpLifecycleOrchestrator {
   syncTopology: (sessions: TerminalSessionConfig[], edges: AgentEdge[]) => void
   setAutoWake: (enabled: boolean) => McpBrokerState
   wakeSession: (sessionId: string) => boolean
+  resetContext: (sessionIds: string[]) => ContextResetResult
   prepareSessionLaunch: (config: TerminalSessionConfig) => Promise<McpLaunchContext | undefined>
   cleanupSession: (sessionId: string) => Promise<void>
 }
@@ -54,6 +56,14 @@ export function isTarget(value: unknown): value is ExecutionTarget {
       t.distro !== '' &&
       !t.distro.startsWith('-'))
   )
+}
+
+const MAX_RESET_SESSION_IDS = 500
+
+/** Anything that is not an array of strings is treated as "nothing expected" (a safe no-op reset). */
+export function sanitizeSessionIds(value: unknown): string[] {
+  if (!Array.isArray(value)) return []
+  return value.filter((v): v is string => typeof v === 'string').slice(0, MAX_RESET_SESSION_IDS)
 }
 
 export function registerIpcHandlers(deps: RegisterIpcDependencies): void {
@@ -252,6 +262,10 @@ export function registerIpcHandlers(deps: RegisterIpcDependencies): void {
 
   ipcMain.handle(IPC_CHANNELS.MCP_WAKE_SESSION, async (_event, sessionId: string) => {
     return mcp.wakeSession(sessionId)
+  })
+
+  ipcMain.handle(IPC_CHANNELS.MCP_RESET_CONTEXT, async (_event, sessionIds: unknown) => {
+    return mcp.resetContext(sanitizeSessionIds(sessionIds))
   })
 
   ipcMain.handle(IPC_CHANNELS.SETTINGS_GET, async () => {

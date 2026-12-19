@@ -293,7 +293,20 @@ export const enUS = {
   'settings.update.error': 'Could not check for updates.',
   'update.banner.message': 'Fofoca v{version} is available (you have v{current}).',
   'update.banner.viewRelease': 'View release',
-  'update.banner.dismiss': 'Dismiss'
+  'update.banner.dismiss': 'Dismiss',
+  'canvas.resetContext': 'Reset context',
+  'canvas.resetContextHint':
+    'Clear the conversation of every idle agent. Processes, wires and worktrees are kept.',
+  'canvas.resetContextBlockedBusy': 'Unavailable while an agent is busy.',
+  'canvas.resetContextBlockedNone': 'No idle agent to reset.',
+  'resetContext.title': 'Reset agent context?',
+  'resetContext.willReset': 'Agent sessions to reset: {count}',
+  'resetContext.willSkip': 'Sessions skipped: {count}',
+  'resetContext.body': 'Each agent receives /clear and its pending Fofoca messages are discarded.',
+  'resetContext.caveat':
+    'An agent waiting on a permission prompt or menu also looks idle. Check before confirming.',
+  'resetContext.cancel': 'Cancel',
+  'resetContext.confirm': 'Reset context'
 } as const
 
 export type TranslationKey = keyof typeof enUS

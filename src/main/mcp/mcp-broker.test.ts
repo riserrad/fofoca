@@ -318,7 +318,8 @@ describe('McpBroker', () => {
     expect(sendC1ToC2.wakeUpStatus).toBe('blocked')
     expect(coordinator.getSessionSummary('claude-2')).toEqual({
       pendingWakeup: true,
-      wakeupBlockedReason: 'busy'
+      wakeupBlockedReason: 'busy',
+      userInputDirty: false
     })
 
     // claude-2 -> claude-1 is blocked on unidirectional edge
@@ -390,7 +391,8 @@ describe('McpBroker', () => {
     expect(sent.wakeUpStatus).toBe('blocked')
     expect(coordinator.getSessionSummary('dev')).toEqual({
       pendingWakeup: true,
-      wakeupBlockedReason: 'session-unavailable'
+      wakeupBlockedReason: 'session-unavailable',
+      userInputDirty: false
     })
     expect(inboxStore.getUnreadCount('dev')).toBe(1)
 
