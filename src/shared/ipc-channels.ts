@@ -34,6 +34,7 @@ export const IPC_CHANNELS = {
   MCP_SYNC_TOPOLOGY: 'mcp:sync-topology',
   MCP_SET_AUTO_WAKE: 'mcp:set-auto-wake',
   MCP_WAKE_SESSION: 'mcp:wake-session',
+  MCP_RESET_CONTEXT: 'mcp:reset-context',
   MCP_STATE_CHANGED: 'mcp:state-changed',
   MCP_EDGE_ACTIVITY: 'mcp:edge-activity',
   MCP_GIT_METADATA: 'mcp:git-metadata'

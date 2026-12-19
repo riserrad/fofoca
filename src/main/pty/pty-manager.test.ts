@@ -1,5 +1,14 @@
-import { afterEach, describe, expect, it } from 'vitest'
-import { buildSanitizedEnv, hasVisibleOutput, isTerminalAutoResponse } from './pty-manager'
+import os from 'node:os'
+import * as ptyModule from 'node-pty'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import {
+  buildSanitizedEnv,
+  hasVisibleOutput,
+  isTerminalAutoResponse,
+  PtyManager
+} from './pty-manager'
+
+vi.mock('node-pty', () => ({ spawn: vi.fn() }))
 
 describe('hasVisibleOutput', () => {
   it('ignores cursor toggles, queries, title OSCs and SGR-only output', () => {
@@ -77,5 +86,74 @@ describe('buildSanitizedEnv', () => {
     expect(env.FOFOCA_KEEP_ME).toBe('1')
     expect(env.EXTRA).toBe('y')
     expect(env.TERM).toBe('xterm-256color')
+  })
+})
+
+describe('PtyManager.getInputState', () => {
+  function setup() {
+    let exitHandler: ((e: { exitCode: number; signal?: number }) => void) | undefined
+    const fakePty = {
+      pid: 4242,
+      onData: vi.fn(),
+      onExit: vi.fn((cb: typeof exitHandler) => {
+        exitHandler = cb
+      }),
+      write: vi.fn(),
+      resize: vi.fn(),
+      kill: vi.fn()
+    }
+    vi.mocked(ptyModule.spawn).mockReturnValue(fakePty as never)
+    const registry = {
+      buildLaunchSpec: () => ({
+        file: 'fake',
+        args: [],
+        cwd: os.tmpdir(),
+        env: {},
+        displayCommand: 'fake'
+      })
+    }
+    const manager = new PtyManager(registry as never, {
+      onData: vi.fn(),
+      onStatus: vi.fn(),
+      onExit: vi.fn()
+    })
+    manager.spawn(
+      {
+        id: 's1',
+        name: 's1',
+        harnessId: 'claude-code',
+        cwd: os.tmpdir(),
+        target: { kind: 'native' }
+      } as never,
+      80,
+      24
+    )
+    return { manager, fakePty, exit: () => exitHandler?.({ exitCode: 0 }) }
+  }
+
+  it('returns null for unknown sessions', () => {
+    const { manager } = setup()
+    expect(manager.getInputState('nope')).toBeNull()
+  })
+
+  it('keeps the input state untouched by system writes', () => {
+    const { manager, fakePty } = setup()
+    manager.writeSystem('s1', '/clear')
+    expect(fakePty.write).toHaveBeenCalledWith('/clear')
+    expect(manager.getInputState('s1')).toEqual({ userInputDirty: false, lastUserWriteAt: 0 })
+  })
+
+  it('marks input dirty after a user write', () => {
+    const { manager } = setup()
+    manager.write('s1', 'x', 'user')
+    const state = manager.getInputState('s1')
+    expect(state?.userInputDirty).toBe(true)
+    expect(state?.lastUserWriteAt).toBeGreaterThan(0)
+  })
+
+  it('returns null after the process exits', () => {
+    const { manager, exit } = setup()
+    exit()
+    expect(manager.getInputState('s1')).toBeNull()
   })
 })

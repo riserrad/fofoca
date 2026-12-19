@@ -266,7 +266,13 @@ export interface McpSessionSummary {
   unreadCount: number
   pendingWakeup: boolean
   wakeupBlockedReason?: WakeupBlockedReason
+  /** Partial user input sits in the prompt; a context reset must not overwrite it. */
+  userInputDirty: boolean
 }
+
+export type ContextResetResult =
+  | { status: 'aborted'; reason: 'agent-busy' }
+  | { status: 'done'; resetSessionIds: string[]; skippedSessionIds: string[] }
 
 export type McpBrokerStatus = 'stopped' | 'running' | 'error'
 

@@ -7,6 +7,7 @@ import type { HarnessAdapter, LaunchSpec, McpLaunchContext } from './types'
 export class ClaudeCodeAdapter implements HarnessAdapter {
   readonly id = 'claude-code' as const
   readonly displayName = 'Claude Code'
+  readonly contextResetInput = ['/clear', '\r'] as const
 
   buildClaudeArgs(config: TerminalSessionConfig, mcpContext?: McpLaunchContext): string[] {
     const opts = config.claudeCode

@@ -2,10 +2,12 @@ import { getHarnessShortLabel } from '@renderer/components/shared/HarnessBadge'
 import { StatusDot } from '@renderer/components/shared/StatusDot'
 import { useT } from '@renderer/i18n'
 import { useWorkspaceStore } from '@renderer/store/useWorkspaceStore'
+import { evaluateContextReset } from '@shared/context-reset'
 import type { HarnessId } from '@shared/types'
 import { Panel, useReactFlow, useViewport } from '@xyflow/react'
 import {
   Bot,
+  Eraser,
   Maximize,
   Plus,
   Search,
@@ -15,7 +17,9 @@ import {
   ZoomOut
 } from 'lucide-react'
 import type React from 'react'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { buildContextResetCandidates } from './context-reset-view'
+import { ResetContextDialog } from './ResetContextDialog'
 
 interface CanvasToolbarProps {
   nodeCount: number
@@ -36,6 +40,8 @@ export function CanvasToolbar({ nodeCount, edgeCount }: CanvasToolbarProps): Rea
   const runtimeById = useWorkspaceStore((s) => s.runtimeById)
   const addSessionToCanvas = useWorkspaceStore((s) => s.addSessionToCanvas)
   const openLauncher = useWorkspaceStore((s) => s.openLauncher)
+  const mcpSessions = useWorkspaceStore((s) => s.mcpState.sessions)
+  const resetAgentContexts = useWorkspaceStore((s) => s.resetAgentContexts)
 
   const { zoomIn, zoomOut, fitView, zoomTo, screenToFlowPosition } = useReactFlow()
   const { zoom } = useViewport()
@@ -43,6 +49,30 @@ export function CanvasToolbar({ nodeCount, edgeCount }: CanvasToolbarProps): Rea
   const [pickerOpen, setPickerOpen] = useState(false)
   const [search, setSearch] = useState('')
   const popoverRef = useRef<HTMLDivElement | null>(null)
+  // Snapshot taken on click: Main resets only these ids, and only if still eligible at confirm time.
+  const [resetSnapshot, setResetSnapshot] = useState<{
+    eligibleIds: string[]
+    skippedCount: number
+  } | null>(null)
+
+  const resetEvaluation = useMemo(
+    () => evaluateContextReset(buildContextResetCandidates(sessions, runtimeById, mcpSessions)),
+    [sessions, runtimeById, mcpSessions]
+  )
+  const resetBlockedMessage =
+    resetEvaluation.kind === 'ready'
+      ? t('canvas.resetContextHint')
+      : resetEvaluation.reason === 'agent-busy'
+        ? t('canvas.resetContextBlockedBusy')
+        : t('canvas.resetContextBlockedNone')
+
+  const cancelReset = useCallback(() => setResetSnapshot(null), [])
+  const confirmReset = (): void => {
+    if (!resetSnapshot) return
+    const ids = resetSnapshot.eligibleIds
+    setResetSnapshot(null)
+    void resetAgentContexts(ids)
+  }
 
   const offCanvasSessions = useMemo(() => sessions.filter((s) => !s.inCanvas), [sessions])
 
@@ -116,14 +146,33 @@ export function CanvasToolbar({ nodeCount, edgeCount }: CanvasToolbarProps): Rea
     <>
       <Panel position="top-left" className="m-3!">
         <div ref={popoverRef} className="relative">
-          <button
-            type="button"
-            onClick={() => setPickerOpen((prev) => !prev)}
-            className="flex items-center gap-1.5 rounded-lg border border-sky-500/40 bg-[#111622]/95 px-3 py-1.5 text-xs font-semibold text-slate-100 shadow-lg backdrop-blur-sm transition hover:border-sky-400 hover:bg-slate-800"
-          >
-            <Plus className="h-3.5 w-3.5 text-sky-400" />
-            <span>{t('canvas.addInstance')}</span>
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setPickerOpen((prev) => !prev)}
+              className="flex items-center gap-1.5 rounded-lg border border-sky-500/40 bg-[#111622]/95 px-3 py-1.5 text-xs font-semibold text-slate-100 shadow-lg backdrop-blur-sm transition hover:border-sky-400 hover:bg-slate-800"
+            >
+              <Plus className="h-3.5 w-3.5 text-sky-400" />
+              <span>{t('canvas.addInstance')}</span>
+            </button>
+
+            <span title={resetBlockedMessage} className="inline-flex">
+              <button
+                type="button"
+                disabled={resetEvaluation.kind === 'blocked'}
+                onClick={() =>
+                  setResetSnapshot({
+                    eligibleIds: resetEvaluation.eligibleIds,
+                    skippedCount: resetEvaluation.skippedCount
+                  })
+                }
+                className="flex items-center gap-1.5 rounded-lg border border-slate-700 bg-[#111622]/95 px-3 py-1.5 text-xs font-semibold text-slate-100 shadow-lg backdrop-blur-sm transition hover:border-slate-500 hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-slate-700 disabled:hover:bg-[#111622]/95"
+              >
+                <Eraser className="h-3.5 w-3.5 text-slate-300" />
+                <span>{t('canvas.resetContext')}</span>
+              </button>
+            </span>
+          </div>
 
           {pickerOpen && (
             <div className="absolute top-full left-0 z-30 mt-2 w-80 overflow-hidden rounded-xl border border-slate-700/90 bg-[#111622] shadow-2xl">
@@ -243,6 +292,15 @@ export function CanvasToolbar({ nodeCount, edgeCount }: CanvasToolbarProps): Rea
           )}
         </div>
       </Panel>
+
+      {resetSnapshot && (
+        <ResetContextDialog
+          eligibleCount={resetSnapshot.eligibleIds.length}
+          skippedCount={resetSnapshot.skippedCount}
+          onCancel={cancelReset}
+          onConfirm={confirmReset}
+        />
+      )}
 
       <Panel position="top-right" className="m-3!">
         <div className="flex items-center gap-1 rounded-lg border border-slate-800 bg-[#111622]/95 px-2 py-1 text-xs text-slate-300 shadow-lg backdrop-blur-sm">

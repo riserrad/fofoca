@@ -472,6 +472,15 @@ export class PtyManager {
     this.write(sessionId, data, 'system')
   }
 
+  /** Live input state, or `null` when there is no PTY (never spawned, exited or disposed). */
+  getInputState(sessionId: string): { userInputDirty: boolean; lastUserWriteAt: number } | null {
+    const managed = this.sessions.get(sessionId)
+    if (!managed || managed.disposed) {
+      return null
+    }
+    return { userInputDirty: managed.userInputDirty, lastUserWriteAt: managed.lastUserWriteAt }
+  }
+
   resize(sessionId: string, cols: number, rows: number): void {
     const managed = this.sessions.get(sessionId)
     if (!managed || managed.disposed) {

@@ -298,5 +298,19 @@ export const ptBR: Record<TranslationKey, string> = {
   'settings.update.error': 'Não foi possível verificar atualizações.',
   'update.banner.message': 'Fofoca v{version} está disponível (você tem a v{current}).',
   'update.banner.viewRelease': 'Ver lançamento',
-  'update.banner.dismiss': 'Dispensar'
+  'update.banner.dismiss': 'Dispensar',
+  'canvas.resetContext': 'Resetar contexto',
+  'canvas.resetContextHint':
+    'Limpa a conversa de todos os agentes ociosos. Processos, conexões e worktrees são mantidos.',
+  'canvas.resetContextBlockedBusy': 'Indisponível enquanto algum agente estiver ocupado.',
+  'canvas.resetContextBlockedNone': 'Nenhum agente ocioso para resetar.',
+  'resetContext.title': 'Resetar o contexto dos agentes?',
+  'resetContext.willReset': 'Sessões de agente a resetar: {count}',
+  'resetContext.willSkip': 'Sessões ignoradas: {count}',
+  'resetContext.body':
+    'Cada agente recebe /clear e suas mensagens pendentes do Fofoca são descartadas.',
+  'resetContext.caveat':
+    'Um agente aguardando um prompt de permissão ou menu também aparece como ocioso. Verifique antes de confirmar.',
+  'resetContext.cancel': 'Cancelar',
+  'resetContext.confirm': 'Resetar contexto'
 }

@@ -29,6 +29,10 @@ export class HarnessRegistry {
     return adapter
   }
 
+  getContextResetInput(id: HarnessId): readonly string[] | undefined {
+    return this.adapters.get(id)?.contextResetInput
+  }
+
   buildLaunchSpec(
     config: TerminalSessionConfig,
     platform: NodeJS.Platform,

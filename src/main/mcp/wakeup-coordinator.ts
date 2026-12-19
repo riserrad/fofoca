@@ -107,13 +107,37 @@ export class WakeupCoordinator {
     input: { userInputDirty: boolean; lastUserWriteAt: number }
   ): void {
     const state = this.getOrCreateState(sessionId)
+    const dirtyChanged = state.userInputDirty !== input.userInputDirty
     state.userInputDirty = input.userInputDirty
     state.lastUserWriteAt = input.lastUserWriteAt
 
     if (state.pendingWakeup) {
       this.evaluatePending(sessionId, state)
+    }
+    // Broadcast on dirty transitions only (not per keystroke) so the Canvas can gate "Reset context".
+    if (state.pendingWakeup || dirtyChanged) {
       this.deps.onStateChanged?.()
     }
+  }
+
+  /**
+   * Drops a queued wake-up and any in-flight injection (including a pending `\r`) while keeping the
+   * session's status/input state. Unlike `clearSession`, later wake-ups keep working.
+   */
+  cancelPending(sessionId: string): void {
+    const state = this.states.get(sessionId)
+    if (!state) {
+      return
+    }
+    this.clearAllTimers(state)
+    state.pendingWakeup = false
+    state.wakeupBlockedReason = undefined
+    this.deps.onStateChanged?.()
+  }
+
+  /** True between a wake-up text write and its delayed `\r` submit. */
+  hasInFlightInjection(sessionId: string): boolean {
+    return this.states.get(sessionId)?.submitTimer != null
   }
 
   requestWakeup(sessionId: string): WakeupDispatchStatus {
@@ -160,14 +184,15 @@ export class WakeupCoordinator {
 
   getSessionSummary(
     sessionId: string
-  ): Pick<McpSessionSummary, 'pendingWakeup' | 'wakeupBlockedReason'> {
+  ): Pick<McpSessionSummary, 'pendingWakeup' | 'wakeupBlockedReason' | 'userInputDirty'> {
     const state = this.states.get(sessionId)
     if (!state) {
-      return { pendingWakeup: false }
+      return { pendingWakeup: false, userInputDirty: false }
     }
     return {
       pendingWakeup: state.pendingWakeup,
-      wakeupBlockedReason: state.wakeupBlockedReason
+      wakeupBlockedReason: state.wakeupBlockedReason,
+      userInputDirty: state.userInputDirty
     }
   }
 

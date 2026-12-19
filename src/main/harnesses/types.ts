@@ -17,6 +17,12 @@ export interface LaunchSpec {
 export interface HarnessAdapter {
   readonly id: HarnessId
   readonly displayName: string
+  /**
+   * Ordered PTY writes that clear the conversation in place (e.g. `['/clear', '\r']`). The steps are
+   * written `WAKEUP_SUBMIT_DELAY_MS` apart so the TUI does not treat text + CR as a paste.
+   * Leave undefined for harnesses with no native reset command (`shell`).
+   */
+  readonly contextResetInput?: readonly string[]
   buildLaunchSpec(
     config: TerminalSessionConfig,
     platform: NodeJS.Platform,
