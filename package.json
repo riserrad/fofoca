@@ -62,7 +62,7 @@
     "@types/semver": "^7.8.0",
     "@vitejs/plugin-react": "^4.5.1",
     "electron": "^45.8.2",
-    "electron-builder": "^26.0.12",
+    "electron-builder": "^26.18.1",
     "electron-vite": "^3.1.0",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
@@ -74,7 +74,10 @@
     "@electron/rebuild": {
       "node-gyp": "^13.2.0"
     },
-    "tar@<8.0.2": "^8.1.12"
+    "tar@<8.0.2": "^8.1.12",
+    "minimatch@>=7.0.0 <11.0.21": "^11.0.21",
+    "semver@>=7.0.0 <7.8.6": "^7.8.6",
+    "plist@<5.0.1": "^5.2.2"
   },
   "allowScripts": {
     "electron-winstaller@5.4.0": true,
