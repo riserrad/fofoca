@@ -17,7 +17,7 @@
     "pty"
   ],
   "engines": {
-    "node": ">=20.0.0"
+    "node": "^22.22.2 || ^24.15.0 || >=26.0.0"
   },
   "main": "./out/main/index.js",
   "scripts": {
@@ -54,7 +54,7 @@
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.11",
-    "@electron/rebuild": "^3.7.2",
+    "@electron/rebuild": "^4.2.1",
     "@tailwindcss/vite": "^4.1.8",
     "@types/node": "^22.15.29",
     "@types/react": "^19.1.6",
@@ -71,7 +71,11 @@
     "vitest": "^4.1.12"
   },
   "overrides": {
-    "yauzl": "^3.3.1"
+    "yauzl": "^3.3.1",
+    "@electron/rebuild": {
+      "node-gyp": "^13.2.0"
+    },
+    "tar@<8.0.2": "^8.1.12"
   },
   "allowScripts": {
     "electron@36.9.5": true,
