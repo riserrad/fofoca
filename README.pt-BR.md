@@ -58,7 +58,7 @@ flowchart LR
 
 ## Primeiros Passos
 
-> Instaladores pré-compilados para Windows, macOS e Linux estão previstos para a release [`v0.1`](https://github.com/riserrad/fofoca/discussions/95). Para executar a partir do código-fonte (requer **Node.js ≥ 20** e ferramentas de build C++ - veja [Pré-requisitos](#pré-requisitos)):
+> Instaladores pré-compilados para Windows, macOS e Linux estão previstos para a release [`v0.1`](https://github.com/riserrad/fofoca/discussions/95). Para executar a partir do código-fonte (requer **Node.js ≥ 22.22.2** e ferramentas de build C++ - veja [Pré-requisitos](#pré-requisitos)):
 
 ```bash
 git clone https://github.com/riserrad/fofoca.git
@@ -70,7 +70,7 @@ npm run dev
 
 ### Pré-requisitos
 
-- **Node.js LTS** (`>= 20.0.0`)
+- **Node.js** (`^22.22.2 || ^24.15.0 || >=26.0.0`)
 - **Ferramentas nativas de compilação C++** (para compilar o `node-pty`, a biblioteca de terminal, para o Electron):
   - **Windows**: Visual Studio 2022 Build Tools (_Desenvolvimento para desktop com C++_ + _bibliotecas com mitigação de Spectre_)
   - **macOS**: Xcode Command Line Tools (`xcode-select --install`)
