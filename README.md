@@ -58,7 +58,7 @@ flowchart LR
 
 ## Quick Start
 
-> Pre-built installers for Windows, macOS, and Linux are tracked for [`v0.1`](https://github.com/riserrad/fofoca/discussions/95). To run from source (requires **Node.js ≥ 20** and C++ build tools - see [Prerequisites](#prerequisites)):
+> Pre-built installers for Windows, macOS, and Linux are tracked for [`v0.1`](https://github.com/riserrad/fofoca/discussions/95). To run from source (requires **Node.js ≥ 22.22.2** and C++ build tools - see [Prerequisites](#prerequisites)):
 
 ```bash
 git clone https://github.com/riserrad/fofoca.git
@@ -70,7 +70,7 @@ npm run dev
 
 ### Prerequisites
 
-- **Node.js LTS** (`>= 20.0.0`)
+- **Node.js** (`^22.22.2 || ^24.15.0 || >=26.0.0`)
 - **Native C++ build tools** (to compile `node-pty`, the terminal library, for Electron):
   - **Windows**: Visual Studio 2022 Build Tools (_Desktop development with C++_ + _Spectre-mitigated libraries_)
   - **macOS**: Xcode Command Line Tools (`xcode-select --install`)
