@@ -68,7 +68,7 @@
     "react-dom": "^19.1.0",
     "tailwindcss": "^4.1.8",
     "typescript": "^5.8.3",
-    "vitest": "^3.2.1"
+    "vitest": "^4.1.12"
   },
   "overrides": {
     "yauzl": "^3.3.1"
