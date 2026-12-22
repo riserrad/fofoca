@@ -1,3 +1,4 @@
+import { focusTerminal } from '@renderer/components/Terminal/terminal-registry'
 import { useT } from '@renderer/i18n'
 import { useWorkspaceStore } from '@renderer/store/useWorkspaceStore'
 import {
@@ -109,6 +110,10 @@ function CanvasInner(): React.JSX.Element {
       zoom: Math.max(0.75, getZoom()),
       duration: 260
     })
+
+    if (!target.canvasCollapsed) {
+      focusTerminal(target.id)
+    }
   }, [canvasFocusRequest])
 
   const flowEdges = useMemo<AgentConnectionFlowEdge[]>(() => {

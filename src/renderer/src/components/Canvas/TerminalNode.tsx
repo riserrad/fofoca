@@ -4,7 +4,7 @@ import { McpSessionBadge } from '@renderer/components/shared/McpSessionBadge'
 import { StatusDot } from '@renderer/components/shared/StatusDot'
 import { ProvisioningPlaceholder } from '@renderer/components/Terminal/ProvisioningPlaceholder'
 import { TerminalViewport } from '@renderer/components/Terminal/TerminalViewport'
-import { fitTerminal } from '@renderer/components/Terminal/terminal-registry'
+import { fitTerminal, focusTerminal } from '@renderer/components/Terminal/terminal-registry'
 import { useT } from '@renderer/i18n'
 import { formatStartError } from '@renderer/i18n/format-start-error'
 import { useWorkspaceStore } from '@renderer/store/useWorkspaceStore'
@@ -137,6 +137,11 @@ export function TerminalNode({
         {/* Draggable header */}
         <div
           onMouseDown={() => setActiveSession(session.id)}
+          onClick={(ev) => {
+            if (editing || isCollapsed) return
+            if ((ev.target as HTMLElement | null)?.closest('button, input')) return
+            focusTerminal(session.id)
+          }}
           className="fofoca-node-drag-handle flex h-10 shrink-0 cursor-grab items-center justify-between gap-2 border-b border-slate-800/90 bg-[#121826] px-3 select-none active:cursor-grabbing"
         >
           <div className="flex min-w-0 items-center gap-2">
@@ -291,6 +296,7 @@ export function TerminalNode({
                 <TerminalViewport
                   session={session}
                   active={true}
+                  autoFocus={isActive}
                   onFocus={() => setActiveSession(session.id)}
                 />
               )}
