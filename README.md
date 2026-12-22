@@ -51,6 +51,7 @@ flowchart LR
 - **Tabs & Infinite Canvas, nothing resets** - Switch between vertical tabs and a canvas of live, resizable terminal cards without restarting what's running or losing terminal history.
 - **Visual Agent Wiring & Auto-Wake** - Draw one-way (`A → B`) or two-way (`A ↔ B`) wires on the Canvas so connected agents can see and message each other through MCP (the standard protocol AI CLIs use to call tools), waking idle agents when a message arrives.
 - **One-Toggle Git Worktree Isolation** - Launch each agent on its own branch and Git worktree (a separate checkout of the same repo) from the launcher so parallel agents never overwrite each other's work ([design notes](./docs/adr/0003-git-worktree-isolation.md)).
+- **Actionable Roles & Custom Categories** - Assign built-in or custom roles (with guidelines and guardrails) per session; Fofoca injects them ephemerally without editing your repo or global CLI config, and exposes peer roles on the Canvas ([design notes](./docs/adr/0004-actionable-roles.md)).
 - **Built-in CLI Launchers** - Dedicated launchers for **Antigravity CLI** (`agy`) and **Claude Code** (`claude`), plus regular and WSL shells; Fofoca connects them automatically (a temporary config for Claude Code, a Fofoca-owned plugin for `agy`) and never edits your own CLI settings.
 - **Windows, macOS, Linux & WSL** - Runs natively on all three, detects your WSL distros automatically, and switches the UI between English and Portuguese (Brazil) instantly.
 
