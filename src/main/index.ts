@@ -25,6 +25,7 @@ import { isMcpCapableHarness } from './mcp/topology-graph'
 import type { TopologySession } from './mcp/types'
 import { WakeupCoordinator } from './mcp/wakeup-coordinator'
 import { PtyManager } from './pty/pty-manager'
+import { RolesStorage } from './storage/roles-storage'
 import { SettingsStorage } from './storage/settings-storage'
 import { markInterruptedProvisioning, WorkspaceStorage } from './storage/workspace-storage'
 import { probeSystemCapabilities } from './system/system-probe'
@@ -381,6 +382,7 @@ app.whenReady().then(async () => {
     ptyManager,
     registry,
     storage,
+    roles: new RolesStorage(path.join(app.getPath('userData'), 'fofoca-roles.json')),
     mcp: mcpOrchestrator,
     git: gitMetadataService,
     worktrees: worktreeProvisioner,

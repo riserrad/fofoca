@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -301,5 +301,46 @@ describe('WorkspaceStorage', () => {
     })
     expect(interruptedSessionIds).toEqual(['p'])
     expect(snapshot.sessions.map((s) => s.worktree?.state)).toEqual(['failed', 'ready', undefined])
+  })
+
+  it('validates role snapshots on save and load, with or without a worktree', () => {
+    const dir = mkdtempSync(path.join(os.tmpdir(), 'fofoca-store-'))
+    tempDirs.push(dir)
+    const file = path.join(dir, 'workspace.json')
+    const roleSnapshot = {
+      roleId: 'builtin:tester',
+      name: 'Tester',
+      category: 'Software Engineering',
+      guidelines: 'Test it.',
+      locale: 'en-US' as const
+    }
+    const session = {
+      id: 's1',
+      name: 'S1',
+      color: '#fff',
+      harnessId: 'shell' as const,
+      cwd: '',
+      target: { kind: 'native' as const },
+      order: 0,
+      canvasRect: { x: 0, y: 0, width: 1, height: 1 },
+      createdAt: 1
+    }
+    const sessions = [
+      { ...session, role: 'stale label', roleSnapshot },
+      { ...session, id: 's2', role: 'Kept', roleSnapshot: { ...roleSnapshot, locale: 'x' } },
+      { ...session, id: 's3', role: 'Legacy' }
+    ]
+    const expected = [
+      { ...session, role: 'Tester', roleSnapshot },
+      { ...session, id: 's2', role: 'Kept' },
+      { ...session, id: 's3', role: 'Legacy' }
+    ]
+    const storage = new WorkspaceStorage(file)
+
+    storage.save({ ...storage.load(), sessions: sessions as never })
+    expect(JSON.parse(readFileSync(file, 'utf8')).sessions).toEqual(expected)
+
+    writeFileSync(file, JSON.stringify({ version: 1, sessions }), 'utf8')
+    expect(storage.load().sessions).toEqual(expected)
   })
 })

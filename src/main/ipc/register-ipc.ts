@@ -17,6 +17,7 @@ import type { HarnessRegistry } from '../harnesses/registry'
 import type { McpLaunchContext } from '../harnesses/types'
 import { assertWslCwdExists } from '../pty/cwd-validation'
 import type { PtyManager } from '../pty/pty-manager'
+import type { RolesStorage } from '../storage/roles-storage'
 import type { WorkspaceStorage } from '../storage/workspace-storage'
 import { openExternalHttpUrl } from '../system/open-external'
 import { probeSystemCapabilities } from '../system/system-probe'
@@ -37,6 +38,7 @@ interface RegisterIpcDependencies {
   ptyManager: PtyManager
   registry: HarnessRegistry
   storage: WorkspaceStorage
+  roles: RolesStorage
   mcp: McpLifecycleOrchestrator
   git: GitService
   worktrees: WorktreeProvisioner
@@ -67,7 +69,7 @@ export function sanitizeSessionIds(value: unknown): string[] {
 }
 
 export function registerIpcHandlers(deps: RegisterIpcDependencies): void {
-  const { getWindow, ptyManager, registry, storage, mcp, git, worktrees, updates } = deps
+  const { getWindow, ptyManager, registry, storage, roles, mcp, git, worktrees, updates } = deps
 
   ipcMain.handle(IPC_CHANNELS.SYSTEM_CAPABILITIES, async (_event, forceRefresh?: boolean) => {
     return probeSystemCapabilities(Boolean(forceRefresh))
@@ -102,6 +104,21 @@ export function registerIpcHandlers(deps: RegisterIpcDependencies): void {
     const capabilities = await probeSystemCapabilities()
     return registry.buildPreview(config, process.platform, capabilities)
   })
+
+  // Payloads are untrusted: RolesStorage validates them and rejects built-in mutations.
+  ipcMain.handle(IPC_CHANNELS.ROLES_LIST, async () => roles.load())
+  ipcMain.handle(IPC_CHANNELS.ROLES_SAVE_ROLE, async (_event, input: unknown) =>
+    roles.saveRole(input)
+  )
+  ipcMain.handle(IPC_CHANNELS.ROLES_DELETE_ROLE, async (_event, id: unknown) =>
+    roles.deleteRole(id)
+  )
+  ipcMain.handle(IPC_CHANNELS.ROLES_SAVE_CATEGORY, async (_event, input: unknown) =>
+    roles.saveCategory(input)
+  )
+  ipcMain.handle(IPC_CHANNELS.ROLES_DELETE_CATEGORY, async (_event, id: unknown) =>
+    roles.deleteCategory(id)
+  )
 
   ipcMain.handle(
     IPC_CHANNELS.PTY_SPAWN,
