@@ -39,6 +39,7 @@ export function TerminalViewport({
     attachTerminal({
       sessionId: session.id,
       harnessId: session.harnessId,
+      targetKind: session.target.kind,
       hasEverStarted: Boolean(runtime?.hasEverStarted),
       restoredMessage: t('terminal.restoredMessage', { name: session.name }),
       slotEl: slot,
@@ -50,7 +51,9 @@ export function TerminalViewport({
     return () => {
       detachTerminal(session.id, slot)
     }
-  }, [session.id, active, autoFocus])
+    // autoFocus is read on attach only: re-running on it would re-parent the
+    // terminal whenever the active Canvas card changes
+  }, [session.id, active])
 
   // Clear terminal cleanly when a session restarts
   useEffect(() => {

@@ -1,5 +1,5 @@
-import { IS_MAC } from '@renderer/platform'
-import type { HarnessId } from '@shared/types'
+import { IS_MAC, IS_WINDOWS } from '@renderer/platform'
+import type { ExecutionTarget, HarnessId } from '@shared/types'
 import { FitAddon } from '@xterm/addon-fit'
 import { SearchAddon } from '@xterm/addon-search'
 import { Unicode11Addon } from '@xterm/addon-unicode11'
@@ -7,10 +7,17 @@ import { WebLinksAddon } from '@xterm/addon-web-links'
 import { WebglAddon } from '@xterm/addon-webgl'
 import { Terminal } from '@xterm/xterm'
 import {
+  type ClipboardPlatform,
   HARNESS_NEWLINE_SEQUENCE,
+  hasImageInClipboard,
+  imagePasteSequence,
   isPlainShiftEnter,
+  matchClipboardKey,
+  resolveClipboardAction,
   supportsShiftEnterNewline
 } from './terminal-keys'
+
+const CLIPBOARD_PLATFORM: ClipboardPlatform = IS_MAC ? 'mac' : IS_WINDOWS ? 'windows' : 'linux'
 
 const TERMINAL_THEME = {
   background: '#0b0e14',
@@ -39,6 +46,7 @@ const TERMINAL_THEME = {
 interface ManagedTerminalInstance {
   sessionId: string
   harnessId: HarnessId
+  targetKind: ExecutionTarget['kind']
   hostEl: HTMLDivElement
   term: Terminal
   fitAddon: FitAddon
@@ -54,6 +62,7 @@ interface ManagedTerminalInstance {
 export interface AttachTerminalParams {
   sessionId: string
   harnessId: HarnessId
+  targetKind: ExecutionTarget['kind']
   hasEverStarted: boolean
   restoredMessage: string
   slotEl: HTMLElement
@@ -90,6 +99,7 @@ function isSlotVisible(slot: HTMLElement | null): slot is HTMLElement {
 function getOrCreateInstance(
   sessionId: string,
   harnessId: HarnessId,
+  targetKind: ExecutionTarget['kind'],
   hasEverStarted: boolean,
   restoredMessage: string
 ): ManagedTerminalInstance {
@@ -110,6 +120,7 @@ function getOrCreateInstance(
       '"Cascadia Code", "JetBrains Mono", "Fira Code", Menlo, Monaco, Consolas, monospace',
     fontSize: 13.5,
     lineHeight: 1.25,
+    macOptionClickForcesSelection: true,
     scrollback: 10000,
     theme: TERMINAL_THEME
   })
@@ -142,6 +153,7 @@ function getOrCreateInstance(
   const inst: ManagedTerminalInstance = {
     sessionId,
     harnessId,
+    targetKind,
     hostEl,
     term,
     fitAddon,
@@ -157,6 +169,9 @@ function getOrCreateInstance(
       inst.resizeObserver?.disconnect()
       inst.resizeObserver = null
       hostEl.removeEventListener('mousedown', onHostMouseDown)
+      term.element?.removeEventListener('paste', onPaste, true)
+      term.element?.removeEventListener('copy', onCopy, true)
+      term.textarea?.removeEventListener('blur', onTextareaBlur)
       unsubPtyData()
       dataDisposable.dispose()
       term.dispose()
@@ -169,6 +184,37 @@ function getOrCreateInstance(
   }
   hostEl.addEventListener('mousedown', onHostMouseDown)
 
+  // Capture phase: run before xterm.js's own clipboard listeners
+  const onPaste = (ev: ClipboardEvent): void => {
+    ev.preventDefault()
+    ev.stopImmediatePropagation()
+    const text = ev.clipboardData?.getData('text/plain') ?? ''
+    if (text.length > 0) {
+      term.paste(text)
+    } else if (hasImageInClipboard(ev.clipboardData)) {
+      const seq = imagePasteSequence(inst.harnessId, CLIPBOARD_PLATFORM, inst.targetKind)
+      if (seq) {
+        window.fofoca.pty.write(sessionId, seq)
+      }
+    }
+  }
+  const onCopy = (ev: ClipboardEvent): void => {
+    // Keep Edit > Copy from overwriting the clipboard with an empty string
+    if (term.getSelection().length === 0) {
+      ev.preventDefault()
+      ev.stopImmediatePropagation()
+    }
+  }
+  term.element?.addEventListener('paste', onPaste, true)
+  term.element?.addEventListener('copy', onCopy, true)
+
+  // Set once Windows Ctrl+C copies, so that holding the key does not turn into SIGINT
+  let suppressCtrlCUntilKeyUp = false
+  const onTextareaBlur = (): void => {
+    suppressCtrlCUntilKeyUp = false
+  }
+  term.textarea?.addEventListener('blur', onTextareaBlur)
+
   term.attachCustomKeyEventHandler((ev) => {
     // xterm.js sends a bare CR for Shift+Enter, which makes harness TUIs submit.
     // Send ESC+CR (what Alt+Enter already sends) so it inserts a newline instead.
@@ -177,6 +223,52 @@ function getOrCreateInstance(
       if (ev.type === 'keydown') {
         ev.preventDefault()
         window.fofoca.pty.write(sessionId, HARNESS_NEWLINE_SEQUENCE)
+      }
+      return false
+    }
+
+    // Matched on the key alone: Ctrl may be released before C
+    if (suppressCtrlCUntilKeyUp && matchClipboardKey(ev) === 'c') {
+      if (ev.type === 'keyup') {
+        suppressCtrlCUntilKeyUp = false
+        return false
+      }
+      if (ev.type === 'keypress' || ev.repeat) {
+        ev.preventDefault()
+        return false
+      }
+      // A fresh press means the keyup was missed
+      suppressCtrlCUntilKeyUp = false
+    }
+
+    // Resolved before the keydown guard: keypress/keyup must be swallowed too
+    const clipboardAction = resolveClipboardAction(
+      ev,
+      CLIPBOARD_PLATFORM,
+      term.getSelection().length > 0
+    )
+
+    if (clipboardAction === 'paste') {
+      // No preventDefault: Chromium's native `paste` event must still fire, and
+      // the capture listener on term.element handles it.
+      return false
+    }
+
+    if (clipboardAction !== null) {
+      if (ev.type === 'keydown') {
+        ev.preventDefault()
+        const isHeldCopy = clipboardAction === 'copy' && ev.repeat
+        if (clipboardAction !== 'swallow' && !isHeldCopy) {
+          const selection = term.getSelection()
+          if (clipboardAction === 'copy-and-clear') {
+            // Cleared before the async write, so a quick second Ctrl+C sends SIGINT
+            suppressCtrlCUntilKeyUp = true
+            term.clearSelection()
+          }
+          navigator.clipboard
+            .writeText(selection)
+            .catch((err) => console.warn('Failed to copy terminal selection', err))
+        }
       }
       return false
     }
@@ -198,30 +290,6 @@ function getOrCreateInstance(
         ev.preventDefault()
         inst.onToggleSearch()
       }
-      return false
-    }
-
-    // Copy & Paste
-    if (
-      (IS_MAC && ev.metaKey && !ev.shiftKey && key === 'c' && term.hasSelection()) ||
-      (!IS_MAC && ev.ctrlKey && ev.shiftKey && key === 'c')
-    ) {
-      const selection = term.getSelection()
-      if (selection) {
-        void navigator.clipboard.writeText(selection)
-      }
-      return false
-    }
-
-    if (
-      (IS_MAC && ev.metaKey && !ev.shiftKey && key === 'v') ||
-      (!IS_MAC && ev.ctrlKey && ev.shiftKey && key === 'v')
-    ) {
-      void navigator.clipboard.readText().then((text) => {
-        if (text) {
-          window.fofoca.pty.write(sessionId, text)
-        }
-      })
       return false
     }
 
@@ -253,6 +321,7 @@ function getOrCreateInstance(
 export function attachTerminal({
   sessionId,
   harnessId,
+  targetKind,
   hasEverStarted,
   restoredMessage,
   slotEl,
@@ -260,8 +329,15 @@ export function attachTerminal({
   onToggleSearch,
   onFocus
 }: AttachTerminalParams): void {
-  const inst = getOrCreateInstance(sessionId, harnessId, hasEverStarted, restoredMessage)
+  const inst = getOrCreateInstance(
+    sessionId,
+    harnessId,
+    targetKind,
+    hasEverStarted,
+    restoredMessage
+  )
   inst.harnessId = harnessId
+  inst.targetKind = targetKind
   inst.onToggleSearch = onToggleSearch
   inst.onFocus = onFocus
 

@@ -2,6 +2,7 @@ import { GitBranchBadge } from '@renderer/components/shared/GitBranchBadge'
 import { HarnessBadge } from '@renderer/components/shared/HarnessBadge'
 import { McpSessionBadge } from '@renderer/components/shared/McpSessionBadge'
 import { StatusDot } from '@renderer/components/shared/StatusDot'
+import { focusTerminal } from '@renderer/components/Terminal/terminal-registry'
 import { useT } from '@renderer/i18n'
 import { type SessionRuntime, useWorkspaceStore } from '@renderer/store/useWorkspaceStore'
 import type { SessionStatus, TerminalSessionConfig } from '@shared/types'
@@ -276,6 +277,18 @@ export function VerticalTabsSidebar(): React.JSX.Element {
     window.addEventListener('mouseup', onUp)
   }
 
+  const handleSelectSession = (session: TerminalSessionConfig): void => {
+    if (viewMode === 'canvas' && session.inCanvas) {
+      requestCanvasFocus(session.id)
+      return
+    }
+    setActiveSession(session.id)
+    // Re-clicking the active tab triggers no re-render, so focus here
+    if (viewMode === 'tabs' && session.id === activeSessionId) {
+      focusTerminal(session.id)
+    }
+  }
+
   if (sidebarCollapsed) {
     return (
       <aside className="flex h-full w-11 shrink-0 flex-col items-center justify-between border-r border-slate-800/90 bg-[#111622] py-2.5 select-none">
@@ -338,13 +351,7 @@ export function VerticalTabsSidebar(): React.JSX.Element {
                 key={session.id}
                 type="button"
                 title={session.name}
-                onClick={() => {
-                  if (viewMode === 'canvas' && session.inCanvas) {
-                    requestCanvasFocus(session.id)
-                  } else {
-                    setActiveSession(session.id)
-                  }
-                }}
+                onClick={() => handleSelectSession(session)}
                 className={`flex h-6 w-6 items-center justify-center rounded-md border transition ${
                   isActive
                     ? 'border-sky-500/70 bg-slate-800'
@@ -481,13 +488,7 @@ export function VerticalTabsSidebar(): React.JSX.Element {
                 index={index}
                 isActive={session.id === activeSessionId}
                 viewMode={viewMode}
-                onSelect={() => {
-                  if (viewMode === 'canvas' && session.inCanvas) {
-                    requestCanvasFocus(session.id)
-                  } else {
-                    setActiveSession(session.id)
-                  }
-                }}
+                onSelect={() => handleSelectSession(session)}
                 onAddToCanvas={() => addSessionToCanvas(session.id)}
                 onStartOrRestart={() =>
                   void (isStopped ? startSession(session.id) : restartSession(session.id))
