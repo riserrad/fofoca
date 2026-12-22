@@ -28,7 +28,7 @@ A session's role was only a label. An actionable role carries guidelines and gua
 
 - Antigravity CLI on WSL has not been validated against a real `agy` binary; only the generated arguments and paths are covered by unit tests.
 - `agy` gives all `always_on` and global rules a shared budget of 20,000 tokens (24,000 bytes per file). The role fits easily, but with large user or workspace rules, over-budget rules are demoted to a file reference, and the role could be one of them.
-- With Antigravity CLI, `--continue` resumes the latest conversation of the folder, even one that is open in another session. In a test, session B (role B) started with `--continue` next to a live session A (role A) on the same folder resumed A's conversation and received **both** roles; A was not affected. The Launcher should warn about `--continue` with a role.
+- With Antigravity CLI, `--continue` resumes the latest conversation of the folder, even one that is open in another session. In a test, session B (role B) started with `--continue` next to a live session A (role A) on the same folder resumed A's conversation and received **both** roles; A was not affected. The Launcher warns about `--continue` with a role.
 - Claude Code records the system prompt per conversation. Resuming with `--continue` reuses the recorded prompt, so the role of the original conversation stays and a role added later is ignored.
 - `/clear` keeps the role in Claude Code; the file is read once per process.
 - With Antigravity CLI, `--continue` without `--add-dir` still applies the role while its directory exists, and stops once the directory is removed. The dead directory stays listed as a workspace of that conversation.

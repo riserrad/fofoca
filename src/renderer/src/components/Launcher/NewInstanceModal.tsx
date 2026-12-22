@@ -26,7 +26,18 @@ import {
 } from 'lucide-react'
 import type React from 'react'
 import { useEffect, useMemo, useState } from 'react'
+import { RoleSection } from './RoleSection'
 import { findRepoCollisions } from './repo-collision'
+import {
+  applyRoleDefaults,
+  buildRoleFields,
+  findRole,
+  getRoleWarnings,
+  ROLE_NONE,
+  type TouchedDefaults,
+  UNTOUCHED_DEFAULTS
+} from './role-selection'
+import { useRoleCatalog } from './useRoleCatalog'
 import {
   useBaseRefs,
   useLiveSessionRepos,
@@ -36,18 +47,10 @@ import {
 } from './useWorktreeLaunch'
 import { WorktreeSection } from './WorktreeSection'
 
-const ROLE_PRESET_KEYS = [
-  'launcher.rolePresets.architect',
-  'launcher.rolePresets.implementer',
-  'launcher.rolePresets.reviewer',
-  'launcher.rolePresets.researcher',
-  'launcher.rolePresets.tester'
-] as const
-
 const CLAUDE_MODEL_ALIASES = ['sonnet', 'opus', 'haiku'] as const
 
 export function NewInstanceModal(): React.JSX.Element | null {
-  const { t } = useT()
+  const { t, locale } = useT()
   const open = useWorkspaceStore((s) => s.launcherOpen)
   const defaultHarness = useWorkspaceStore((s) => s.launcherDefaultHarness)
   const addToCanvas = useWorkspaceStore((s) => s.launcherAddToCanvas)
@@ -62,7 +65,10 @@ export function NewInstanceModal(): React.JSX.Element | null {
 
   const [harnessId, setHarnessId] = useState<HarnessId>(defaultHarness)
   const [name, setName] = useState('')
-  const [role, setRole] = useState('')
+  const [roleSelection, setRoleSelection] = useState(ROLE_NONE)
+  const [customRole, setCustomRole] = useState('')
+  const [touched, setTouched] = useState<TouchedDefaults>(UNTOUCHED_DEFAULTS)
+  const [roleInstructions, setRoleInstructions] = useState<string>()
   const [color, setColor] = useState(AGENT_COLORS[0])
   const [cwd, setCwd] = useState('')
   const [targetKind, setTargetKind] = useState<'native' | 'wsl'>('native')
@@ -109,7 +115,19 @@ export function NewInstanceModal(): React.JSX.Element | null {
   const repoId = repo?.kind === 'repo' ? repo.repoId : undefined
   const worktreeActive = worktreeEnabled && isRepo
   const baseRefs = useBaseRefs(worktreeActive, target, repoToplevel)
-  const suggestedWorktreeName = suggestWorktreeName(role.trim() || name.trim())
+  const roleCatalog = useRoleCatalog(open, locale)
+  const { role, roleSnapshot } = useMemo(
+    () =>
+      buildRoleFields({
+        catalog: roleCatalog,
+        selection: roleSelection,
+        customLabel: customRole,
+        harnessId,
+        locale
+      }),
+    [roleCatalog, roleSelection, customRole, harnessId, locale]
+  )
+  const suggestedWorktreeName = suggestWorktreeName(role || name.trim())
   const { state: worktreePlan, resolveNow: resolveWorktreePlan } = useWorktreePlan({
     enabled: worktreeActive,
     target,
@@ -145,8 +163,6 @@ export function NewInstanceModal(): React.JSX.Element | null {
   const worktreeBlocked =
     worktreeEnabled &&
     (probing || (isRepo && (worktreePlan.status !== 'ready' || !!conflictingWorktreeFlag)))
-
-  const rolePresets = useMemo(() => ROLE_PRESET_KEYS.map((key) => t(key)), [t])
 
   const effortOptions: Array<{ value: AntigravityEffort & ClaudeCodeEffort; label: string }> =
     useMemo(
@@ -192,7 +208,10 @@ export function NewInstanceModal(): React.JSX.Element | null {
         ? `${t('launcher.defaultShellPrefix')} ${nextIndex}`
         : `${t('launcher.defaultAgentPrefix')} ${nextIndex}`
     )
-    setRole('')
+    setRoleSelection(ROLE_NONE)
+    setCustomRole('')
+    setTouched(UNTOUCHED_DEFAULTS)
+    setRoleInstructions(undefined)
     setColor(AGENT_COLORS[sessions.length % AGENT_COLORS.length])
     setCwd(recentCwds[0] || capabilities?.defaultCwd || '')
     setTargetKind('native')
@@ -236,7 +255,8 @@ export function NewInstanceModal(): React.JSX.Element | null {
     return {
       id: 'preview',
       name: name.trim() || 'Instance',
-      role: role.trim() || undefined,
+      role,
+      roleSnapshot,
       color,
       harnessId,
       cwd: cwd.trim() || capabilities?.defaultCwd || '.',
@@ -276,6 +296,7 @@ export function NewInstanceModal(): React.JSX.Element | null {
   }, [
     name,
     role,
+    roleSnapshot,
     color,
     harnessId,
     cwd,
@@ -301,6 +322,7 @@ export function NewInstanceModal(): React.JSX.Element | null {
     void window.fofoca.harness.preview(draftConfig).then((preview) => {
       if (active) {
         setCommandPreview(preview.command)
+        setRoleInstructions(preview.roleInstructions)
       }
     })
     return () => {
@@ -333,6 +355,18 @@ export function NewInstanceModal(): React.JSX.Element | null {
     } else if (name.startsWith(`${shellPrefix} `)) {
       setName(name.replace(shellPrefix, agentPrefix))
     }
+  }
+
+  const handleSelectRole = (selection: string): void => {
+    setRoleSelection(selection)
+    const next = applyRoleDefaults(
+      { agyMode, claudeMode, effort },
+      touched,
+      findRole(roleCatalog, selection)?.role
+    )
+    setAgyMode(next.agyMode)
+    setClaudeMode(next.claudeMode)
+    setEffort(next.effort)
   }
 
   const handlePickFolder = async (): Promise<void> => {
@@ -521,39 +555,20 @@ export function NewInstanceModal(): React.JSX.Element | null {
               />
             </div>
 
-            <div>
-              <label
-                htmlFor="fofoca-instance-role"
-                className="mb-1 block text-xs font-medium text-slate-300"
-              >
-                {t('launcher.role')}{' '}
-                <span className="text-slate-500">{t('launcher.optional')}</span>
-              </label>
-              <input
-                id="fofoca-instance-role"
-                type="text"
-                value={role}
-                onChange={(e) => setRole(e.target.value)}
-                placeholder={t('launcher.rolePlaceholder')}
-                className="w-full rounded-lg border border-slate-700/80 bg-[#0b0e14] px-3 py-2 text-xs text-slate-100 outline-none focus:border-sky-500"
-              />
-              <div className="mt-1.5 flex flex-wrap gap-1">
-                {rolePresets.map((preset) => (
-                  <button
-                    key={preset}
-                    type="button"
-                    onClick={() => setRole(role === preset ? '' : preset)}
-                    className={`rounded px-1.5 py-0.5 text-[10px] transition ${
-                      role === preset
-                        ? 'bg-violet-500/30 text-violet-200'
-                        : 'bg-slate-800/80 text-slate-400 hover:text-slate-200'
-                    }`}
-                  >
-                    {preset}
-                  </button>
-                ))}
-              </div>
-            </div>
+            <RoleSection
+              catalog={roleCatalog}
+              selection={roleSelection}
+              onSelectionChange={handleSelectRole}
+              customLabel={customRole}
+              onCustomLabelChange={setCustomRole}
+              warnings={getRoleWarnings({
+                harnessId,
+                role,
+                roleSnapshot,
+                continueLast,
+                extraArgs
+              })}
+            />
           </div>
 
           {/* Color picker */}
@@ -815,7 +830,10 @@ export function NewInstanceModal(): React.JSX.Element | null {
                     <select
                       id="fofoca-agent-mode"
                       value={agyMode}
-                      onChange={(e) => setAgyMode(e.target.value as AntigravityMode)}
+                      onChange={(e) => {
+                        setAgyMode(e.target.value as AntigravityMode)
+                        setTouched((prev) => ({ ...prev, agyMode: true }))
+                      }}
                       className="w-full rounded-lg border border-slate-700/80 bg-[#111622] px-2.5 py-1.5 text-xs text-slate-100 outline-none focus:border-sky-500"
                     >
                       {agyModeOptions.map((opt) => (
@@ -828,7 +846,10 @@ export function NewInstanceModal(): React.JSX.Element | null {
                     <select
                       id="fofoca-agent-mode"
                       value={claudeMode}
-                      onChange={(e) => setClaudeMode(e.target.value as ClaudeCodeMode)}
+                      onChange={(e) => {
+                        setClaudeMode(e.target.value as ClaudeCodeMode)
+                        setTouched((prev) => ({ ...prev, claudeMode: true }))
+                      }}
                       className="w-full rounded-lg border border-slate-700/80 bg-[#111622] px-2.5 py-1.5 text-xs text-slate-100 outline-none focus:border-orange-500"
                     >
                       {claudeModeOptions.map((opt) => (
@@ -850,9 +871,10 @@ export function NewInstanceModal(): React.JSX.Element | null {
                   <select
                     id="fofoca-agent-effort"
                     value={effort}
-                    onChange={(e) =>
+                    onChange={(e) => {
                       setEffort(e.target.value as AntigravityEffort & ClaudeCodeEffort)
-                    }
+                      setTouched((prev) => ({ ...prev, effort: true }))
+                    }}
                     className="w-full rounded-lg border border-slate-700/80 bg-[#111622] px-2.5 py-1.5 text-xs text-slate-100 outline-none focus:border-sky-500"
                   >
                     {effortOptions.map((opt) => (
@@ -1027,6 +1049,16 @@ export function NewInstanceModal(): React.JSX.Element | null {
             <div className="font-mono text-[11px] break-all text-sky-300">
               {commandPreview || '...'}
             </div>
+            {roleInstructions && (
+              <details className="mt-2 border-t border-slate-800/80 pt-2">
+                <summary className="cursor-pointer text-[10px] font-semibold tracking-wider text-slate-500 uppercase">
+                  {t('launcher.roleInstructions')}
+                </summary>
+                <pre className="mt-1 max-h-40 overflow-y-auto font-mono text-[11px] whitespace-pre-wrap text-slate-300">
+                  {roleInstructions}
+                </pre>
+              </details>
+            )}
           </div>
 
           {/* Footer Buttons */}

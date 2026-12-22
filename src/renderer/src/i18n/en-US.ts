@@ -141,11 +141,17 @@ export const enUS = {
   'launcher.role': 'Role',
   'launcher.optional': '(optional)',
   'launcher.rolePlaceholder': 'e.g., Reviewer, Frontend...',
-  'launcher.rolePresets.architect': 'Architect',
-  'launcher.rolePresets.implementer': 'Implementer',
-  'launcher.rolePresets.reviewer': 'Reviewer',
-  'launcher.rolePresets.researcher': 'Researcher',
-  'launcher.rolePresets.tester': 'Tester',
+  'launcher.roleNone': 'None',
+  'launcher.roleCustom': 'Custom label...',
+  'launcher.roleInstructions': 'Role instructions',
+  'launcher.roleWarning.shellLabelOnly':
+    'In a shell the role is only a visual label; nothing is injected.',
+  'launcher.roleWarning.claudeContinue':
+    'A resumed conversation keeps its original prompt, so this role may not apply until the conversation is compacted.',
+  'launcher.roleWarning.agyContinue':
+    'The role is applied, but the resumed conversation may belong to another session open in the same folder and end up with both roles.',
+  'launcher.roleWarning.claudeConflict':
+    'Your --append-system-prompt-file argument takes precedence; the role will not be injected.',
   'launcher.color': 'Color:',
   'launcher.executionTarget': 'Execution Target',
   'launcher.nativeTarget': 'Native ({platform})',

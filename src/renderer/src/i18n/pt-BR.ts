@@ -145,11 +145,17 @@ export const ptBR: Record<TranslationKey, string> = {
   'launcher.role': 'Papel',
   'launcher.optional': '(opcional)',
   'launcher.rolePlaceholder': 'Ex: Revisor, Frontend...',
-  'launcher.rolePresets.architect': 'Arquiteto',
-  'launcher.rolePresets.implementer': 'Implementador',
-  'launcher.rolePresets.reviewer': 'Revisor',
-  'launcher.rolePresets.researcher': 'Pesquisador',
-  'launcher.rolePresets.tester': 'Tester',
+  'launcher.roleNone': 'Nenhum',
+  'launcher.roleCustom': 'Rótulo livre...',
+  'launcher.roleInstructions': 'Instruções do papel',
+  'launcher.roleWarning.shellLabelOnly':
+    'No shell o papel é apenas um rótulo visual; nada é injetado.',
+  'launcher.roleWarning.claudeContinue':
+    'A conversa retomada mantém o prompt original; este papel pode não ser aplicado até a conversa ser compactada.',
+  'launcher.roleWarning.agyContinue':
+    'O papel é aplicado, mas a conversa retomada pode ser a de outra sessão aberta na mesma pasta e acumular os dois papéis.',
+  'launcher.roleWarning.claudeConflict':
+    'O seu argumento --append-system-prompt-file tem precedência; o papel não será injetado.',
   'launcher.color': 'Cor:',
   'launcher.executionTarget': 'Ambiente de Execução',
   'launcher.nativeTarget': 'Nativo ({platform})',

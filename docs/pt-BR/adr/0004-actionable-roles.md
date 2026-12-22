@@ -28,7 +28,7 @@ O papel de uma sessão era apenas um rótulo. Um papel acionável carrega diretr
 
 - O Antigravity CLI no WSL não foi validado com um binário real do `agy`; só os argumentos e caminhos gerados têm cobertura de testes unitários.
 - O `agy` dá a todas as rules `always_on` e globais um orçamento compartilhado de 20.000 tokens (24.000 bytes por arquivo). O papel cabe com folga, mas com rules grandes do usuário ou do workspace, as que excedem o orçamento viram apenas uma referência ao arquivo, e o papel pode ser uma delas.
-- No Antigravity CLI, `--continue` retoma a conversa mais recente da pasta, mesmo que ela esteja aberta em outra sessão. Em um teste, a sessão B (papel B) iniciada com `--continue` ao lado de uma sessão A viva (papel A) na mesma pasta retomou a conversa de A e recebeu **os dois** papéis; A não foi afetada. O Launcher deve avisar sobre `--continue` com papel.
+- No Antigravity CLI, `--continue` retoma a conversa mais recente da pasta, mesmo que ela esteja aberta em outra sessão. Em um teste, a sessão B (papel B) iniciada com `--continue` ao lado de uma sessão A viva (papel A) na mesma pasta retomou a conversa de A e recebeu **os dois** papéis; A não foi afetada. O Launcher avisa sobre `--continue` com papel.
 - O Claude Code grava o system prompt por conversa. Retomar com `--continue` reutiliza o prompt gravado: o papel da conversa original permanece e um papel adicionado depois é ignorado.
 - `/clear` mantém o papel no Claude Code; o arquivo é lido uma vez por processo.
 - No Antigravity CLI, `--continue` sem `--add-dir` ainda aplica o papel enquanto o diretório existir, e deixa de aplicar quando ele é removido. O diretório extinto continua listado como workspace daquela conversa.
