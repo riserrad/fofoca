@@ -6,9 +6,15 @@ import type {
 } from '../../shared/types'
 import { AntigravityAdapter } from './antigravity-adapter'
 import { ClaudeCodeAdapter } from './claude-code-adapter'
-import { ROLE_FILE_PLACEHOLDER, resolveRoleInstructions } from './role-launch'
+import { ROLE_DIR_PLACEHOLDER, ROLE_FILE_PLACEHOLDER, resolveRoleInstructions } from './role-launch'
 import { ShellAdapter } from './shell-adapter'
 import type { HarnessAdapter, LaunchSpec, McpLaunchContext } from './types'
+
+function previewRole(harnessId: HarnessId): McpLaunchContext['role'] {
+  return harnessId === 'antigravity'
+    ? { workspaceDir: ROLE_DIR_PLACEHOLDER }
+    : { systemPromptPath: ROLE_FILE_PLACEHOLDER }
+}
 
 export class HarnessRegistry {
   private readonly adapters = new Map<HarnessId, HarnessAdapter>()
@@ -59,7 +65,7 @@ export class HarnessRegistry {
       config,
       platform,
       capabilities,
-      roleInstructions ? { role: { systemPromptPath: ROLE_FILE_PLACEHOLDER } } : undefined
+      roleInstructions ? { role: previewRole(config.harnessId) } : undefined
     )
     const preview: LaunchPreview = {
       command: spec.displayCommand,

@@ -2,7 +2,7 @@
 
 # ADR 0004: Injeção Efêmera das Instruções de Papel
 
-- **Status**: Parcialmente implementado (`v0.1`): a injeção no Claude Code está implementada; no Antigravity CLI está planejada
+- **Status**: Implementado (`v0.1`)
 - **Data**: 2026-12-21
 
 ## Contexto
@@ -21,10 +21,13 @@ O papel de uma sessão era apenas um rótulo. Um papel acionável carrega diretr
    - com o frontmatter mínimo a sessão tinha 11 ferramentas em vez de 20, sem execução de comandos nem edição de arquivos;
    - com todas as ferramentas listáveis declaradas tinha 19 (`swarm` não pode ser listada), e o prompt ainda perdia as seções de identidade, skills, sandbox e eficiência de trabalho, entre outras (cerca de 41k para 18k caracteres);
    - um nome de ferramenta desconhecido aborta a inicialização.
-8. **Antigravity CLI: mecanismo planejado**: `--add-dir <dir da sessão>/fofoca-role` contendo `.agents/rules/role.md` (`trigger: always_on`). O spike manteve as 20 ferramentas e todas as seções do prompt, aplicou o papel já no primeiro turno, não misturou três sessões simultâneas, não alterou o workspace principal nem o diretório dos comandos, não exibiu pedido de confiança e deixou inalterados os arquivos de configurações e projetos em `~/.gemini`. Isso revisa a nota "sem `--add-dir`" do ADR 0002, que tratava apenas da configuração de MCP.
+8. **Antigravity CLI**: `--add-dir <dir da sessão>/fofoca-role` contendo `.agents/rules/role.md` (`trigger: always_on`), adicionado depois dos diretórios do usuário e nunca salvo nos `addDirs` da sessão. O corpo é exatamente o texto da pré-visualização, que começa orientando o agente a não ler, listar nem escrever nesse diretório. O diretório é sempre o subdiretório `fofoca-role`, nunca o diretório da sessão, que contém o token do broker. Um `--agent` passado pelo usuário não é conflito. O spike manteve as 20 ferramentas e todas as seções do prompt, aplicou o papel já no primeiro turno, não misturou três sessões simultâneas, não alterou o workspace principal nem o diretório dos comandos, não exibiu pedido de confiança e deixou inalterados os arquivos de configurações e projetos em `~/.gemini`. Isso revisa a nota "sem `--add-dir`" do ADR 0002, que tratava apenas da configuração de MCP.
 
 ## Consequências e Limitações Conhecidas
 
+- O Antigravity CLI no WSL não foi validado com um binário real do `agy`; só os argumentos e caminhos gerados têm cobertura de testes unitários.
+- O `agy` dá a todas as rules `always_on` e globais um orçamento compartilhado de 20.000 tokens (24.000 bytes por arquivo). O papel cabe com folga, mas com rules grandes do usuário ou do workspace, as que excedem o orçamento viram apenas uma referência ao arquivo, e o papel pode ser uma delas.
+- No Antigravity CLI, `--continue` retoma a conversa mais recente da pasta, mesmo que ela esteja aberta em outra sessão. Em um teste, a sessão B (papel B) iniciada com `--continue` ao lado de uma sessão A viva (papel A) na mesma pasta retomou a conversa de A e recebeu **os dois** papéis; A não foi afetada. O Launcher deve avisar sobre `--continue` com papel.
 - O Claude Code grava o system prompt por conversa. Retomar com `--continue` reutiliza o prompt gravado: o papel da conversa original permanece e um papel adicionado depois é ignorado.
 - `/clear` mantém o papel no Claude Code; o arquivo é lido uma vez por processo.
 - No Antigravity CLI, `--continue` sem `--add-dir` ainda aplica o papel enquanto o diretório existir, e deixa de aplicar quando ele é removido. O diretório extinto continua listado como workspace daquela conversa.

@@ -126,13 +126,98 @@ describe('role launch', () => {
     for (const config of [
       makeConfig({ roleSnapshot: undefined }),
       makeConfig({ roleSnapshot: { ...roleSnapshot, guidelines: '' } }),
-      makeConfig({ harnessId: 'shell' }),
-      makeConfig({ harnessId: 'antigravity' })
+      makeConfig({ harnessId: 'shell' })
     ]) {
       expect(await withRoleContext(config, makeManager(), brokerDown)).toBeUndefined()
       const preview = registry.buildPreview(config, 'linux')
       expect(preview.roleInstructions).toBeUndefined()
       expect(preview.args).not.toContain('--append-system-prompt-file')
+      expect(preview.args).not.toContain('--add-dir')
     }
+  })
+
+  describe('antigravity', () => {
+    const agy = (overrides: Partial<TerminalSessionConfig> = {}) =>
+      makeConfig({ harnessId: 'antigravity', ...overrides })
+    const addedDirs = (args: string[]) => args.filter((_, i) => args[i - 1] === '--add-dir')
+
+    it.each([
+      ['en-US', 'Do not read, list or write in it'],
+      ['pt-BR', 'Não leia, liste nem escreva nele']
+    ] as const)('writes exactly the previewed %s text to role.md', async (locale, notice) => {
+      const config = agy({ roleSnapshot: { ...roleSnapshot, locale } })
+      const context = await withRoleContext(config, makeManager(), brokerDown)
+      const roleDir = context?.role?.workspaceDir as string
+      const preview = registry.buildPreview(config, 'linux')
+
+      expect(preview.roleInstructions).toContain(notice)
+      expect(preview.args).toEqual(['--add-dir', '<role-dir>'])
+      expect(readFileSync(path.join(roleDir, '.agents', 'rules', 'role.md'), 'utf8')).toBe(
+        `---\ntrigger: always_on\n---\n${preview.roleInstructions}`
+      )
+      // Broker down: no settings file is generated.
+      expect(context).toEqual({ role: { workspaceDir: roleDir } })
+    })
+
+    it('adds only the role directory, never the session directory holding the token', async () => {
+      const manager = makeManager()
+      const config = agy()
+      const context = await withRoleContext(config, manager, brokerDown)
+      const sessionDir = path.join(manager.runRootDir, config.id)
+
+      expect(context?.role?.workspaceDir).toBe(path.join(sessionDir, 'fofoca-role'))
+      const spec = registry.buildLaunchSpec(config, 'linux', undefined, context)
+      expect(addedDirs(spec.args)).not.toContain(sessionDir)
+
+      await manager.cleanupSession(config.id)
+      expect(existsSync(sessionDir)).toBe(false)
+    })
+
+    it('comes after the user directories and extraArgs, without persisting itself', async () => {
+      const addDirs = ['/user/a']
+      const config = agy({ antigravity: { addDirs, extraArgs: '--add-dir /user/b' } })
+      const context = await withRoleContext(config, makeManager(), async () => ({
+        settingsPath: '/tmp/settings.json'
+      }))
+      const roleDir = context?.role?.workspaceDir as string
+
+      expect(registry.buildLaunchSpec(config, 'linux', undefined, context).args).toEqual([
+        '--add-dir',
+        '/user/a',
+        '--add-dir',
+        '/user/b',
+        '--add-dir',
+        roleDir,
+        '--settings',
+        '/tmp/settings.json'
+      ])
+      expect(addDirs).toEqual(['/user/a'])
+    })
+
+    it('gives concurrent sessions distinct directories', async () => {
+      const manager = makeManager()
+      const [a, b] = await Promise.all(
+        ['sess-a', 'sess-b'].map((id) => withRoleContext(agy({ id }), manager, brokerDown))
+      )
+      expect(a?.role?.workspaceDir).not.toBe(b?.role?.workspaceDir)
+    })
+
+    it('passes a quoted WSL path containing spaces', async () => {
+      const manager = makeManager()
+      const config = agy({ target: { kind: 'wsl', distro: 'Ubuntu' } })
+      const context = await withRoleContext(config, manager, brokerDown)
+      const roleDir = context?.role?.workspaceDir as string
+
+      expect(roleDir).toBe(
+        windowsPathToWsl(path.join(manager.runRootDir, config.id, 'fofoca-role'))
+      )
+      const command = registry.buildLaunchSpec(config, 'win32', undefined, context).args.at(-1)
+      expect(command).toBe(`agy --add-dir '${roleDir}'`)
+    })
+
+    it('leaves the arguments unchanged without a role', () => {
+      const config = agy({ roleSnapshot: undefined, antigravity: { addDirs: ['/user/a'] } })
+      expect(registry.buildPreview(config, 'linux').args).toEqual(['--add-dir', '/user/a'])
+    })
   })
 })
