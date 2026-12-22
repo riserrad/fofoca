@@ -6,6 +6,7 @@ import type {
 } from '../../shared/types'
 import { AntigravityAdapter } from './antigravity-adapter'
 import { ClaudeCodeAdapter } from './claude-code-adapter'
+import { ROLE_FILE_PLACEHOLDER, resolveRoleInstructions } from './role-launch'
 import { ShellAdapter } from './shell-adapter'
 import type { HarnessAdapter, LaunchSpec, McpLaunchContext } from './types'
 
@@ -52,12 +53,21 @@ export class HarnessRegistry {
     platform: NodeJS.Platform,
     capabilities?: SystemCapabilities
   ): LaunchPreview {
-    const spec = this.buildLaunchSpec(config, platform, capabilities)
-    return {
+    // Same builder as the real injection; nothing is written to disk.
+    const roleInstructions = resolveRoleInstructions(config)
+    const spec = this.buildLaunchSpec(
+      config,
+      platform,
+      capabilities,
+      roleInstructions ? { role: { systemPromptPath: ROLE_FILE_PLACEHOLDER } } : undefined
+    )
+    const preview: LaunchPreview = {
       command: spec.displayCommand,
       executable: spec.file,
       args: spec.args,
       cwd: spec.cwd
     }
+    if (roleInstructions) preview.roleInstructions = roleInstructions
+    return preview
   }
 }

@@ -1,4 +1,4 @@
-import type { AppLocale, CustomRoleCatalog } from './types'
+import type { AppLocale, RoleCatalog } from './types'
 
 export const BUILTIN_ID_PREFIX = 'builtin:'
 export const BUILTIN_CATEGORY_ID = 'builtin:software-engineering'
@@ -94,7 +94,7 @@ const COPY: Record<AppLocale, { category: string; roles: Record<PresetId, Preset
   }
 }
 
-export function getBuiltinCatalog(locale: AppLocale): CustomRoleCatalog {
+export function getBuiltinCatalog(locale: AppLocale): RoleCatalog {
   const copy = COPY[locale]
   return {
     categories: [{ id: BUILTIN_CATEGORY_ID, name: copy.category, builtin: true }],

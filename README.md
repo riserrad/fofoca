@@ -127,7 +127,7 @@ npm run check       # Full verification gate (lint + typecheck + test + build)
 Ideas are proposed, discussed, and prioritized openly in [**GitHub Discussions**](https://github.com/riserrad/fofoca/discussions):
 
 - **Roadmap & Ideas**: [Product roadmap (`v0.1` and beyond)](https://github.com/riserrad/fofoca/discussions/95) · [Propose or vote on ideas](https://github.com/riserrad/fofoca/discussions/categories/ideas)
-- **Architecture & design decisions (ADRs)**: [Architecture Overview](./docs/architecture.md) · [ADR 0001 (Stack)](./docs/adr/0001-electron-node-pty-stack.md) · [ADR 0002 (Canvas & MCP)](./docs/adr/0002-canvas-and-mcp-communication.md) · [ADR 0003 (Git Worktrees)](./docs/adr/0003-git-worktree-isolation.md)
+- **Architecture & design decisions (ADRs)**: [Architecture Overview](./docs/architecture.md) · [ADR 0001 (Stack)](./docs/adr/0001-electron-node-pty-stack.md) · [ADR 0002 (Canvas & MCP)](./docs/adr/0002-canvas-and-mcp-communication.md) · [ADR 0003 (Git Worktrees)](./docs/adr/0003-git-worktree-isolation.md) · [ADR 0004 (Roles)](./docs/adr/0004-actionable-roles.md)
 - **Contributing & Governance**: [Contributing Guide](./CONTRIBUTING.md) · [Developing Fofoca with AI agents](./docs/agentic-development.md) · [AGENTS.md](./AGENTS.md) · [Security Policy](./SECURITY.md) · [Code of Conduct](./CODE_OF_CONDUCT.md)
 
 ## License

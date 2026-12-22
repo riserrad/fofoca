@@ -5,7 +5,6 @@ import type {
   AppSettings,
   AppSettingsPatch,
   ContextResetResult,
-  CustomRoleCatalog,
   ExecutionTarget,
   GitBranchWorktreeResult,
   GitListRefsResult,
@@ -17,6 +16,7 @@ import type {
   PtyDataEvent,
   PtyExitEvent,
   PtyStatusEvent,
+  RoleCatalog,
   RoleCategoryInput,
   RoleInput,
   RoleMutationResult,
@@ -56,7 +56,7 @@ export interface FofocaApi {
     preview: (config: TerminalSessionConfig) => Promise<LaunchPreview>
   }
   roles: {
-    list: () => Promise<CustomRoleCatalog>
+    list: () => Promise<RoleCatalog>
     saveRole: (input: RoleInput) => Promise<RoleMutationResult>
     deleteRole: (id: string) => Promise<RoleMutationResult>
     saveCategory: (input: RoleCategoryInput) => Promise<RoleMutationResult>

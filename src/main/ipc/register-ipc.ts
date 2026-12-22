@@ -130,7 +130,14 @@ export function registerIpcHandlers(deps: RegisterIpcDependencies): void {
         ptyManager.reportSpawnError(payload.config.id, err)
         throw err
       }
-      const mcpContext = await mcp.prepareSessionLaunch(payload.config)
+      let mcpContext: McpLaunchContext | undefined
+      try {
+        mcpContext = await mcp.prepareSessionLaunch(payload.config)
+      } catch (err) {
+        await mcp.cleanupSession(payload.config.id)
+        ptyManager.reportSpawnError(payload.config.id, err)
+        throw err
+      }
       try {
         return ptyManager.spawn(
           payload.config,

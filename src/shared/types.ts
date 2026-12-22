@@ -94,8 +94,8 @@ export interface SessionRoleProfileSnapshot {
   locale: AppLocale
 }
 
-/** User-defined categories and roles only; built-ins come from `getBuiltinCatalog`. */
-export interface CustomRoleCatalog {
+/** A set of categories and roles: the custom ones (`roles:*`) or the built-in presets. */
+export interface RoleCatalog {
   categories: RoleCategory[]
   roles: RoleProfile[]
 }
@@ -129,7 +129,7 @@ export type RoleMutationFailure =
   | 'io-error'
 
 export type RoleMutationResult =
-  { ok: true; id: string; catalog: CustomRoleCatalog } | { ok: false; reason: RoleMutationFailure }
+  { ok: true; id: string; catalog: RoleCatalog } | { ok: false; reason: RoleMutationFailure }
 
 export interface CanvasRect {
   x: number

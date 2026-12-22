@@ -52,6 +52,7 @@ describe('RolesStorage', () => {
       roles: [{ id: roleId, name: 'Editor', categoryId, guardrails: 'No code.', builtin: false }]
     })
     expect(JSON.parse(readFileSync(file, 'utf8')).version).toBe(1)
+    expect(readFileSync(file, 'utf8')).not.toContain('builtin":')
 
     expect(storage.deleteCategory(categoryId)).toEqual({ ok: false, reason: 'category-not-empty' })
     idOf(storage.deleteRole(roleId))

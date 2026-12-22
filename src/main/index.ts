@@ -14,6 +14,7 @@ import { GitService } from './git/git-service'
 import { WorktreeJournal } from './git/worktree-journal'
 import { WorktreeProvisioner } from './git/worktree-provisioner'
 import { HarnessRegistry } from './harnesses/registry'
+import { withRoleContext } from './harnesses/role-launch'
 import type { McpLaunchContext } from './harnesses/types'
 import { type McpLifecycleOrchestrator, registerIpcHandlers } from './ipc/register-ipc'
 import { executeContextReset } from './mcp/context-reset'
@@ -203,6 +204,12 @@ async function prepareSessionLaunch(
 
   await cleanupSessionMcp(config.id)
 
+  return withRoleContext(config, ephemeralConfig, () => prepareMcpContext(config))
+}
+
+async function prepareMcpContext(
+  config: TerminalSessionConfig
+): Promise<McpLaunchContext | undefined> {
   if (!isMcpCapableHarness(config.harnessId)) {
     return undefined
   }

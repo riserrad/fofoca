@@ -7,7 +7,7 @@ import {
 } from '../../shared/builtin-roles'
 import { CATEGORY_NAME_MAX, normalizeName, validateRoleInput } from '../../shared/role-profile'
 import type {
-  CustomRoleCatalog,
+  RoleCatalog,
   RoleCategory,
   RoleMutationFailure,
   RoleMutationResult,
@@ -19,14 +19,14 @@ const CUSTOM_ID_PREFIX = 'custom:'
 const FILE_VERSION = 1
 
 interface ReadResult {
-  catalog: CustomRoleCatalog
+  catalog: RoleCatalog
   /** `lossy`: something on disk was dropped or repaired, so it is backed up before overwriting. */
   status: 'ok' | 'lossy' | 'unsupported' | 'unreadable'
 }
 
-type Mutation = { id: string; catalog: CustomRoleCatalog } | RoleMutationFailure
+type Mutation = { id: string; catalog: RoleCatalog } | RoleMutationFailure
 
-const emptyCatalog = (): CustomRoleCatalog => ({ categories: [], roles: [] })
+const emptyCatalog = (): RoleCatalog => ({ categories: [], roles: [] })
 
 const sameName = (a: string, b: string): boolean =>
   a.normalize('NFC').toLocaleLowerCase('en-US') === b.normalize('NFC').toLocaleLowerCase('en-US')
@@ -91,7 +91,7 @@ function parseCatalog(value: unknown): ReadResult {
 export class RolesStorage {
   constructor(private readonly filePath: string) {}
 
-  load(): CustomRoleCatalog {
+  load(): RoleCatalog {
     return this.read().catalog
   }
 
@@ -191,7 +191,7 @@ export class RolesStorage {
     }
   }
 
-  private mutate(apply: (catalog: CustomRoleCatalog) => Mutation): RoleMutationResult {
+  private mutate(apply: (catalog: RoleCatalog) => Mutation): RoleMutationResult {
     const { catalog, status } = this.read()
     if (status === 'unsupported') return failure('unsupported-version')
     // A file we could not read may be intact; overwriting it would destroy the user's roles.
@@ -201,7 +201,12 @@ export class RolesStorage {
     if (typeof outcome === 'string') return failure(outcome)
     try {
       if (status === 'lossy') copyFileSync(this.filePath, `${this.filePath}.bak`)
-      writeJsonAtomic(this.filePath, { version: FILE_VERSION, ...outcome.catalog })
+      // `builtin` is implied: only custom items are ever written, and reads set it back.
+      writeJsonAtomic(this.filePath, {
+        version: FILE_VERSION,
+        categories: outcome.catalog.categories.map(({ builtin, ...category }) => category),
+        roles: outcome.catalog.roles.map(({ builtin, ...role }) => role)
+      })
     } catch {
       return failure('io-error')
     }

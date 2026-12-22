@@ -49,6 +49,12 @@ export interface ProvisionedClaudeSessionConfig {
   transportMode: 'http' | 'wsl-http' | 'wsl-stdio'
 }
 
+export interface ProvisionClaudeRoleInput {
+  sessionId: string
+  target: ExecutionTarget
+  instructions: string
+}
+
 export interface EphemeralConfigManagerOptions {
   baseDir?: string
   globalPluginDir?: string
@@ -440,6 +446,17 @@ export class EphemeralConfigManager {
       bridgeConfigPath,
       transportMode: 'wsl-stdio'
     }
+  }
+
+  /** Writes the role instructions and returns their path as the target sees it. */
+  async provisionClaudeRole(input: ProvisionClaudeRoleInput): Promise<string> {
+    const ephemeralDir = path.join(this.runRootDir, sanitizeSessionId(input.sessionId))
+    mkdirSync(ephemeralDir, { recursive: true })
+    this.sessionDirs.set(input.sessionId, ephemeralDir)
+
+    const rolePath = path.join(ephemeralDir, 'role-instructions.md')
+    writeFileSync(rolePath, input.instructions, { encoding: 'utf8', mode: 0o600 })
+    return input.target.kind === 'wsl' ? windowsPathToWsl(rolePath) : rolePath
   }
 
   async cleanupSession(sessionId: string): Promise<void> {
