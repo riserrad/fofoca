@@ -51,6 +51,7 @@ flowchart LR
 - **Tabs & Infinite Canvas, nothing resets** - Switch between vertical tabs and a canvas of live, resizable terminal cards without restarting what's running or losing terminal history.
 - **Visual Agent Wiring & Auto-Wake** - Draw one-way (`A → B`) or two-way (`A ↔ B`) wires on the Canvas so connected agents can see and message each other through MCP (the standard protocol AI CLIs use to call tools), waking idle agents when a message arrives.
 - **One-Toggle Git Worktree Isolation** - Launch each agent on its own branch and Git worktree (a separate checkout of the same repo) from the launcher so parallel agents never overwrite each other's work ([design notes](./docs/adr/0003-git-worktree-isolation.md)).
+- **Actionable Roles & Custom Categories** - Assign built-in or custom roles (with guidelines and guardrails) per session; Fofoca injects them ephemerally without editing your repo or global CLI config, and exposes peer roles on the Canvas ([design notes](./docs/adr/0004-actionable-roles.md)).
 - **Built-in CLI Launchers** - Dedicated launchers for **Antigravity CLI** (`agy`) and **Claude Code** (`claude`), plus regular and WSL shells; Fofoca connects them automatically (a temporary config for Claude Code, a Fofoca-owned plugin for `agy`) and never edits your own CLI settings.
 - **Windows, macOS, Linux & WSL** - Runs natively on all three, detects your WSL distros automatically, and switches the UI between English and Portuguese (Brazil) instantly.
 
@@ -127,7 +128,7 @@ npm run check       # Full verification gate (lint + typecheck + test + build)
 Ideas are proposed, discussed, and prioritized openly in [**GitHub Discussions**](https://github.com/riserrad/fofoca/discussions):
 
 - **Roadmap & Ideas**: [Product roadmap (`v0.1` and beyond)](https://github.com/riserrad/fofoca/discussions/95) · [Propose or vote on ideas](https://github.com/riserrad/fofoca/discussions/categories/ideas)
-- **Architecture & design decisions (ADRs)**: [Architecture Overview](./docs/architecture.md) · [ADR 0001 (Stack)](./docs/adr/0001-electron-node-pty-stack.md) · [ADR 0002 (Canvas & MCP)](./docs/adr/0002-canvas-and-mcp-communication.md) · [ADR 0003 (Git Worktrees)](./docs/adr/0003-git-worktree-isolation.md)
+- **Architecture & design decisions (ADRs)**: [Architecture Overview](./docs/architecture.md) · [ADR 0001 (Stack)](./docs/adr/0001-electron-node-pty-stack.md) · [ADR 0002 (Canvas & MCP)](./docs/adr/0002-canvas-and-mcp-communication.md) · [ADR 0003 (Git Worktrees)](./docs/adr/0003-git-worktree-isolation.md) · [ADR 0004 (Roles)](./docs/adr/0004-actionable-roles.md)
 - **Contributing & Governance**: [Contributing Guide](./CONTRIBUTING.md) · [Developing Fofoca with AI agents](./docs/agentic-development.md) · [AGENTS.md](./AGENTS.md) · [Security Policy](./SECURITY.md) · [Code of Conduct](./CODE_OF_CONDUCT.md)
 
 ## License

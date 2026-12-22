@@ -64,3 +64,21 @@ export function findClaudeWorktreeFlag(extraArgs?: string): string | undefined {
   }
   return undefined
 }
+
+/**
+ * Returns the `--append-system-prompt-file` token in `extraArgs`, or `undefined`. Claude Code keeps
+ * only the last occurrence, silently, so the user's file wins and Fofoca does not inject a role.
+ * The other system prompt flags add to the role and are not conflicts.
+ */
+export function findClaudeRolePromptFileFlag(extraArgs?: string): string | undefined {
+  for (const token of splitExtraArgs(extraArgs)) {
+    if (token === '--') return undefined
+    if (
+      token === '--append-system-prompt-file' ||
+      token.startsWith('--append-system-prompt-file=')
+    ) {
+      return token
+    }
+  }
+  return undefined
+}

@@ -42,6 +42,11 @@ export class ClaudeCodeAdapter implements HarnessAdapter {
       }
     }
 
+    // After extraArgs, before the MCP flags and the `--` that introduces the initial prompt.
+    if (mcpContext?.role?.systemPromptPath) {
+      args.push('--append-system-prompt-file', mcpContext.role.systemPromptPath)
+    }
+
     if (mcpContext?.mcpConfigPath) {
       args.push(
         '--mcp-config',

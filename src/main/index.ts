@@ -2,6 +2,7 @@ import { release } from 'node:os'
 import path from 'node:path'
 import { app, BrowserWindow, shell } from 'electron'
 import { IPC_CHANNELS } from '../shared/ipc-channels'
+import { normalizeRoleSnapshot } from '../shared/role-profile'
 import type {
   AgentEdge,
   McpBrokerState,
@@ -14,6 +15,7 @@ import { GitService } from './git/git-service'
 import { WorktreeJournal } from './git/worktree-journal'
 import { WorktreeProvisioner } from './git/worktree-provisioner'
 import { HarnessRegistry } from './harnesses/registry'
+import { withRoleContext } from './harnesses/role-launch'
 import type { McpLaunchContext } from './harnesses/types'
 import { type McpLifecycleOrchestrator, registerIpcHandlers } from './ipc/register-ipc'
 import { executeContextReset } from './mcp/context-reset'
@@ -25,6 +27,7 @@ import { isMcpCapableHarness } from './mcp/topology-graph'
 import type { TopologySession } from './mcp/types'
 import { WakeupCoordinator } from './mcp/wakeup-coordinator'
 import { PtyManager } from './pty/pty-manager'
+import { RolesStorage } from './storage/roles-storage'
 import { SettingsStorage } from './storage/settings-storage'
 import { markInterruptedProvisioning, WorkspaceStorage } from './storage/workspace-storage'
 import { probeSystemCapabilities } from './system/system-probe'
@@ -120,6 +123,7 @@ function buildTopologySessions(): TopologySession[] {
     id: session.id,
     name: session.name,
     role: session.role,
+    roleSnapshot: normalizeRoleSnapshot(session.roleSnapshot),
     harnessId: session.harnessId,
     status: sessionStatuses.get(session.id) ?? 'exited',
     cwd: session.cwd,
@@ -202,6 +206,12 @@ async function prepareSessionLaunch(
 
   await cleanupSessionMcp(config.id)
 
+  return withRoleContext(config, ephemeralConfig, () => prepareMcpContext(config))
+}
+
+async function prepareMcpContext(
+  config: TerminalSessionConfig
+): Promise<McpLaunchContext | undefined> {
   if (!isMcpCapableHarness(config.harnessId)) {
     return undefined
   }
@@ -381,6 +391,7 @@ app.whenReady().then(async () => {
     ptyManager,
     registry,
     storage,
+    roles: new RolesStorage(path.join(app.getPath('userData'), 'fofoca-roles.json')),
     mcp: mcpOrchestrator,
     git: gitMetadataService,
     worktrees: worktreeProvisioner,

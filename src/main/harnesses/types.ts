@@ -4,6 +4,8 @@ export interface McpLaunchContext {
   settingsPath?: string
   bridgeConfigPath?: string
   mcpConfigPath?: string
+  /** Ephemeral role injection, independent of the broker being up. */
+  role?: { systemPromptPath?: string; workspaceDir?: string }
 }
 
 export interface LaunchSpec {

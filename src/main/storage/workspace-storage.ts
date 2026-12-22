@@ -1,4 +1,5 @@
 import { existsSync, readFileSync } from 'node:fs'
+import { normalizeRoleSnapshot } from '../../shared/role-profile'
 import type {
   AgentEdge,
   CanvasViewport,
@@ -146,11 +147,24 @@ function normalizeSessions(sessions: unknown): TerminalSessionConfig[] {
   if (!Array.isArray(sessions)) return []
   return sessions.map((item) => {
     const session = item as TerminalSessionConfig
-    if (!session || typeof session !== 'object' || !('worktree' in session)) return session
-    const { worktree, ...rest } = session
-    const normalized = normalizeWorktree(worktree)
-    return normalized ? { ...rest, worktree: normalized } : rest
+    if (!session || typeof session !== 'object') return session
+    return withNormalizedRole(withNormalizedWorktree(session))
   })
+}
+
+function withNormalizedWorktree(session: TerminalSessionConfig): TerminalSessionConfig {
+  if (!('worktree' in session)) return session
+  const { worktree, ...rest } = session
+  const normalized = normalizeWorktree(worktree)
+  return normalized ? { ...rest, worktree: normalized } : rest
+}
+
+/** An invalid snapshot is dropped while the plain `role` label is kept. */
+function withNormalizedRole(session: TerminalSessionConfig): TerminalSessionConfig {
+  if (!('roleSnapshot' in session)) return session
+  const { roleSnapshot, ...rest } = session
+  const normalized = normalizeRoleSnapshot(roleSnapshot)
+  return normalized ? { ...rest, role: normalized.name, roleSnapshot: normalized } : rest
 }
 
 function normalizeRootOverrides(value: unknown): WorktreeRootOverride[] | undefined {

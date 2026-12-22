@@ -1,5 +1,11 @@
 import type { AgentEdge, HarnessId } from '../../shared/types'
-import type { GitAwareFields, PeerInfo, ResolveTargetResult, TopologySession } from './types'
+import type {
+  GitAwareFields,
+  PeerInfo,
+  ResolveTargetResult,
+  RoleAwareFields,
+  TopologySession
+} from './types'
 
 export function isMcpCapableHarness(harnessId: HarnessId): boolean {
   return harnessId === 'antigravity' || harnessId === 'claude-code'
@@ -30,6 +36,16 @@ export function toGitAwareFields(session: TopologySession): GitAwareFields {
     gitBranch: session.git?.gitBranch ?? null,
     isWorktree: session.git?.isWorktree ?? null,
     resolvedAt: session.git?.resolvedAt ?? null
+  }
+}
+
+export function toRoleAwareFields(session: TopologySession): RoleAwareFields {
+  const snapshot = session.roleSnapshot
+  if (!snapshot) return {}
+  return {
+    roleCategory: snapshot.category,
+    ...(snapshot.guidelines ? { roleGuidelines: snapshot.guidelines } : {}),
+    ...(snapshot.guardrails ? { roleGuardrails: snapshot.guardrails } : {})
   }
 }
 
@@ -107,7 +123,8 @@ export function getPeersForSession(
       canReceive,
       edgeId: edge.id,
       edgeLabel,
-      ...toGitAwareFields(peerSession)
+      ...toGitAwareFields(peerSession),
+      ...toRoleAwareFields(peerSession)
     })
   }
 

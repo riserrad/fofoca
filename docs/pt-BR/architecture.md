@@ -33,12 +33,14 @@ flowchart TB
         Registry["HarnessRegistry (Antigravity, Claude Code, Shell)"]
         Pty["PtyManager (node-pty + batching 16ms + ring buffer)"]
         Storage["WorkspaceStorage (JSON atômico)"]
+        Roles["RolesStorage (fofoca-roles.json)"]
         Update["UpdateService (verificação de Releases no GitHub)"]
         Settings["SettingsStorage (fofoca-settings.json)"]
         Ipc --> Probe
         Ipc --> Registry
         Ipc --> Pty
         Ipc --> Storage
+        Ipc --> Roles
         Ipc --> Update
         Registry --> Pty
         Update --> Settings
@@ -81,12 +83,21 @@ flowchart TB
   - Construído sobre `@xyflow/react` com cards opt-in (arrastáveis, redimensionáveis e colapsáveis), terminais vivos interativos, minimapa/zoom e conexões `AgentEdge` unidirecionais e bidirecionais persistidas no `WorkspaceStorage`.
 
 - **Local MCP Broker e Wake-up de TUIs (`src/main/mcp/`)**:
-  - `McpBroker` hospeda um servidor MCP Streamable HTTP em `127.0.0.1:0` com Bearer tokens de 256 bits por sessão, validação de `Origin`/`Host` e 3 tools guiadas pelo Canvas (`fofoca_list_peers`, `fofoca_send_message`, `fofoca_read_inbox`) apoiadas por `InboxStore` e `topology-graph.ts`. O `GitMetadataCache` mantém um snapshot git por sessão (`repoId`, `gitBranch`, `isWorktree`, `resolvedAt`) atualizado no início da sessão e a cada transição `busy → idle`; `fofoca_list_peers` apenas lê o cache (nenhum processo git no caminho do request), e as instruções do servidor declaram o contrato commit-before-review.
+  - `McpBroker` hospeda um servidor MCP Streamable HTTP em `127.0.0.1:0` com Bearer tokens de 256 bits por sessão, validação de `Origin`/`Host` e 3 tools guiadas pelo Canvas (`fofoca_list_peers`, `fofoca_send_message`, `fofoca_read_inbox`) apoiadas por `InboxStore` e `topology-graph.ts`. O `GitMetadataCache` mantém um snapshot git por sessão (`repoId`, `gitBranch`, `isWorktree`, `resolvedAt`) atualizado no início da sessão e a cada transição `busy → idle`; `fofoca_list_peers` apenas lê o cache (nenhum processo git no caminho do request), reporta `roleCategory`, `roleGuidelines` e `roleGuardrails` (omitidos quando ausentes) para o chamador e pares conectados como metadados descritivos (não são instruções para quem lê), e as instruções do servidor declaram o contrato commit-before-review.
   - `EphemeralConfigManager` provisiona:
     - **Antigravity (`agy`)**: um plugin global gerenciado do `agy` (`~/.gemini/config/plugins/fofoca/`, nativo e WSL2) com `tools.<tool>.eager: true` e arquivos por sessão `bridge-config.json` + `--settings` (merge _read-only_) via `FOFOCA_MCP_BRIDGE_CONFIG` (`wsl-stdio-bridge.js` com `ELECTRON_RUN_AS_NODE=1` e modo inerte fora do Fofoca).
     - **Claude Code (`claude`)**: um arquivo efêmero por sessão `claude-mcp-config.json` (Streamable HTTP em alvos nativos e WSL com rede `mirrored`, ou ponte stdio `wsl-stdio-bridge.js` em WSL NAT) injetado pelo `ClaudeCodeAdapter` (`claude-code-adapter.ts`) via `--mcp-config <path>` e `--allowedTools mcp__fofoca__*` sem alterar a configuração global do Claude.
   - `WakeupCoordinator` combina `AGY_CLI_OSC94=on` (parsing `OSC 9;4`) e rastreamento de digitação no `PtyManager` (`userInputDirty`, cooldown de 3500 ms, debounce de 700 ms) com botão manual "Acordar" e toggle Auto-wake na `StatusBar`.
   - **"Resetar contexto" no Canvas** (`src/shared/context-reset.ts`, `src/main/mcp/context-reset.ts`): um botão na toolbar reseta no próprio lugar (mesmo PTY, sem reiniciar) toda sessão `agy`/`claude` ociosa e sem texto digitado. Fica desabilitado enquanto qualquer agente estiver `busy`/`provisioning`; sessões `shell` são ignoradas. Ao confirmar, o Main reavalia as mesmas regras compartilhadas contra o estado vivo e aborta se algum agente ficou ocupado ou se há injeção de wake-up em andamento. Para cada sessão restante, cancela o wake-up pendente, esvazia o `InboxStore` e escreve o `contextResetInput` do adapter (`/clear`, depois `\r` após 150 ms) via `writeSystem`, que nunca marca `userInputDirty`. O `\r` é descartado se o usuário digitou ou o PTY saiu no intervalo.
+
+- **Papéis Acionáveis e Injeção Efêmera (`src/main/storage/roles-storage.ts`, `src/main/harnesses/role-launch.ts`, `src/shared/role-profile.ts`, `src/shared/builtin-roles.ts`)**:
+  - Categorias e presets embutidos (`builtin:*`) ficam em `builtin-roles.ts`; categorias e papéis personalizados (`custom:*`) são persistidos de forma atômica pelo `RolesStorage` em `userData/fofoca-roles.json` (schema versionado, gerando backup `.bak` antes de reparar dados corrompidos e recusando escrita em versões futuras não suportadas).
+  - O Launcher (`RoleSection` e `RoleManagerModal` dentro do `NewInstanceModal`) permite escolher um papel embutido ou personalizado, gerenciar categorias/papéis personalizados e pré-visualizar as instruções exatas antes de iniciar.
+  - O IPC (`roles:list`, `roles:save-role`, `roles:delete-role`, `roles:save-category`, `roles:delete-category`) expõe o CRUD para o renderer com validação estrita.
+  - Cada sessão armazena um `roleSnapshot` imutável capturado no launch. `withRoleContext` provisiona o papel de forma independente do MCP broker (mesmo se o broker estiver desligado):
+    - **Claude Code (`claude`)**: grava `role-instructions.md` (`0600`) no diretório efêmero da sessão e passa `--append-system-prompt-file <path>` (a menos que os argumentos extras do usuário já passem `--append-system-prompt-file`).
+    - **Antigravity (`agy`)**: grava `.agents/rules/role.md` (`trigger: always_on`) dentro de `<ephemeralDir>/fofoca-role/` e passa `--add-dir <ephemeralDir>/fofoca-role` (nunca o diretório raiz da sessão, que guarda o token do broker).
+  - Decisões e limitações conhecidas: veja `docs/pt-BR/adr/0004-actionable-roles.md`.
 
 - **Notificação de Atualização e Configurações (`src/main/update/`, `src/main/storage/settings-storage.ts`)**:
   - Apenas notifica: nada é baixado nem instalado. Esta é a única requisição de rede que o próprio Fofoca faz (o MCP Broker escuta em `127.0.0.1`).

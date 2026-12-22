@@ -49,6 +49,12 @@ export interface ProvisionedClaudeSessionConfig {
   transportMode: 'http' | 'wsl-http' | 'wsl-stdio'
 }
 
+export interface ProvisionRoleInput {
+  sessionId: string
+  target: ExecutionTarget
+  instructions: string
+}
+
 export interface EphemeralConfigManagerOptions {
   baseDir?: string
   globalPluginDir?: string
@@ -440,6 +446,36 @@ export class EphemeralConfigManager {
       bridgeConfigPath,
       transportMode: 'wsl-stdio'
     }
+  }
+
+  /** Writes the role instructions and returns their path as the target sees it. */
+  async provisionClaudeRole(input: ProvisionRoleInput): Promise<string> {
+    const rolePath = path.join(this.ensureSessionDir(input.sessionId), 'role-instructions.md')
+    writeFileSync(rolePath, input.instructions, { encoding: 'utf8', mode: 0o600 })
+    return input.target.kind === 'wsl' ? windowsPathToWsl(rolePath) : rolePath
+  }
+
+  /**
+   * Writes an `always_on` rule under `<session>/fofoca-role` and returns that directory. `agy` gets
+   * it through `--add-dir`, so it must never be the session directory, which holds the broker token.
+   */
+  async provisionAgyRole(input: ProvisionRoleInput): Promise<string> {
+    const roleDir = path.join(this.ensureSessionDir(input.sessionId), 'fofoca-role')
+    const rulesDir = path.join(roleDir, '.agents', 'rules')
+    mkdirSync(rulesDir, { recursive: true })
+    writeFileSync(
+      path.join(rulesDir, 'role.md'),
+      `---\ntrigger: always_on\n---\n${input.instructions}`,
+      { encoding: 'utf8', mode: 0o600 }
+    )
+    return input.target.kind === 'wsl' ? windowsPathToWsl(roleDir) : roleDir
+  }
+
+  private ensureSessionDir(sessionId: string): string {
+    const ephemeralDir = path.join(this.runRootDir, sanitizeSessionId(sessionId))
+    mkdirSync(ephemeralDir, { recursive: true })
+    this.sessionDirs.set(sessionId, ephemeralDir)
+    return ephemeralDir
   }
 
   async cleanupSession(sessionId: string): Promise<void> {

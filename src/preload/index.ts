@@ -16,6 +16,10 @@ import type {
   PtyDataEvent,
   PtyExitEvent,
   PtyStatusEvent,
+  RoleCatalog,
+  RoleCategoryInput,
+  RoleInput,
+  RoleMutationResult,
   SessionGitMetadataEvent,
   SystemCapabilities,
   TerminalSessionConfig,
@@ -50,6 +54,13 @@ export interface FofocaApi {
   }
   harness: {
     preview: (config: TerminalSessionConfig) => Promise<LaunchPreview>
+  }
+  roles: {
+    list: () => Promise<RoleCatalog>
+    saveRole: (input: RoleInput) => Promise<RoleMutationResult>
+    deleteRole: (id: string) => Promise<RoleMutationResult>
+    saveCategory: (input: RoleCategoryInput) => Promise<RoleMutationResult>
+    deleteCategory: (id: string) => Promise<RoleMutationResult>
   }
   workspace: {
     load: () => Promise<WorkspaceSnapshot>
@@ -137,6 +148,13 @@ const api: FofocaApi = {
   },
   harness: {
     preview: (config) => ipcRenderer.invoke(IPC_CHANNELS.HARNESS_PREVIEW, config)
+  },
+  roles: {
+    list: () => ipcRenderer.invoke(IPC_CHANNELS.ROLES_LIST),
+    saveRole: (input) => ipcRenderer.invoke(IPC_CHANNELS.ROLES_SAVE_ROLE, input),
+    deleteRole: (id) => ipcRenderer.invoke(IPC_CHANNELS.ROLES_DELETE_ROLE, id),
+    saveCategory: (input) => ipcRenderer.invoke(IPC_CHANNELS.ROLES_SAVE_CATEGORY, input),
+    deleteCategory: (id) => ipcRenderer.invoke(IPC_CHANNELS.ROLES_DELETE_CATEGORY, id)
   },
   workspace: {
     load: () => ipcRenderer.invoke(IPC_CHANNELS.WORKSPACE_LOAD),

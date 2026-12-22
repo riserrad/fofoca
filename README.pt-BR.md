@@ -51,6 +51,7 @@ flowchart LR
 - **Abas e Canvas Infinito, nada reinicia** - Alterne entre abas verticais e um canvas com cards de terminal vivos e redimensionáveis sem reiniciar o que está rodando nem perder o histórico do terminal.
 - **Conexão Visual entre Agentes e Auto-Wake** - Desenhe conexões de mão única (`A → B`) ou mão dupla (`A ↔ B`) no Canvas para que agentes conectados se enxerguem e troquem mensagens via MCP (o protocolo padrão que CLIs de IA usam para chamar ferramentas), acordando agentes ociosos quando uma mensagem chega.
 - **Isolamento por Git Worktree com Um Clique** - Inicie cada agente em sua própria branch e Git worktree (uma cópia de trabalho separada do mesmo repositório) direto pelo launcher para que agentes em paralelo nunca sobrescrevam o trabalho uns dos outros ([notas de design](./docs/pt-BR/adr/0003-git-worktree-isolation.md)).
+- **Papéis Acionáveis e Categorias Personalizadas** - Atribua papéis embutidos ou personalizados (com diretrizes e restrições) por sessão; o Fofoca injeta as instruções de forma efêmera sem editar seu repositório nem sua configuração global de CLI, e expõe os papéis dos pares no Canvas ([notas de design](./docs/pt-BR/adr/0004-actionable-roles.md)).
 - **Launchers Integrados para CLIs** - Launchers dedicados para **Antigravity CLI** (`agy`) e **Claude Code** (`claude`), além de terminais comuns e WSL; o Fofoca conecta tudo automaticamente (uma configuração temporária para o Claude Code, um plugin próprio do Fofoca para o `agy`) sem nunca editar seus próprios arquivos de configuração das CLIs.
 - **Windows, macOS, Linux e WSL** - Roda nativamente nos três sistemas, detecta suas distros WSL automaticamente e alterna a interface entre inglês e português (Brasil) na hora.
 
@@ -127,7 +128,7 @@ npm run check       # Gate completo (lint + typecheck + test + build)
 Ideias são propostas, discutidas e priorizadas abertamente no [**GitHub Discussions**](https://github.com/riserrad/fofoca/discussions):
 
 - **Roadmap e Ideias**: [Roadmap do produto (`v0.1` e além)](https://github.com/riserrad/fofoca/discussions/95) · [Propor ou votar em ideias](https://github.com/riserrad/fofoca/discussions/categories/ideas)
-- **Arquitetura e decisões de design (ADRs)**: [Visão Geral da Arquitetura](./docs/pt-BR/architecture.md) · [ADR 0001 (Stack)](./docs/pt-BR/adr/0001-electron-node-pty-stack.md) · [ADR 0002 (Canvas e MCP)](./docs/pt-BR/adr/0002-canvas-and-mcp-communication.md) · [ADR 0003 (Git Worktrees)](./docs/pt-BR/adr/0003-git-worktree-isolation.md)
+- **Arquitetura e decisões de design (ADRs)**: [Visão Geral da Arquitetura](./docs/pt-BR/architecture.md) · [ADR 0001 (Stack)](./docs/pt-BR/adr/0001-electron-node-pty-stack.md) · [ADR 0002 (Canvas e MCP)](./docs/pt-BR/adr/0002-canvas-and-mcp-communication.md) · [ADR 0003 (Git Worktrees)](./docs/pt-BR/adr/0003-git-worktree-isolation.md) · [ADR 0004 (Papéis)](./docs/pt-BR/adr/0004-actionable-roles.md)
 - **Contribuição e Governança**: [Guia de Contribuição](./CONTRIBUTING.pt-BR.md) · [Desenvolvendo o Fofoca com agentes de IA](./docs/pt-BR/agentic-development.md) · [AGENTS.md](./AGENTS.md) · [Política de Segurança](./SECURITY.md) · [Código de Conduta](./CODE_OF_CONDUCT.md)
 
 ## Licença

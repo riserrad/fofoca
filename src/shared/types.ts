@@ -63,6 +63,74 @@ export interface ClaudeCodeOptions {
   extraArgs?: string
 }
 
+export type RoleMode = 'default' | 'plan' | 'accept-edits' | 'auto'
+
+export type RoleEffort = 'default' | 'low' | 'medium' | 'high' | 'xhigh' | 'max'
+
+export interface RoleCategory {
+  id: string
+  name: string
+  builtin: boolean
+}
+
+export interface RoleProfile {
+  id: string
+  name: string
+  categoryId: string
+  guidelines?: string
+  guardrails?: string
+  defaultMode?: RoleMode
+  defaultEffort?: RoleEffort
+  builtin: boolean
+}
+
+/** Copy of a role taken at launch, so later catalog edits never change an existing session. */
+export interface SessionRoleProfileSnapshot {
+  roleId: string
+  name: string
+  category: string
+  guidelines?: string
+  guardrails?: string
+  locale: AppLocale
+}
+
+/** A set of categories and roles: the custom ones (`roles:*`) or the built-in presets. */
+export interface RoleCatalog {
+  categories: RoleCategory[]
+  roles: RoleProfile[]
+}
+
+export interface RoleInput {
+  id?: string
+  name: string
+  categoryId: string
+  guidelines?: string
+  guardrails?: string
+  defaultMode?: RoleMode
+  defaultEffort?: RoleEffort
+}
+
+export interface RoleCategoryInput {
+  id?: string
+  name: string
+}
+
+export type RoleMutationFailure =
+  | 'invalid-request'
+  | 'invalid-name'
+  | 'duplicate-name'
+  | 'content-required'
+  | 'too-long'
+  | 'unknown-category'
+  | 'builtin'
+  | 'not-found'
+  | 'category-not-empty'
+  | 'unsupported-version'
+  | 'io-error'
+
+export type RoleMutationResult =
+  { ok: true; id: string; catalog: RoleCatalog } | { ok: false; reason: RoleMutationFailure }
+
 export interface CanvasRect {
   x: number
   y: number
@@ -80,6 +148,8 @@ export interface TerminalSessionConfig {
   id: string
   name: string
   role?: string
+  /** When present, `role` mirrors `roleSnapshot.name`. */
+  roleSnapshot?: SessionRoleProfileSnapshot
   color: string
   harnessId: HarnessId
   cwd: string
@@ -236,6 +306,8 @@ export interface LaunchPreview {
   executable: string
   args: string[]
   cwd: string
+  /** System instructions the session's role will add, when it has one. */
+  roleInstructions?: string
 }
 
 export interface PtyDataEvent {

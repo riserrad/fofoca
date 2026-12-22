@@ -49,6 +49,11 @@ export class AntigravityAdapter implements HarnessAdapter {
       }
     }
 
+    // Last `--add-dir`, after the user's own: it only carries the role and is never persisted.
+    if (mcpContext?.role?.workspaceDir) {
+      args.push('--add-dir', mcpContext.role.workspaceDir)
+    }
+
     if (mcpContext?.settingsPath) {
       args.push('--settings', mcpContext.settingsPath)
     }
