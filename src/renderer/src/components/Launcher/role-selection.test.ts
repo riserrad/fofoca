@@ -13,6 +13,7 @@ import {
   ROLE_CUSTOM_LABEL,
   ROLE_NONE,
   type RoleWarning,
+  reconcileRoleSelection,
   UNTOUCHED_DEFAULTS
 } from './role-selection'
 
@@ -98,6 +99,32 @@ describe('applyRoleDefaults', () => {
   })
 })
 
+describe('reconcileRoleSelection', () => {
+  const previous: LaunchDefaults = { agyMode: 'plan', claudeMode: 'plan', effort: 'high' }
+  const touched = { ...UNTOUCHED_DEFAULTS, effort: true }
+
+  it('falls back to none when the selected role was deleted', () => {
+    expect(reconcileRoleSelection(catalog, 'custom:gone', previous, touched)).toEqual({
+      selection: ROLE_NONE,
+      defaults: { ...defaults, effort: 'high' }
+    })
+  })
+
+  it('applies an edited role to untouched fields and keeps a free label', () => {
+    const edited = mergeRoleCatalogs(getBuiltinCatalog('en-US'), {
+      ...custom,
+      roles: [profile({ defaultMode: 'auto' })]
+    })
+    expect(reconcileRoleSelection(edited, 'custom:writer', previous, touched)).toEqual({
+      selection: 'custom:writer',
+      defaults: { agyMode: 'auto', claudeMode: 'auto', effort: 'high' }
+    })
+    expect(reconcileRoleSelection(edited, ROLE_CUSTOM_LABEL, defaults, touched).selection).toBe(
+      ROLE_CUSTOM_LABEL
+    )
+  })
+})
+
 describe('buildRoleFields', () => {
   const build = (patch: Partial<Parameters<typeof buildRoleFields>[0]>) =>
     buildRoleFields({
@@ -158,6 +185,21 @@ describe('getRoleWarnings', () => {
     expect(warn({ extraArgs: '-c' })).toEqual(['claudeContinue'])
     expect(warn({ harnessId: 'antigravity', continueLast: true })).toEqual(['agyContinue'])
     expect(warn({ roleSnapshot: undefined, continueLast: true })).toEqual([])
+  })
+
+  it.each([
+    ['claude-code', '--resume', true],
+    ['claude-code', '-r abc', true],
+    ['claude-code', '--resume=abc', true],
+    ['claude-code', '--conversation=abc', false],
+    ['claude-code', '-- --resume', false],
+    ['antigravity', '--conversation abc', true],
+    ['antigravity', '--conversation=abc', true],
+    ['antigravity', '--resume', true],
+    ['antigravity', '-r', true],
+    ['antigravity', '--continue=true', true]
+  ] as const)('detects a resumed conversation: %s %s', (harnessId, extraArgs, resumes) => {
+    expect(warn({ harnessId, extraArgs }).length > 0).toBe(resumes)
   })
 
   it('warns only Claude Code about the user prompt file, which replaces the role', () => {

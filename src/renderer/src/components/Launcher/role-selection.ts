@@ -101,6 +101,32 @@ export function buildRoleFields(input: {
   return { role: roleSnapshot.name, roleSnapshot }
 }
 
+const RESUME_FLAGS: Partial<Record<HarnessId, readonly string[]>> = {
+  'claude-code': ['--continue', '-c', '--resume', '-r'],
+  antigravity: ['--continue', '-c', '--conversation', '--resume', '-r']
+}
+
+function resumesInExtraArgs(harnessId: HarnessId, extraArgs: string): boolean {
+  const flags = RESUME_FLAGS[harnessId] ?? []
+  for (const token of splitExtraArgs(extraArgs)) {
+    if (token === '--') return false
+    if (flags.includes(token.split('=', 1)[0])) return true
+  }
+  return false
+}
+
+/** Keeps the selection and untouched defaults consistent after the catalog is edited. */
+export function reconcileRoleSelection(
+  catalog: RoleCatalog,
+  selection: string,
+  current: LaunchDefaults,
+  touched: TouchedDefaults
+): { selection: string; defaults: LaunchDefaults } {
+  const role = findRole(catalog, selection)?.role
+  const kept = role || selection === ROLE_CUSTOM_LABEL ? selection : ROLE_NONE
+  return { selection: kept, defaults: applyRoleDefaults(current, touched, role) }
+}
+
 export type RoleWarning = 'shellLabelOnly' | 'claudeContinue' | 'agyContinue' | 'claudeConflict'
 
 export function getRoleWarnings(input: {
@@ -119,9 +145,7 @@ export function getRoleWarnings(input: {
     input.harnessId === 'claude-code' && !!findClaudeRolePromptFileFlag(input.extraArgs)
   if (conflict) warnings.push('claudeConflict')
 
-  const tokens = splitExtraArgs(input.extraArgs)
-  const continues = input.continueLast || tokens.includes('--continue') || tokens.includes('-c')
-  if (continues && !conflict) {
+  if ((input.continueLast || resumesInExtraArgs(input.harnessId, input.extraArgs)) && !conflict) {
     warnings.push(input.harnessId === 'claude-code' ? 'claudeContinue' : 'agyContinue')
   }
   return warnings

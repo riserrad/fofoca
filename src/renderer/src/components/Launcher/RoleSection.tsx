@@ -11,6 +11,7 @@ interface RoleSectionProps {
   customLabel: string
   onCustomLabelChange: (label: string) => void
   warnings: RoleWarning[]
+  onManage: () => void
 }
 
 const FIELD_CLASS =
@@ -22,18 +23,25 @@ export function RoleSection({
   onSelectionChange,
   customLabel,
   onCustomLabelChange,
-  warnings
+  warnings,
+  onManage
 }: RoleSectionProps): React.JSX.Element {
   const { t } = useT()
 
   return (
     <div>
-      <label
-        htmlFor="fofoca-instance-role"
-        className="mb-1 block text-xs font-medium text-slate-300"
-      >
-        {t('launcher.role')} <span className="text-slate-500">{t('launcher.optional')}</span>
-      </label>
+      <div className="mb-1 flex items-center justify-between gap-2">
+        <label htmlFor="fofoca-instance-role" className="text-xs font-medium text-slate-300">
+          {t('launcher.role')} <span className="text-slate-500">{t('launcher.optional')}</span>
+        </label>
+        <button
+          type="button"
+          onClick={onManage}
+          className="text-[11px] text-sky-300 hover:text-sky-200"
+        >
+          {t('launcher.roleManage')}
+        </button>
+      </div>
       <select
         id="fofoca-instance-role"
         value={selection}
