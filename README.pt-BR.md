@@ -131,6 +131,10 @@ Ideias são propostas, discutidas e priorizadas abertamente no [**GitHub Discuss
 - **Arquitetura e decisões de design (ADRs)**: [Visão Geral da Arquitetura](./docs/pt-BR/architecture.md) · [ADR 0001 (Stack)](./docs/pt-BR/adr/0001-electron-node-pty-stack.md) · [ADR 0002 (Canvas e MCP)](./docs/pt-BR/adr/0002-canvas-and-mcp-communication.md) · [ADR 0003 (Git Worktrees)](./docs/pt-BR/adr/0003-git-worktree-isolation.md) · [ADR 0004 (Papéis)](./docs/pt-BR/adr/0004-actionable-roles.md)
 - **Contribuição e Governança**: [Guia de Contribuição](./CONTRIBUTING.pt-BR.md) · [Desenvolvendo o Fofoca com agentes de IA](./docs/pt-BR/agentic-development.md) · [AGENTS.md](./AGENTS.md) · [Política de Segurança](./SECURITY.md) · [Código de Conduta](./CODE_OF_CONDUCT.md)
 
+## Inspirado por
+
+O Fofoca é inspirado pelo [Clubhouse](https://github.com/Agent-Clubhouse/Clubhouse), um aplicativo desktop open source para orquestrar agentes de IA de programação. O Fofoca é um projeto independente, com código próprio. Obrigado aos mantenedores e contribuidores do Clubhouse pelas ideias compartilhadas abertamente.
+
 ## Licença
 
 [MIT](./LICENSE) © 2026 Ricardo Serradas
