@@ -2,6 +2,7 @@ import { release } from 'node:os'
 import path from 'node:path'
 import { app, BrowserWindow, shell } from 'electron'
 import { IPC_CHANNELS } from '../shared/ipc-channels'
+import { normalizeRoleSnapshot } from '../shared/role-profile'
 import type {
   AgentEdge,
   McpBrokerState,
@@ -122,6 +123,7 @@ function buildTopologySessions(): TopologySession[] {
     id: session.id,
     name: session.name,
     role: session.role,
+    roleSnapshot: normalizeRoleSnapshot(session.roleSnapshot),
     harnessId: session.harnessId,
     status: sessionStatuses.get(session.id) ?? 'exited',
     cwd: session.cwd,

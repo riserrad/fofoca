@@ -2,6 +2,7 @@ import type {
   ExecutionTarget,
   HarnessId,
   SessionGitMetadata,
+  SessionRoleProfileSnapshot,
   SessionStatus
 } from '../../shared/types'
 
@@ -9,6 +10,8 @@ export interface TopologySession {
   id: string
   name: string
   role?: string
+  /** Validated snapshot of the session's actionable role, when it has one. */
+  roleSnapshot?: SessionRoleProfileSnapshot
   harnessId: HarnessId
   status?: SessionStatus
   cwd?: string
@@ -27,7 +30,14 @@ export interface GitAwareFields {
   resolvedAt: number | null
 }
 
-export interface PeerInfo extends GitAwareFields {
+/** Role facts shared by `self` and `peers` in `fofoca_list_peers`. Absent values omit the key. */
+export interface RoleAwareFields {
+  roleCategory?: string
+  roleGuidelines?: string
+  roleGuardrails?: string
+}
+
+export interface PeerInfo extends GitAwareFields, RoleAwareFields {
   id: string
   name: string
   role?: string
