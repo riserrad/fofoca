@@ -1,0 +1,58 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Tag must match package.json
+        shell: bash
+        run: |
+          expected="v$(node -p "require('./package.json').version")"
+          [ "$GITHUB_REF_NAME" = "$expected" ] || { echo "::error::Tag $GITHUB_REF_NAME does not match $expected"; exit 1; }
+      - run: npm ci
+      - run: npm run check
+      - run: npm run dist:win -- --publish never
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installer-windows
+          path: release/*-setup.exe
+          if-no-files-found: error
+
+  # Issue #9: add a build-macos job uploading `installer-macos`, then list it in `needs`.
+  draft-release:
+    needs: [build-windows]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: installer-*
+          path: dist
+          merge-multiple: true
+      - name: Create or refresh the draft
+        run: |
+          if draft=$(gh release view "$TAG" --json isDraft --jq .isDraft 2>/dev/null); then
+            [ "$draft" = "true" ] || { echo "::error::$TAG is already published"; exit 1; }
+          else
+            gh release create "$TAG" --draft --verify-tag --title "Fofoca $TAG" --notes-file .github/release-notes.md
+          fi
+          gh release upload "$TAG" dist/* --clobber

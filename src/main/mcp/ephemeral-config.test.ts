@@ -128,7 +128,7 @@ describe('EphemeralConfigManager', () => {
     expect(existsSync(globalPluginDir)).toBe(false)
   })
 
-  it('provisions WSL global plugin once per distro, writes bridge-config.json, and cleans up WSL plugin on cleanupAll', async () => {
+  it('provisions WSL global plugin on every launch, writes bridge-config.json, and cleans up WSL plugin on cleanupAll', async () => {
     const sandbox = mkdtempSync(path.join(os.tmpdir(), 'fofoca-ephem-wsl-'))
     tempRoots.push(sandbox)
 
@@ -165,8 +165,9 @@ describe('EphemeralConfigManager', () => {
     }
     expect(provisioned2.transportMode).toBe('wsl-stdio')
 
-    // WSL plugin provisioning is cached per distro
-    expect(wslRunner).toHaveBeenCalledTimes(1)
+    // The plugin is rewritten on every launch
+    expect(wslRunner).toHaveBeenCalledTimes(2)
+    expect(wslRunner.mock.calls[1][1]).toBe(wslRunner.mock.calls[0][1])
     const [distro, cmd] = wslRunner.mock.calls[0] as [string, string]
     expect(distro).toBe('Ubuntu-24.04')
     expect(cmd).toContain('.gemini/config/plugins/fofoca')
@@ -182,9 +183,43 @@ describe('EphemeralConfigManager', () => {
     })
 
     await manager.cleanupAll()
-    expect(wslRunner).toHaveBeenCalledTimes(2)
-    expect(wslRunner.mock.calls[1][0]).toBe('Ubuntu-24.04')
-    expect(wslRunner.mock.calls[1][1]).toContain('rm -rf "$HOME/.gemini/config/plugins/fofoca"')
+    expect(wslRunner).toHaveBeenCalledTimes(3)
+    expect(wslRunner.mock.calls[2][0]).toBe('Ubuntu-24.04')
+    expect(wslRunner.mock.calls[2][1]).toContain('rm -rf "$HOME/.gemini/config/plugins/fofoca"')
+  })
+
+  it('restores the native plugin after another instance removed it on exit', async () => {
+    const sandbox = mkdtempSync(path.join(os.tmpdir(), 'fofoca-shared-plugin-'))
+    tempRoots.push(sandbox)
+
+    const globalPluginDir = path.join(sandbox, 'gemini-plugins', 'fofoca')
+    const options = {
+      baseDir: path.join(sandbox, 'fofoca-mcp'),
+      globalPluginDir,
+      userSettingsPath: path.join(sandbox, 'missing.json'),
+      electronExecPath: 'C:\\Program Files\\Fofoca\\Fofoca.exe',
+      bridgeScriptPath: 'C:\\Program Files\\Fofoca\\out\\main\\wsl-stdio-bridge.js'
+    }
+    const managerA = new EphemeralConfigManager(options)
+    const managerB = new EphemeralConfigManager(options)
+    const launch = (manager: EphemeralConfigManager, sessionId: string) =>
+      manager.provisionSession({
+        sessionId,
+        endpointUrl: 'http://127.0.0.1:45678/mcp',
+        token: 'token',
+        target: { kind: 'native' }
+      })
+
+    await launch(managerA, 'a-1')
+    await launch(managerB, 'b-1')
+    await managerB.cleanupAll()
+    expect(existsSync(globalPluginDir)).toBe(false)
+
+    await launch(managerA, 'a-2')
+    expect(existsSync(path.join(globalPluginDir, 'plugin.json'))).toBe(true)
+    expect(existsSync(path.join(globalPluginDir, 'mcp_config.json'))).toBe(true)
+
+    await managerA.cleanupAll()
   })
 
   it('sweeps orphaned temp directories belonging to dead PIDs while preserving live PIDs', async () => {

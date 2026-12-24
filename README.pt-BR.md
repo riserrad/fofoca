@@ -59,7 +59,21 @@ flowchart LR
 
 ## Primeiros Passos
 
-> Instaladores pré-compilados para Windows, macOS e Linux estão previstos para a release [`v0.1`](https://github.com/riserrad/fofoca/discussions/95). Para executar a partir do código-fonte (requer **Node.js ≥ 22.22.2** e ferramentas de build C++ - veja [Pré-requisitos](#pré-requisitos)):
+### Instalar no Windows
+
+1. Baixe o `fofoca-<versão>-setup.exe` em [GitHub Releases](https://github.com/riserrad/fofoca/releases) e execute. Não é preciso ter Node.js nem ferramentas de build. A instalação vale só para o seu usuário e cria atalhos no Menu Iniciar e na Área de Trabalho.
+2. O build **não é assinado**, então o Windows SmartScreen exibe um aviso: escolha **Mais informações → Executar assim mesmo**.
+
+**Desinstalação:** feche o Fofoca antes, para que ele limpe o plugin dentro do WSL, e depois remova-o em **Configurações → Aplicativos → Aplicativos instalados**.
+
+- Seu workspace, configurações e papéis personalizados permanecem em `%APPDATA%\fofoca`, e seus worktrees e branches do git não são tocados. Para apagar os dados do Fofoca, exclua essa pasta manualmente.
+- Se o Fofoca travou ou foi encerrado à força, execute `rm -rf ~/.gemini/config/plugins/fofoca` em cada distro WSL onde você usou o `agy`.
+
+Instaladores para macOS e Linux ainda não estão disponíveis: [execute a partir do código-fonte](#executar-a-partir-do-código-fonte).
+
+### Executar a partir do código-fonte
+
+Requer **Node.js ≥ 22.22.2** e ferramentas de build C++ (veja [Pré-requisitos](#pré-requisitos)):
 
 ```bash
 git clone https://github.com/riserrad/fofoca.git

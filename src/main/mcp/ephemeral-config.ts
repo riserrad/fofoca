@@ -266,9 +266,7 @@ export class EphemeralConfigManager {
   }
 
   ensureNativeGlobalPlugin(): void {
-    if (this.nativePluginProvisioned) {
-      return
-    }
+    // Written on every launch: another Fofoca instance may have removed it on exit.
     mkdirSync(this.globalPluginDir, { recursive: true })
     writeFileSync(
       path.join(this.globalPluginDir, 'plugin.json'),
@@ -299,9 +297,7 @@ export class EphemeralConfigManager {
   }
 
   async ensureWslGlobalPlugin(distro: string): Promise<void> {
-    if (this.wslDistrosProvisioned.has(distro)) {
-      return
-    }
+    // Written on every launch, for the same reason as the native plugin.
     const stdioSpec = buildWslStdioBridgeSpec({
       electronExecPath: this.electronExecPath,
       bridgeScriptWinPath: this.bridgeScriptPath

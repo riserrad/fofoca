@@ -22,6 +22,16 @@ Thank you for your interest in contributing to **Fofoca**!
 
 > On Windows PowerShell, use `npm.cmd` / `npx.cmd` if `.ps1` execution policy is restricted. If your `.npmrc` sets `ignore-scripts=true`, `npm run rebuild-pty` and `npm run dev` automatically invoke `npm run ensure-runtime` to fetch the Electron binary and ensure macOS `node-pty` helper permissions.
 
+Development and preview builds (`npm run dev`, `npm run preview`) store data in a `fofoca-dev` folder next to the installed app's `fofoca` folder (`%APPDATA%` on Windows), so the two never share a workspace.
+
+## Releasing
+
+1. Bump `version` in `package.json` and `package-lock.json` (`npm version <version> --no-git-tag-version`).
+2. Update `.github/release-notes.md`.
+3. Merge to `main`, then push the matching `v<version>` tag. The Release workflow builds the installer and attaches it to a **draft** release.
+4. Run the manual checklist of the release spec (for `v0.1`, [section 6](./docs/specs/windows-installer.md#6-acceptance-criteria)) with the `.exe` from the draft.
+5. Publish the draft.
+
 ## Feature Ideas & Roadmap
 
 Before starting work on a new user-facing feature, check the [**Pinned Product Roadmap & Triage Radar**](https://github.com/riserrad/fofoca/discussions/95) and open or discuss proposals in [**GitHub Discussions → Ideas**](https://github.com/riserrad/fofoca/discussions/categories/ideas). Feature ideas are triaged against [`PRODUCT.md`](./PRODUCT.md) (`triage:approved`, `triage:deferred`, `triage:cut`) so contributors do not spend time building out-of-scope changes.

@@ -1,5 +1,13 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
-import { buildWslStdioBridgeSpec, WslBridgeProbe, windowsPathToWsl } from './wsl-bridge-probe'
+import {
+  buildWslStdioBridgeSpec,
+  resolveWslBridgeScriptPath,
+  WslBridgeProbe,
+  windowsPathToWsl
+} from './wsl-bridge-probe'
 
 describe('wsl-bridge-probe', () => {
   it('converts Windows paths to WSL /mnt/<drive>/... paths and preserves POSIX paths', () => {
@@ -10,6 +18,25 @@ describe('wsl-bridge-probe', () => {
       '/mnt/d/Users/dev/AppData/Local/Temp/fofoca-mcp'
     )
     expect(windowsPathToWsl('/home/dev/project')).toBe('/home/dev/project')
+  })
+
+  it('resolves the unpacked bridge when packaged and keeps the dev path unchanged', () => {
+    const sandbox = mkdtempSync(path.join(os.tmpdir(), 'fofoca-bridge-path-'))
+    try {
+      const packaged = path.join(sandbox, 'resources', 'app.asar', 'out', 'main')
+      const dev = path.join(sandbox, 'out', 'main')
+      for (const dir of [packaged, dev]) {
+        mkdirSync(dir, { recursive: true })
+        writeFileSync(path.join(dir, 'wsl-stdio-bridge.js'), '')
+      }
+
+      expect(resolveWslBridgeScriptPath(packaged)).toBe(
+        path.join(sandbox, 'resources', 'app.asar.unpacked', 'out', 'main', 'wsl-stdio-bridge.js')
+      )
+      expect(resolveWslBridgeScriptPath(dev)).toBe(path.join(dev, 'wsl-stdio-bridge.js'))
+    } finally {
+      rmSync(sandbox, { recursive: true, force: true })
+    }
   })
 
   it('detects mirrored mode when /health returns matching instanceId and caches per distro:port', async () => {

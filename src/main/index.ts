@@ -35,6 +35,20 @@ import { UpdateService } from './update/update-service'
 
 let mainWindow: BrowserWindow | null = null
 
+if (!app.isPackaged) {
+  // Dev/preview must never share the installed app's workspace.
+  app.setPath('userData', path.join(app.getPath('appData'), 'fofoca-dev'))
+} else if (!app.requestSingleInstanceLock()) {
+  // exit(), not quit(): boot must not run, it would clean up the live instance's worktree adds.
+  app.exit(0)
+}
+
+app.on('second-instance', () => {
+  if (!mainWindow || mainWindow.isDestroyed()) return
+  if (mainWindow.isMinimized()) mainWindow.restore()
+  mainWindow.focus()
+})
+
 function sendToRenderer(channel: string, payload: unknown): void {
   if (mainWindow && !mainWindow.isDestroyed()) {
     mainWindow.webContents.send(channel, payload)

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <title>Fofoca</title>
+  <rect x="8" y="8" width="240" height="240" rx="52" fill="#0b0e14" stroke="#1e293b" stroke-width="4"/>
+  <path fill="#34d399" d="M112 40h80a24 24 0 0 1 24 24v56a24 24 0 0 1-24 24h-4l8 30-38-30h-46a24 24 0 0 1-24-24V64a24 24 0 0 1 24-24z"/>
+  <path fill="#38bdf8" stroke="#0b0e14" stroke-width="10" stroke-linejoin="round" d="M64 86h92a28 28 0 0 1 28 28v52a28 28 0 0 1-28 28h-54l-46 36 10-37c-17-2-30-15-30-31v-48a28 28 0 0 1 28-28z"/>
+  <path fill="none" stroke="#0b0e14" stroke-width="16" stroke-linecap="round" stroke-linejoin="round" d="M66 116l28 24-28 24M112 166h38"/>
+</svg>
