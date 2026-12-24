@@ -26,6 +26,7 @@ import type {
   SystemCapabilities,
   TerminalSessionConfig,
   UpdateAvailable,
+  WindowCloseRequest,
   WorkspaceSnapshot,
   WorktreeProgressEvent,
   WorktreeProvisionResult,
@@ -33,6 +34,7 @@ import type {
 } from '@shared/types'
 import { executionTargetKey, WORKTREE_FAILED_ERROR_PREFIX } from '@shared/types'
 import { create } from 'zustand'
+import { countConnections, needsClosePrompt } from './removal-prompt'
 import { afterDismiss } from './update-banner'
 import {
   canOfferWorktreeRemoval,
@@ -84,8 +86,12 @@ interface WorkspaceStoreState {
   /** Latest git snapshot per session, pushed by Main's `GitMetadataCache` (never probed here). */
   gitBySession: Record<string, SessionGitMetadata>
   pulsingEdgeIds: Record<string, number>
-  /** Session whose close awaits the user's choice about its worktree (B4). */
+  /** Session whose close awaits confirmation: live agent, connections, or worktree choice (B4). */
   closeRequestSessionId: string | null
+  /** Connected session whose removal from the Canvas awaits confirmation. Never persisted. */
+  canvasRemoveRequestSessionId: string | null
+  /** Window close that Main blocked and that awaits confirmation. Never persisted. */
+  windowCloseRequest: WindowCloseRequest | null
   updateAvailable: UpdateAvailable | null
 
   hydrate: () => Promise<void>
@@ -115,7 +121,10 @@ interface WorkspaceStoreState {
   restartSession: (sessionId: string, cols?: number, rows?: number) => Promise<void>
   killSession: (sessionId: string) => Promise<void>
   removeSession: (sessionId: string) => Promise<void>
-  /** Closes the session, first asking about its worktree when Fofoca created it (never automatic). */
+  /**
+   * Closes the session, first asking when its process would be lost (live agent), when it has
+   * connections, or when Fofoca created its worktree (removal is never automatic).
+   */
   requestCloseSession: (sessionId: string) => Promise<void>
   dismissCloseRequest: () => void
   /** Opt-in: waits for the PTY to exit, removes the worktree (no `--force`, branch kept), then the session. */
@@ -128,6 +137,11 @@ interface WorkspaceStoreState {
 
   addSessionToCanvas: (sessionId: string, position?: { x: number; y: number }) => void
   removeSessionFromCanvas: (sessionId: string) => void
+  /** Removes the node right away, unless it has connections: then asks first. */
+  requestRemoveFromCanvas: (sessionId: string) => void
+  dismissCanvasRemoveRequest: () => void
+  requestWindowClose: (request: WindowCloseRequest) => void
+  dismissWindowClose: () => void
   updateSessionCanvasRect: (sessionId: string, patch: Partial<CanvasRect>) => void
   toggleSessionCanvasCollapsed: (sessionId: string) => void
   openSessionInTabs: (sessionId: string) => void
@@ -227,6 +241,8 @@ export const useWorkspaceStore = create<WorkspaceStoreState>((set, get) => ({
   gitBySession: {},
   pulsingEdgeIds: {},
   closeRequestSessionId: null,
+  canvasRemoveRequestSessionId: null,
+  windowCloseRequest: null,
   updateAvailable: null,
 
   hydrate: async () => {
@@ -629,7 +645,8 @@ export const useWorkspaceStore = create<WorkspaceStoreState>((set, get) => ({
 
   requestCloseSession: async (sessionId) => {
     const session = get().sessions.find((s) => s.id === sessionId)
-    if (canOfferWorktreeRemoval(session)) {
+    const status = get().runtimeById[sessionId]?.status
+    if (needsClosePrompt(session, status, countConnections(get().edges, sessionId))) {
       set({ closeRequestSessionId: sessionId })
       return
     }
@@ -816,6 +833,20 @@ export const useWorkspaceStore = create<WorkspaceStoreState>((set, get) => ({
     syncMcpTopology(get())
     scheduleWorkspaceSave(get())
   },
+
+  requestRemoveFromCanvas: (sessionId) => {
+    if (countConnections(get().edges, sessionId) > 0) {
+      set({ canvasRemoveRequestSessionId: sessionId })
+      return
+    }
+    get().removeSessionFromCanvas(sessionId)
+  },
+
+  dismissCanvasRemoveRequest: () => set({ canvasRemoveRequestSessionId: null }),
+
+  requestWindowClose: (windowCloseRequest) => set({ windowCloseRequest }),
+
+  dismissWindowClose: () => set({ windowCloseRequest: null }),
 
   updateSessionCanvasRect: (sessionId, patch) => {
     set((prev) => ({

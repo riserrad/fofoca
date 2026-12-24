@@ -30,6 +30,8 @@ export const IPC_CHANNELS = {
   WORKTREE_PROGRESS: 'worktree:progress',
   SETTINGS_GET: 'settings:get',
   SETTINGS_SET: 'settings:set',
+  WINDOW_CLOSE_REQUESTED: 'window:close-requested',
+  WINDOW_CONFIRM_CLOSE: 'window:confirm-close',
   UPDATE_CHECK: 'update:check',
   UPDATE_DISMISS: 'update:dismiss',
   UPDATE_OPEN_RELEASE: 'update:open-release',

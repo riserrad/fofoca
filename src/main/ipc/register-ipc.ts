@@ -71,6 +71,12 @@ export function sanitizeSessionIds(value: unknown): string[] {
 export function registerIpcHandlers(deps: RegisterIpcDependencies): void {
   const { getWindow, ptyManager, registry, storage, roles, mcp, git, worktrees, updates } = deps
 
+  // destroy() skips the `close` guard, so a confirmed close needs no extra state.
+  ipcMain.handle(IPC_CHANNELS.WINDOW_CONFIRM_CLOSE, async () => {
+    const win = getWindow()
+    if (win && !win.isDestroyed()) win.destroy()
+  })
+
   ipcMain.handle(IPC_CHANNELS.SYSTEM_CAPABILITIES, async (_event, forceRefresh?: boolean) => {
     return probeSystemCapabilities(Boolean(forceRefresh))
   })

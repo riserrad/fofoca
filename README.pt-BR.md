@@ -120,7 +120,7 @@ npm run check       # Gate completo (lint + typecheck + test + build)
 | `Ctrl+N` · `Cmd+N`                                                                                 | Abrir launcher de Nova Instância              |
 | `Ctrl+1..9` · `Cmd+1..9`                                                                           | Alternar para a aba 1-9                       |
 | `Ctrl+Tab` / `Ctrl+Shift+Tab`                                                                      | Navegar entre abas                            |
-| `Ctrl+W` · `Cmd+W`                                                                                 | Fechar aba ativa                              |
+| `Ctrl+W` · `Cmd+W`                                                                                 | Fechar aba ativa (visão de Abas)              |
 | `Ctrl+Shift+F` · `Cmd+Shift+F`                                                                     | Abrir/fechar busca no terminal                |
 | `Ctrl+C` (com texto selecionado) / `Ctrl+Shift+C` (Win) · `Ctrl+Shift+C` (Linux) · `Cmd+C` (macOS) | Copiar no terminal                            |
 | `Ctrl+V` / `Ctrl+Shift+V` (Win) · `Ctrl+Shift+V` (Linux) · `Cmd+V` (macOS)                         | Colar no terminal                             |

@@ -483,3 +483,8 @@ export interface WorktreeRemoveRequest {
 export type WorktreeRemoveResult =
   | { ok: true; branch?: string }
   | { ok: false; reason: WorktreeRemoveFailureReason; message?: string }
+
+/** Sent by Main when it blocks a window close because agents are live. */
+export interface WindowCloseRequest {
+  liveAgentCount: number
+}

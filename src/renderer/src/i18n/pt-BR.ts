@@ -81,6 +81,24 @@ export const ptBR: Record<TranslationKey, string> = {
   'provisioning.cancel': 'Cancelar',
   'provisioning.cancelling': 'Cancelando...',
   'provisioning.cancelTooltip': 'Cancelar e remover este nó',
+  'closeSession.liveWarning':
+    'Este agente está ativo. Fechar a aba encerra o processo, e o contexto dele é perdido.',
+  'closeSession.connectionsSingular': '{count} conexão será removida.',
+  'closeSession.connectionsPlural': '{count} conexões serão removidas.',
+  'canvasRemove.title': 'Remover "{name}" do Canvas?',
+  'canvasRemove.bodySingular':
+    '{count} conexão será removida. A sessão continua disponível na aba dela.',
+  'canvasRemove.bodyPlural':
+    '{count} conexões serão removidas. A sessão continua disponível na aba dela.',
+  'canvasRemove.cancel': 'Cancelar',
+  'canvasRemove.confirm': 'Remover do Canvas',
+  'windowClose.title': 'Fechar a janela do Fofoca?',
+  'windowClose.bodySingular':
+    '{count} agente está ativo. Fechar a janela encerra o processo, e o contexto dele é perdido.',
+  'windowClose.bodyPlural':
+    '{count} agentes estão ativos. Fechar a janela encerra os processos, e o contexto deles é perdido.',
+  'windowClose.cancel': 'Cancelar',
+  'windowClose.confirm': 'Fechar janela',
   'closeSession.title': 'Fechar "{name}"?',
   'closeSession.body':
     'Esta sessão criou o próprio worktree Git. Fechar a sessão mantém o worktree e seus arquivos no disco.',

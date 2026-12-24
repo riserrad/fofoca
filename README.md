@@ -120,7 +120,7 @@ npm run check       # Full verification gate (lint + typecheck + test + build)
 | `Ctrl+N` · `Cmd+N`                                                                                 | Open New Instance launcher          |
 | `Ctrl+1..9` · `Cmd+1..9`                                                                           | Switch to tab 1-9                   |
 | `Ctrl+Tab` / `Ctrl+Shift+Tab`                                                                      | Cycle tabs                          |
-| `Ctrl+W` · `Cmd+W`                                                                                 | Close active tab                    |
+| `Ctrl+W` · `Cmd+W`                                                                                 | Close active tab (Tabs view)        |
 | `Ctrl+Shift+F` · `Cmd+Shift+F`                                                                     | Toggle terminal search bar          |
 | `Ctrl+C` (when text is selected) / `Ctrl+Shift+C` (Win) · `Ctrl+Shift+C` (Linux) · `Cmd+C` (macOS) | Copy in terminal                    |
 | `Ctrl+V` / `Ctrl+Shift+V` (Win) · `Ctrl+Shift+V` (Linux) · `Cmd+V` (macOS)                         | Paste in terminal                   |

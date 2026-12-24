@@ -412,6 +412,21 @@ export function focusTerminal(sessionId: string): void {
   instances.get(sessionId)?.term.focus()
 }
 
+/** After a prompt closes: focuses the first listed session whose terminal is on screen. */
+export function restoreTerminalFocus(sessionIds: readonly (string | null)[]): void {
+  requestAnimationFrame(() => {
+    const focused = document.activeElement
+    if (focused && focused !== document.body) return
+    for (const sessionId of sessionIds) {
+      const inst = sessionId ? instances.get(sessionId) : undefined
+      if (inst && isSlotVisible(inst.currentSlot)) {
+        inst.term.focus()
+        return
+      }
+    }
+  })
+}
+
 export function clearTerminal(sessionId: string): void {
   instances.get(sessionId)?.term.clear()
 }

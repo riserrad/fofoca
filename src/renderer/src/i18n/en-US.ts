@@ -77,6 +77,24 @@ export const enUS = {
   'provisioning.cancel': 'Cancel',
   'provisioning.cancelling': 'Cancelling...',
   'provisioning.cancelTooltip': 'Cancel and remove this node',
+  'closeSession.liveWarning':
+    'This agent is active. Closing the tab ends its process, and its context is lost.',
+  'closeSession.connectionsSingular': '{count} connection will be removed.',
+  'closeSession.connectionsPlural': '{count} connections will be removed.',
+  'canvasRemove.title': 'Remove "{name}" from the Canvas?',
+  'canvasRemove.bodySingular':
+    '{count} connection will be removed. The session stays available in its tab.',
+  'canvasRemove.bodyPlural':
+    '{count} connections will be removed. The session stays available in its tab.',
+  'canvasRemove.cancel': 'Cancel',
+  'canvasRemove.confirm': 'Remove from Canvas',
+  'windowClose.title': 'Close the Fofoca window?',
+  'windowClose.bodySingular':
+    '{count} agent is active. Closing the window ends its process, and its context is lost.',
+  'windowClose.bodyPlural':
+    '{count} agents are active. Closing the window ends their processes, and their context is lost.',
+  'windowClose.cancel': 'Cancel',
+  'windowClose.confirm': 'Close window',
   'closeSession.title': 'Close "{name}"?',
   'closeSession.body':
     'This session created its own Git worktree. Closing the session keeps the worktree and its files on disk.',
