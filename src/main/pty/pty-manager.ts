@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process'
 import * as pty from 'node-pty'
+import { normalizeRoleSnapshot } from '../../shared/role-profile'
 import type {
   PtyDataEvent,
   PtyExitEvent,
@@ -10,6 +11,7 @@ import type {
 } from '../../shared/types'
 import type { HarnessRegistry } from '../harnesses/registry'
 import type { McpLaunchContext } from '../harnesses/types'
+import { log } from '../logging'
 import { assertNativeCwdExists } from './cwd-validation'
 
 const FLUSH_INTERVAL_MS = 16
@@ -274,6 +276,10 @@ export function buildCmdExeBatchCommandLine(file: string, args: string[]): strin
   return `/d /s /c "${inner}"`
 }
 
+function countExtraArgs(extraArgs: string | undefined): number {
+  return extraArgs?.trim() ? extraArgs.trim().split(/\s+/).length : 0
+}
+
 export class PtyManager {
   private readonly sessions = new Map<string, ManagedPty>()
   /** Resolves when the OS process of a session really exits; outlives `kill()` removing the entry. */
@@ -305,11 +311,26 @@ export class PtyManager {
       status: 'starting'
     })
 
+    // Before the attempt, so a failed launch still shows its binary and role.
+    log.info('pty', 'spawn', {
+      sessionId: config.id,
+      harnessId: config.harnessId,
+      role: normalizeRoleSnapshot(config.roleSnapshot)?.name,
+      target: config.target.kind,
+      distro: config.target.kind === 'wsl' ? config.target.distro : undefined,
+      binary: spec.file,
+      cwd: '~/<workspace>',
+      hasInitialPrompt: Boolean(
+        (config.antigravity?.initialPrompt ?? config.claudeCode?.initialPrompt)?.trim()
+      ),
+      extraArgsCount: countExtraArgs(config.antigravity?.extraArgs ?? config.claudeCode?.extraArgs)
+    })
+
     if (config.target.kind === 'native') {
       try {
         assertNativeCwdExists(effectiveCwd)
       } catch (err) {
-        this.reportSpawnError(config.id, err)
+        this.reportSpawnError(config, err)
         throw err
       }
     }
@@ -334,12 +355,7 @@ export class PtyManager {
         useConpty: process.platform === 'win32'
       })
     } catch (err) {
-      const message = err instanceof Error ? err.message : String(err)
-      this.emitStatus({
-        sessionId: config.id,
-        status: 'error',
-        errorMessage: message
-      })
+      this.reportSpawnError(config, err)
       throw err
     }
 
@@ -370,6 +386,7 @@ export class PtyManager {
     }
 
     this.sessions.set(config.id, managed)
+    log.info('pty', 'spawned', { sessionId: config.id, pid: ptyProcess.pid })
 
     this.emitStatus({
       sessionId: config.id,
@@ -424,6 +441,8 @@ export class PtyManager {
 
     ptyProcess.onExit(({ exitCode, signal }) => {
       if (managed.disposed) return
+      const level = exitCode === 0 && !signal ? 'info' : 'warn'
+      log[level]('pty', 'exit', { sessionId: config.id, exitCode, signal })
       this.cleanupSession(managed, true)
       this.emitStatus({
         sessionId: config.id,
@@ -442,9 +461,10 @@ export class PtyManager {
   }
 
   /** Surfaces a failure that happened before the PTY was created (e.g. missing cwd). */
-  reportSpawnError(sessionId: string, err: unknown): void {
+  reportSpawnError(session: Pick<TerminalSessionConfig, 'id' | 'harnessId'>, err: unknown): void {
+    log.error('pty', 'spawn failed', { sessionId: session.id, harnessId: session.harnessId }, err)
     this.emitStatus({
-      sessionId,
+      sessionId: session.id,
       status: 'error',
       errorMessage: err instanceof Error ? err.message : String(err)
     })
@@ -613,8 +633,16 @@ export class PtyManager {
           stdio: 'ignore',
           timeout: 2000
         })
-      } catch {
-        // Process already terminated
+      } catch (err) {
+        // 128 is "process not found": the normal case, since process.kill() ran first.
+        const status = (err as { status?: number | null }).status
+        if (status !== 128) {
+          log.warn('pty', 'process tree kill failed', {
+            sessionId: managed.sessionId,
+            pid: managed.pid,
+            status: status ?? undefined
+          })
+        }
       }
     }
   }

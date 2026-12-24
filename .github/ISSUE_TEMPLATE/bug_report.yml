@@ -44,4 +44,7 @@ body:
     id: logs
     attributes:
       label: Logs or screenshots
+      description: |
+        The diagnostic log is at `%APPDATA%\fofoca\logs\fofoca.log` (Windows), `~/Library/Logs/Fofoca/fofoca.log` (macOS) or `~/.config/fofoca/logs/fofoca.log` (Linux). From source (`npm run dev`): `%APPDATA%\fofoca-dev\logs\fofoca.log`, `~/Library/Logs/Electron/fofoca.log` or `~/.config/fofoca-dev/logs/fofoca.log`.
+        **Review it before attaching:** it includes custom role names and error text, which may contain private information.
       render: shell

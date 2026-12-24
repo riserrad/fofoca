@@ -136,6 +136,13 @@ npm run check       # Full verification gate (lint + typecheck + test + build)
 - **Bring your own CLIs** - Fofoca is not an IDE replacement, proprietary LLM wrapper, or cloud service. It runs the CLI tools already installed on your machine with zero user accounts or hosted backends.
 - **Non-destructive Git by design** - Worktree isolation only runs `git worktree add`: it does not install dependencies or copy `.env` files, never deletes branches, and never force-removes worktrees with uncommitted changes. Closing a tab or card never deletes files, and connected agents only see each other's committed work - commit before asking for a review ([design notes](./docs/adr/0003-git-worktree-isolation.md)).
 - **Transparent network footprint** - Fofoca's message hub only accepts connections from your own machine (`127.0.0.1`); the CLIs you launch, such as `agy` or `claude`, make their own network requests. The **only** outbound request Fofoca itself makes is an update check on GitHub Releases (at most once every 24 hours on launch; you can turn it off, and it only notifies, never downloads). It sends no app version, identifiers, or usage data - GitHub sees your IP like any standard HTTP request. Disable it anytime in **Settings** ([details](./docs/architecture.md#key-subsystems)).
+- **Diagnostic log** - Fofoca keeps a local log to help diagnose startup and launch failures. It rotates across 3 files of 2 MB each (older entries are deleted) and is never uploaded. Sensitive environment values, MCP tokens, known workspace and home paths and common credential formats are masked. **Review the log before attaching it to an issue:** it includes custom role names and error text, which may contain information the masking does not recognize ([details](./docs/architecture.md#key-subsystems)).
+
+  | OS      | Installed app                      | From source (`npm run dev`)            |
+  | :------ | :--------------------------------- | :------------------------------------- |
+  | Windows | `%APPDATA%\fofoca\logs\fofoca.log` | `%APPDATA%\fofoca-dev\logs\fofoca.log` |
+  | macOS   | `~/Library/Logs/Fofoca/fofoca.log` | `~/Library/Logs/Electron/fofoca.log`   |
+  | Linux   | `~/.config/fofoca/logs/fofoca.log` | `~/.config/fofoca-dev/logs/fofoca.log` |
 
 ---
 

@@ -13,6 +13,7 @@ import type {
   WorktreeRemoveResult,
   WorktreeState
 } from '../../shared/types'
+import { log } from '../logging'
 import {
   buildGitInvocation,
   displayPath,
@@ -165,6 +166,32 @@ function runFailureReason(result: RunResult & { ok: false }): WorktreeFailureRea
   }
 }
 
+/** How far an operation got; written as its one log line when it settles. */
+interface Trace {
+  step: 'validate' | 'precheck' | 'add' | 'remove' | 'cleanup'
+  exitCode?: number
+}
+
+function logWorktree(
+  operation: 'add' | 'remove' | 'cleanup',
+  sessionId: string,
+  trace: Trace,
+  category: string
+): void {
+  const level = category === 'ok' || category === 'cancelled' || category === 'clean'
+  // Only known categories: git's stderr (and its unclassified errors) never reaches the log.
+  log[level ? 'info' : 'warn']('worktree', operation, {
+    sessionId,
+    step: trace.step,
+    exitCode: trace.exitCode,
+    category: category === 'git-error' || category === 'error' ? 'unknown' : category
+  })
+}
+
+function noteExit(trace: Trace, result: RunResult & { ok: false }): void {
+  if (result.failure === 'exit') trace.exitCode = result.exitCode
+}
+
 /**
  * Creates session worktrees with `git worktree add` on the session's target, without blocking
  * the main process, streaming git's stderr as progress. Only `git worktree add/remove/prune` and
@@ -245,11 +272,23 @@ export class WorktreeProvisioner {
     if (this.shuttingDown) return Promise.resolve(fail('interrupted'))
 
     const controller = new AbortController()
-    const promise = this.runProvision(request, controller.signal).finally(() => {
-      if (this.inFlight.get(request.sessionId)?.controller === controller) {
-        this.inFlight.delete(request.sessionId)
-      }
-    })
+    const trace: Trace = { step: 'validate' }
+    const promise = this.runProvision(request, controller.signal, trace)
+      .then(
+        (result) => {
+          logWorktree('add', request.sessionId, trace, result.ok ? 'ok' : result.reason)
+          return result
+        },
+        (err) => {
+          logWorktree('add', request.sessionId, trace, 'error')
+          throw err
+        }
+      )
+      .finally(() => {
+        if (this.inFlight.get(request.sessionId)?.controller === controller) {
+          this.inFlight.delete(request.sessionId)
+        }
+      })
     this.inFlight.set(request.sessionId, { controller, promise })
     return promise
   }
@@ -261,6 +300,21 @@ export class WorktreeProvisioner {
    * Only a worktree git lists as a linked one is touched; the main checkout never is.
    */
   async remove(request: WorktreeRemoveRequest): Promise<WorktreeRemoveResult> {
+    const trace: Trace = { step: 'validate' }
+    try {
+      const result = await this.runRemove(request, trace)
+      logWorktree('remove', request.sessionId, trace, result.ok ? 'ok' : result.reason)
+      return result
+    } catch (err) {
+      logWorktree('remove', request.sessionId, trace, 'error')
+      throw err
+    }
+  }
+
+  private async runRemove(
+    request: WorktreeRemoveRequest,
+    trace: Trace
+  ): Promise<WorktreeRemoveResult> {
     const { sessionId, target, repoToplevel, path } = request
     if (
       typeof sessionId !== 'string' ||
@@ -277,11 +331,15 @@ export class WorktreeProvisioner {
 
     if (!(await this.terminateSession(sessionId))) return removeFail('session-not-exited')
 
+    trace.step = 'precheck'
     const timeoutMs = probeTimeout(target)
     const list = await this.exec(target, repoToplevel, ['worktree', 'list', '--porcelain'], {
       timeoutMs
     })
-    if (!list.ok) return removeFail(removeFailureReason(list))
+    if (!list.ok) {
+      noteExit(trace, list)
+      return removeFail(removeFailureReason(list))
+    }
 
     const entries = parseWorktreeList(list.stdout)
     const key = pathKey(target, path)
@@ -297,6 +355,7 @@ export class WorktreeProvisioner {
 
     const branch = entries[index].branch?.replace(/^refs\/heads\//, '')
     let stderr = ''
+    trace.step = 'remove'
     const removed = await this.exec(target, repoToplevel, ['worktree', 'remove', path], {
       timeoutMs: NO_TIMEOUT,
       onStderr: (chunk) => {
@@ -304,6 +363,7 @@ export class WorktreeProvisioner {
       }
     })
     if (!removed.ok) {
+      noteExit(trace, removed)
       // Git's own refusal (dirty tree, lock, ...) is the message the user needs to see.
       return removeFail(removeFailureReason(removed), stderr.trim() || undefined)
     }
@@ -348,11 +408,14 @@ export class WorktreeProvisioner {
   }
 
   private trackCleanup(entry: WorktreeJournalEntry): Promise<void> {
-    const cleanup = this.cleanupInterrupted(entry)
+    const trace: Trace = { step: 'cleanup' }
+    const cleanup = this.cleanupInterrupted(entry, trace)
       .then((outcome) => {
         if (outcome === 'clean') this.journal.remove(entry.sessionId)
+        logWorktree('cleanup', entry.sessionId, trace, outcome)
       })
       .catch((err) => {
+        logWorktree('cleanup', entry.sessionId, trace, 'error')
         console.error('[Fofoca] Worktree cleanup failed:', err)
       })
       .finally(() => {
@@ -366,7 +429,8 @@ export class WorktreeProvisioner {
 
   private async runProvision(
     request: WorktreeProvisionRequest,
-    signal: AbortSignal
+    signal: AbortSignal,
+    trace: Trace
   ): Promise<WorktreeProvisionResult> {
     const { sessionId, target, repoToplevel, path, branch, baseRef } = request
     if (
@@ -391,10 +455,14 @@ export class WorktreeProvisioner {
       ['rev-parse', '--path-format=absolute', '--git-common-dir'],
       { timeoutMs: probeTimeout(target), signal }
     )
-    if (!repo.ok) return fail(runFailureReason(repo))
+    if (!repo.ok) {
+      noteExit(trace, repo)
+      return fail(runFailureReason(repo))
+    }
     const commonDir = repo.stdout.split(/\r?\n/)[0]
     if (!commonDir) return fail('not-repo')
 
+    trace.step = 'precheck'
     // P9: collisions were resolved in the Launcher; revalidate here to catch races.
     const checked = await this.checkPreconditions(
       target,
@@ -403,7 +471,8 @@ export class WorktreeProvisioner {
       branch,
       baseRef,
       request.reuseExistingBranch === true,
-      signal
+      signal,
+      trace
     )
     if (!checked.ok) return checked
     if (signal.aborted) return fail('cancelled')
@@ -419,6 +488,7 @@ export class WorktreeProvisioner {
     this.journal.add(entry)
 
     this.onProgress({ sessionId, phase: 'adding' })
+    trace.step = 'add'
     const stderrTail: string[] = []
     let partial = ''
     const args = checked.createBranch
@@ -457,6 +527,7 @@ export class WorktreeProvisioner {
       return { ok: true, worktree }
     }
 
+    noteExit(trace, added)
     // App exit: the git tree is already killed; boot recovery owns the cleanup.
     if (this.shuttingDown) return fail('interrupted')
 
@@ -477,8 +548,13 @@ export class WorktreeProvisioner {
     branch: string,
     baseRef: string,
     reuseExistingBranch: boolean,
-    signal?: AbortSignal
+    signal?: AbortSignal,
+    trace?: Trace
   ): Promise<{ ok: true; createBranch: boolean } | Failure> {
+    const failRun = (result: RunResult & { ok: false }): Failure => {
+      if (trace) noteExit(trace, result)
+      return fail(runFailureReason(result))
+    }
     const timeoutMs = probeTimeout(target)
 
     const pathState = await this.pathProbe(target, path)
@@ -492,7 +568,7 @@ export class WorktreeProvisioner {
       { timeoutMs, signal }
     )
     if (!branchRef.ok && !(branchRef.failure === 'exit' && branchRef.exitCode === 1)) {
-      return fail(runFailureReason(branchRef))
+      return failRun(branchRef)
     }
 
     if (branchRef.ok) {
@@ -501,7 +577,7 @@ export class WorktreeProvisioner {
         timeoutMs,
         signal
       })
-      if (!list.ok) return fail(runFailureReason(list))
+      if (!list.ok) return failRun(list)
       const wanted = `refs/heads/${branch}`
       if (parseWorktreeList(list.stdout).some((e) => e.branch === wanted)) {
         return fail('branch-in-use')
@@ -516,9 +592,11 @@ export class WorktreeProvisioner {
       { timeoutMs, signal }
     )
     if (!base.ok) {
-      return base.failure === 'exit' && base.exitCode === 1
-        ? fail('base-ref-missing')
-        : fail(runFailureReason(base))
+      if (base.failure === 'exit' && base.exitCode === 1) {
+        if (trace) noteExit(trace, base)
+        return fail('base-ref-missing')
+      }
+      return failRun(base)
     }
     return { ok: true, createBranch: true }
   }
@@ -529,7 +607,10 @@ export class WorktreeProvisioner {
    * Branches are never deleted (P13). Returns `incomplete` when anything is left that Fofoca
    * may not safely remove (e.g. a completed or foreign worktree at that path).
    */
-  private async cleanupInterrupted(entry: WorktreeJournalEntry): Promise<'clean' | 'incomplete'> {
+  private async cleanupInterrupted(
+    entry: WorktreeJournalEntry,
+    trace: Trace
+  ): Promise<'clean' | 'incomplete'> {
     const { sessionId, target, repoToplevel, path } = entry
     this.onProgress({ sessionId, phase: 'cleaning' })
     const timeoutMs = probeTimeout(target)
@@ -537,7 +618,10 @@ export class WorktreeProvisioner {
     const list = await this.exec(target, repoToplevel, ['worktree', 'list', '--porcelain'], {
       timeoutMs
     })
-    if (!list.ok) return 'incomplete'
+    if (!list.ok) {
+      noteExit(trace, list)
+      return 'incomplete'
+    }
 
     const key = pathKey(target, path)
     const registered = parseWorktreeList(list.stdout).find((e) => pathKey(target, e.path) === key)
@@ -556,11 +640,17 @@ export class WorktreeProvisioner {
         ['worktree', 'remove', '--force', '--force', path],
         { timeoutMs: NO_TIMEOUT }
       )
-      if (!removed.ok) return 'incomplete'
+      if (!removed.ok) {
+        noteExit(trace, removed)
+        return 'incomplete'
+      }
     }
 
     const pruned = await this.exec(target, repoToplevel, ['worktree', 'prune'], { timeoutMs })
-    if (!pruned.ok) return 'incomplete'
+    if (!pruned.ok) {
+      noteExit(trace, pruned)
+      return 'incomplete'
+    }
 
     // git killed between creating the directory and registering it leaves an unregistered dir.
     const residual = await this.pathProbe(target, path)

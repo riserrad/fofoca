@@ -4,6 +4,7 @@ import { readdir, rm } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import type { ExecutionTarget } from '../../shared/types'
+import { log } from '../logging'
 import {
   buildWslStdioBridgeSpec,
   defaultWslRunner,
@@ -198,6 +199,7 @@ async function rmWithRetry(targetPath: string, attempts = 3, delayMs = 250): Pro
     } catch (err) {
       const code = (err as NodeJS.ErrnoException)?.code
       if (!code || !RETRYABLE_RM_CODES.has(code) || i === attempts - 1) {
+        log.warn('mcp', 'temp cleanup failed', { code })
         return
       }
       await new Promise((resolve) => setTimeout(resolve, delayMs * (i + 1)))
@@ -492,10 +494,14 @@ export class EphemeralConfigManager {
     }
     const distros = Array.from(this.wslDistrosProvisioned)
     this.wslDistrosProvisioned.clear()
-    await Promise.allSettled(
+    const results = await Promise.allSettled(
       distros.map((distro) =>
         this.wslRunner(distro, 'rm -rf "$HOME/.gemini/config/plugins/fofoca"', 5000)
       )
     )
+    for (const result of results) {
+      // Without the error: it carries the command line.
+      if (result.status === 'rejected') log.warn('mcp', 'temp cleanup failed')
+    }
   }
 }

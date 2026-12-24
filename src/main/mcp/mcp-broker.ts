@@ -9,6 +9,7 @@ import type {
   McpEdgeActivityEvent,
   WakeupBlockedReason
 } from '../../shared/types'
+import { log, registerSecret, unregisterSecret } from '../logging'
 import { InboxPayloadTooLargeError, InboxStore } from './inbox-store'
 import {
   getPeersForSession,
@@ -102,6 +103,12 @@ function safeTokenEquals(a: string, b: string): boolean {
   return timingSafeEqual(bufA, bufB)
 }
 
+/** `reason` is a constant of ours, never anything taken from the request. */
+function reject(res: ServerResponse, status: number, reason: string): void {
+  log.warn('mcp', 'request rejected', { status, reason })
+  sendJson(res, status, { error: reason })
+}
+
 /**
  * Local Streamable HTTP MCP Broker bound exclusively to 127.0.0.1:0.
  * Enforces per-session Bearer tokens, Origin/Host checks, and Canvas edge topology.
@@ -174,11 +181,13 @@ export class McpBroker {
       this.port = address.port
       this.status = 'running'
       this.errorMessage = undefined
+      log.info('mcp', 'started', { port: address.port })
       this.options.onStateChanged?.()
       return address.port
     } catch (err) {
       this.status = 'error'
       this.errorMessage = err instanceof Error ? err.message : String(err)
+      log.error('mcp', 'start failed', undefined, err)
       this.options.onStateChanged?.()
       throw err
     }
@@ -194,6 +203,7 @@ export class McpBroker {
       })
     )
 
+    for (const token of this.tokenToSession.keys()) unregisterSecret(token)
     this.tokenToSession.clear()
     this.sessionToToken.clear()
 
@@ -207,6 +217,7 @@ export class McpBroker {
       await new Promise<void>((resolve) => {
         server.close(() => resolve())
       })
+      log.info('mcp', 'stopped')
     }
 
     this.options.onStateChanged?.()
@@ -221,9 +232,11 @@ export class McpBroker {
     const existingToken = this.sessionToToken.get(sessionId)
     if (existingToken) {
       this.tokenToSession.delete(existingToken)
+      unregisterSecret(existingToken)
     }
 
     const token = randomBytes(32).toString('hex')
+    registerSecret(token)
     this.sessionToToken.set(sessionId, token)
     this.tokenToSession.set(token, sessionId)
     return token
@@ -234,6 +247,7 @@ export class McpBroker {
     if (token) {
       this.sessionToToken.delete(sessionId)
       this.tokenToSession.delete(token)
+      unregisterSecret(token)
     }
 
     const toClose: Array<[string, ActiveTransportEntry]> = []
@@ -272,7 +286,7 @@ export class McpBroker {
     const url = new URL(req.url ?? '/', 'http://127.0.0.1')
 
     if (!isAllowedHost(req.headers.host) || !isAllowedOrigin(req.headers.origin)) {
-      sendJson(res, 403, { error: 'Forbidden origin or host' })
+      reject(res, 403, 'Forbidden origin or host')
       return
     }
 
@@ -288,7 +302,7 @@ export class McpBroker {
 
     const callerSessionId = this.authenticateRequest(req)
     if (!callerSessionId) {
-      sendJson(res, 401, { error: 'Unauthorized' })
+      reject(res, 401, 'Unauthorized')
       return
     }
 
@@ -305,7 +319,7 @@ export class McpBroker {
 
     if (method === 'GET' || method === 'DELETE') {
       if (!mcpSessionId) {
-        sendJson(res, 400, { error: 'Missing mcp-session-id header' })
+        reject(res, 400, 'Missing mcp-session-id header')
         return
       }
       const entry = this.transports.get(mcpSessionId)
@@ -322,7 +336,7 @@ export class McpBroker {
     try {
       parsedBody = await readJsonBody(req)
     } catch {
-      sendJson(res, 400, { error: 'Invalid or oversized JSON body' })
+      reject(res, 400, 'Invalid or oversized JSON body')
       return
     }
 
@@ -443,6 +457,11 @@ export class McpBroker {
       async ({ to, content }) => {
         const resolved = resolveTargetPeer(callerSessionId, to, this.sessions, this.edges)
         if (!resolved.ok) {
+          // Only the code: the message names sessions.
+          log.warn('mcp', 'message rejected', {
+            fromSessionId: callerSessionId,
+            reason: resolved.code
+          })
           return {
             isError: true,
             content: [{ type: 'text', text: resolved.message }]
@@ -463,6 +482,10 @@ export class McpBroker {
           })
         } catch (err) {
           if (err instanceof InboxPayloadTooLargeError) {
+            log.warn('mcp', 'message rejected', {
+              fromSessionId: callerSessionId,
+              reason: 'payload-too-large'
+            })
             return {
               isError: true,
               content: [{ type: 'text', text: err.message }]
@@ -485,6 +508,13 @@ export class McpBroker {
           wakeUpStatus === 'blocked' || wakeUpStatus === 'paused'
             ? this.options.getWakeupBlockedReason?.(resolved.peer.id)
             : undefined
+        log.info('mcp', 'message delivered', {
+          fromSessionId: callerSessionId,
+          toSessionId: resolved.peer.id,
+          edgeId: resolved.peer.edgeId,
+          wakeUpStatus,
+          wakeUpBlockedReason
+        })
         this.options.onStateChanged?.()
 
         const payload = {

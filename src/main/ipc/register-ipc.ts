@@ -15,6 +15,7 @@ import type { GitService } from '../git/git-service'
 import type { WorktreeProvisioner } from '../git/worktree-provisioner'
 import type { HarnessRegistry } from '../harnesses/registry'
 import type { McpLaunchContext } from '../harnesses/types'
+import { registerSessionPaths, registerWorkspacePaths } from '../logging'
 import { assertWslCwdExists } from '../pty/cwd-validation'
 import type { PtyManager } from '../pty/pty-manager'
 import type { RolesStorage } from '../storage/roles-storage'
@@ -129,11 +130,12 @@ export function registerIpcHandlers(deps: RegisterIpcDependencies): void {
   ipcMain.handle(
     IPC_CHANNELS.PTY_SPAWN,
     async (_event, payload: { config: TerminalSessionConfig; cols: number; rows: number }) => {
+      registerSessionPaths([payload.config])
       const capabilities = await probeSystemCapabilities()
       try {
         await assertWslCwdExists(payload.config)
       } catch (err) {
-        ptyManager.reportSpawnError(payload.config.id, err)
+        ptyManager.reportSpawnError(payload.config, err)
         throw err
       }
       let mcpContext: McpLaunchContext | undefined
@@ -141,7 +143,7 @@ export function registerIpcHandlers(deps: RegisterIpcDependencies): void {
         mcpContext = await mcp.prepareSessionLaunch(payload.config)
       } catch (err) {
         await mcp.cleanupSession(payload.config.id)
-        ptyManager.reportSpawnError(payload.config.id, err)
+        ptyManager.reportSpawnError(payload.config, err)
         throw err
       }
       try {
@@ -251,6 +253,7 @@ export function registerIpcHandlers(deps: RegisterIpcDependencies): void {
     IPC_CHANNELS.WORKTREE_PROVISION,
     async (_event, request: WorktreeProvisionRequest) => {
       if (!request || !isTarget(request.target)) return { ok: false, reason: 'invalid-request' }
+      registerWorkspacePaths([request.path, request.repoToplevel])
       deps.onProvisioningChange?.(request.sessionId, 'started')
       try {
         const result = await worktrees.provision(request)
