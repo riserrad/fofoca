@@ -1,10 +1,6 @@
-import type { HarnessId, SessionStatus, TerminalSessionConfig } from '@shared/types'
+import type { TerminalSessionConfig } from '@shared/types'
 import { describe, expect, it } from 'vitest'
-import { countConnections, isLiveAgent, needsClosePrompt } from './removal-prompt'
-
-const AGENTS: HarnessId[] = ['antigravity', 'claude-code']
-const LIVE: SessionStatus[] = ['starting', 'busy', 'idle']
-const NOT_LIVE: Array<SessionStatus | undefined> = ['provisioning', 'exited', 'error', undefined]
+import { countConnections, needsClosePrompt } from './removal-prompt'
 
 function session(over: Partial<TerminalSessionConfig> = {}): TerminalSessionConfig {
   return {
@@ -30,24 +26,6 @@ const worktree: NonNullable<TerminalSessionConfig['worktree']> = {
   state: 'ready',
   createdAt: 0
 }
-
-describe('isLiveAgent', () => {
-  it('is true for a starting, busy or idle agent', () => {
-    for (const harnessId of AGENTS) {
-      for (const status of LIVE) expect(isLiveAgent(harnessId, status)).toBe(true)
-    }
-  })
-
-  it('is false for an agent that is provisioning, stopped or unknown', () => {
-    for (const harnessId of AGENTS) {
-      for (const status of NOT_LIVE) expect(isLiveAgent(harnessId, status)).toBe(false)
-    }
-  })
-
-  it('is always false for a plain shell', () => {
-    for (const status of [...LIVE, ...NOT_LIVE]) expect(isLiveAgent('shell', status)).toBe(false)
-  })
-})
 
 describe('countConnections', () => {
   const edge = (sourceId: string, targetId: string) => ({ sourceId, targetId })

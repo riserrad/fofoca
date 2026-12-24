@@ -88,6 +88,13 @@ export const enUS = {
     '{count} connections will be removed. The session stays available in its tab.',
   'canvasRemove.cancel': 'Cancel',
   'canvasRemove.confirm': 'Remove from Canvas',
+  'windowClose.title': 'Close the Fofoca window?',
+  'windowClose.bodySingular':
+    '{count} agent is active. Closing the window ends its process, and its context is lost.',
+  'windowClose.bodyPlural':
+    '{count} agents are active. Closing the window ends their processes, and their context is lost.',
+  'windowClose.cancel': 'Cancel',
+  'windowClose.confirm': 'Close window',
   'closeSession.title': 'Close "{name}"?',
   'closeSession.body':
     'This session created its own Git worktree. Closing the session keeps the worktree and its files on disk.',

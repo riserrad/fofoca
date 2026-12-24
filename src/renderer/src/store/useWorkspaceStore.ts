@@ -26,6 +26,7 @@ import type {
   SystemCapabilities,
   TerminalSessionConfig,
   UpdateAvailable,
+  WindowCloseRequest,
   WorkspaceSnapshot,
   WorktreeProgressEvent,
   WorktreeProvisionResult,
@@ -89,6 +90,8 @@ interface WorkspaceStoreState {
   closeRequestSessionId: string | null
   /** Connected session whose removal from the Canvas awaits confirmation. Never persisted. */
   canvasRemoveRequestSessionId: string | null
+  /** Window close that Main blocked and that awaits confirmation. Never persisted. */
+  windowCloseRequest: WindowCloseRequest | null
   updateAvailable: UpdateAvailable | null
 
   hydrate: () => Promise<void>
@@ -137,6 +140,8 @@ interface WorkspaceStoreState {
   /** Removes the node right away, unless it has connections: then asks first. */
   requestRemoveFromCanvas: (sessionId: string) => void
   dismissCanvasRemoveRequest: () => void
+  requestWindowClose: (request: WindowCloseRequest) => void
+  dismissWindowClose: () => void
   updateSessionCanvasRect: (sessionId: string, patch: Partial<CanvasRect>) => void
   toggleSessionCanvasCollapsed: (sessionId: string) => void
   openSessionInTabs: (sessionId: string) => void
@@ -237,6 +242,7 @@ export const useWorkspaceStore = create<WorkspaceStoreState>((set, get) => ({
   pulsingEdgeIds: {},
   closeRequestSessionId: null,
   canvasRemoveRequestSessionId: null,
+  windowCloseRequest: null,
   updateAvailable: null,
 
   hydrate: async () => {
@@ -836,6 +842,10 @@ export const useWorkspaceStore = create<WorkspaceStoreState>((set, get) => ({
   },
 
   dismissCanvasRemoveRequest: () => set({ canvasRemoveRequestSessionId: null }),
+
+  requestWindowClose: (windowCloseRequest) => set({ windowCloseRequest }),
+
+  dismissWindowClose: () => set({ windowCloseRequest: null }),
 
   updateSessionCanvasRect: (sessionId, patch) => {
     set((prev) => ({

@@ -2,6 +2,7 @@ import { release } from 'node:os'
 import path from 'node:path'
 import { app, BrowserWindow, shell } from 'electron'
 import { IPC_CHANNELS } from '../shared/ipc-channels'
+import { countLiveAgents } from '../shared/live-agent'
 import { normalizeRoleSnapshot } from '../shared/role-profile'
 import type {
   AgentEdge,
@@ -32,8 +33,10 @@ import { SettingsStorage } from './storage/settings-storage'
 import { markInterruptedProvisioning, WorkspaceStorage } from './storage/workspace-storage'
 import { probeSystemCapabilities } from './system/system-probe'
 import { UpdateService } from './update/update-service'
+import { attachWindowCloseGuard } from './window-close-guard'
 
 let mainWindow: BrowserWindow | null = null
+let quitting = false
 
 if (!app.isPackaged) {
   // Dev/preview must never share the installed app's workspace.
@@ -85,6 +88,16 @@ function createMainWindow(): BrowserWindow {
 
   win.on('ready-to-show', () => {
     win.show()
+  })
+
+  attachWindowCloseGuard(win, {
+    // Stop/kill emit no `exited` status, so a status only counts while its PTY is still running.
+    countLiveAgents: () =>
+      countLiveAgents(currentSessions, (id) =>
+        ptyManager.getInputState(id) ? sessionStatuses.get(id) : undefined
+      ),
+    isQuitting: () => quitting,
+    requestConfirmation: (request) => sendToRenderer(IPC_CHANNELS.WINDOW_CLOSE_REQUESTED, request)
   })
 
   win.webContents.setWindowOpenHandler(({ url }) => {
@@ -438,6 +451,7 @@ app.whenReady().then(async () => {
 })
 
 app.on('before-quit', (event) => {
+  quitting = true
   if (!teardownPromise) {
     event.preventDefault()
     void runTeardown().finally(() => {

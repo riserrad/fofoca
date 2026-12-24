@@ -4,6 +4,7 @@ import { useEffect } from 'react'
 import { CanvasView } from './components/Canvas/CanvasView'
 import { CloseSessionDialog } from './components/Dialogs/CloseSessionDialog'
 import { RemoveFromCanvasDialog } from './components/Dialogs/RemoveFromCanvasDialog'
+import { WindowCloseDialog } from './components/Dialogs/WindowCloseDialog'
 import { NewInstanceModal } from './components/Launcher/NewInstanceModal'
 import { SettingsDialog } from './components/Settings/SettingsDialog'
 import { VerticalTabsSidebar } from './components/Sidebar/VerticalTabsSidebar'
@@ -30,11 +31,14 @@ export function App(): React.JSX.Element {
   const launcherOpen = useWorkspaceStore((s) => s.launcherOpen)
   const settingsOpen = useWorkspaceStore((s) => s.settingsOpen)
   // Checks that the session still exists, so a stale request id never blocks shortcuts.
-  const promptOpen = useWorkspaceStore((s) =>
-    s.sessions.some(
-      (x) => x.id === s.closeRequestSessionId || x.id === s.canvasRemoveRequestSessionId
-    )
+  const promptOpen = useWorkspaceStore(
+    (s) =>
+      s.windowCloseRequest !== null ||
+      s.sessions.some(
+        (x) => x.id === s.closeRequestSessionId || x.id === s.canvasRemoveRequestSessionId
+      )
   )
+  const requestWindowClose = useWorkspaceStore((s) => s.requestWindowClose)
   const hydrate = useWorkspaceStore((s) => s.hydrate)
   const openLauncher = useWorkspaceStore((s) => s.openLauncher)
   const requestCloseSession = useWorkspaceStore((s) => s.requestCloseSession)
@@ -56,6 +60,8 @@ export function App(): React.JSX.Element {
     const unsubStatus = window.fofoca.pty.onStatus((ev) => {
       applyPtyStatus(ev.sessionId, ev.status, ev.pid, ev.lastActivityAt, ev.errorMessage)
     })
+
+    const unsubWindowClose = window.fofoca.window.onCloseRequested(requestWindowClose)
 
     const unsubExit = window.fofoca.pty.onExit((ev) => {
       applyPtyExit(ev.sessionId, ev.exitCode, ev.signal)
@@ -87,6 +93,7 @@ export function App(): React.JSX.Element {
       disposed = true
       unsubStatus()
       unsubExit()
+      unsubWindowClose()
       unsubMcpState()
       unsubEdgeActivity()
       unsubGitMetadata()
@@ -101,7 +108,8 @@ export function App(): React.JSX.Element {
     triggerEdgeActivity,
     applyGitMetadata,
     applyUpdateAvailable,
-    applyWorktreeProgress
+    applyWorktreeProgress,
+    requestWindowClose
   ])
 
   // Capture phase: rename and label inputs stop propagation, which would let the window close.
@@ -250,6 +258,7 @@ export function App(): React.JSX.Element {
       <CloseSessionDialog />
       <RemoveFromCanvasDialog />
       <SettingsDialog />
+      <WindowCloseDialog />
     </div>
   )
 }

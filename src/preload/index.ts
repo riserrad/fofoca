@@ -25,6 +25,7 @@ import type {
   TerminalSessionConfig,
   UpdateAvailable,
   UpdateCheckResult,
+  WindowCloseRequest,
   WorkspaceSnapshot,
   WorktreePlanRequest,
   WorktreePlanResult,
@@ -36,6 +37,10 @@ import type {
 } from '../shared/types'
 
 export interface FofocaApi {
+  window: {
+    onCloseRequested: (cb: (request: WindowCloseRequest) => void) => () => void
+    confirmClose: () => Promise<void>
+  }
   pty: {
     spawn: (config: TerminalSessionConfig, cols: number, rows: number) => Promise<{ pid: number }>
     write: (sessionId: string, data: string) => void
@@ -115,6 +120,14 @@ export interface FofocaApi {
 }
 
 const api: FofocaApi = {
+  window: {
+    onCloseRequested: (cb) => {
+      const listener = (_event: IpcRendererEvent, payload: WindowCloseRequest) => cb(payload)
+      ipcRenderer.on(IPC_CHANNELS.WINDOW_CLOSE_REQUESTED, listener)
+      return () => ipcRenderer.removeListener(IPC_CHANNELS.WINDOW_CLOSE_REQUESTED, listener)
+    },
+    confirmClose: () => ipcRenderer.invoke(IPC_CHANNELS.WINDOW_CONFIRM_CLOSE)
+  },
   pty: {
     spawn: (config, cols, rows) =>
       ipcRenderer.invoke(IPC_CHANNELS.PTY_SPAWN, { config, cols, rows }),

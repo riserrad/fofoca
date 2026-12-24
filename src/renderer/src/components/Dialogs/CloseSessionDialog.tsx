@@ -1,12 +1,13 @@
 import { restoreTerminalFocus } from '@renderer/components/Terminal/terminal-registry'
 import { useT } from '@renderer/i18n'
-import { countConnections, isLiveAgent } from '@renderer/store/removal-prompt'
+import { countConnections } from '@renderer/store/removal-prompt'
 import { useWorkspaceStore } from '@renderer/store/useWorkspaceStore'
 import {
   canOfferWorktreeRemoval,
   findLiveSessionsSharingWorktree,
   type WorktreeTeardownFailure
 } from '@renderer/store/worktree-teardown'
+import { isLiveAgent } from '@shared/live-agent'
 import { GitBranch, Loader2, Trash2 } from 'lucide-react'
 import type React from 'react'
 import { useCallback, useEffect, useState } from 'react'
