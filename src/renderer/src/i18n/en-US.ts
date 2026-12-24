@@ -79,8 +79,8 @@ export const enUS = {
   'provisioning.cancelTooltip': 'Cancel and remove this node',
   'closeSession.liveWarning':
     'This agent is active. Closing the tab ends its process, and its context is lost.',
-  'closeSession.connectionsSingular': '{count} connection will also be removed.',
-  'closeSession.connectionsPlural': '{count} connections will also be removed.',
+  'closeSession.connectionsSingular': '{count} connection will be removed.',
+  'closeSession.connectionsPlural': '{count} connections will be removed.',
   'canvasRemove.title': 'Remove "{name}" from the Canvas?',
   'canvasRemove.bodySingular':
     '{count} connection will be removed. The session stays available in its tab.',

@@ -45,19 +45,26 @@ describe('countConnections', () => {
 })
 
 describe('needsClosePrompt', () => {
-  it('asks for a live agent only', () => {
-    expect(needsClosePrompt(session(), 'idle')).toBe(true)
-    expect(needsClosePrompt(session(), 'exited')).toBe(false)
-    expect(needsClosePrompt(session(), 'provisioning')).toBe(false)
-    expect(needsClosePrompt(session({ harnessId: 'shell' }), 'busy')).toBe(false)
+  it('asks for a live agent without connections', () => {
+    expect(needsClosePrompt(session(), 'idle', 0)).toBe(true)
+    expect(needsClosePrompt(session(), 'exited', 0)).toBe(false)
+    expect(needsClosePrompt(session(), 'provisioning', 0)).toBe(false)
+    expect(needsClosePrompt(session({ harnessId: 'shell' }), 'busy', 0)).toBe(false)
+  })
+
+  it('asks for any connected session, whatever its harness or status', () => {
+    expect(needsClosePrompt(session(), 'exited', 1)).toBe(true)
+    expect(needsClosePrompt(session(), 'error', 2)).toBe(true)
+    expect(needsClosePrompt(session(), undefined, 1)).toBe(true)
+    expect(needsClosePrompt(session({ harnessId: 'shell' }), 'idle', 1)).toBe(true)
   })
 
   it('asks for a stopped agent or a shell that has a removable worktree', () => {
-    expect(needsClosePrompt(session({ worktree }), 'exited')).toBe(true)
-    expect(needsClosePrompt(session({ harnessId: 'shell', worktree }), 'idle')).toBe(true)
+    expect(needsClosePrompt(session({ worktree }), 'exited', 0)).toBe(true)
+    expect(needsClosePrompt(session({ harnessId: 'shell', worktree }), 'idle', 0)).toBe(true)
   })
 
   it('does not ask for an unknown session', () => {
-    expect(needsClosePrompt(undefined, 'idle')).toBe(false)
+    expect(needsClosePrompt(undefined, 'idle', 1)).toBe(false)
   })
 })

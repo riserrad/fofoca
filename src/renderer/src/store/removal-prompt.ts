@@ -10,11 +10,16 @@ export function countConnections(
   return edges.filter((e) => e.sourceId === sessionId || e.targetId === sessionId).length
 }
 
-/** Live agent, or a worktree choice to make (`canOfferWorktreeRemoval`). */
+/** Live agent, connections to lose, or a worktree choice to make (`canOfferWorktreeRemoval`). */
 export function needsClosePrompt(
   session: TerminalSessionConfig | undefined,
-  status: SessionStatus | undefined
+  status: SessionStatus | undefined,
+  connectionCount: number
 ): boolean {
   if (!session) return false
-  return isLiveAgent(session.harnessId, status) || canOfferWorktreeRemoval(session)
+  return (
+    connectionCount > 0 ||
+    isLiveAgent(session.harnessId, status) ||
+    canOfferWorktreeRemoval(session)
+  )
 }

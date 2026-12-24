@@ -86,7 +86,7 @@ interface WorkspaceStoreState {
   /** Latest git snapshot per session, pushed by Main's `GitMetadataCache` (never probed here). */
   gitBySession: Record<string, SessionGitMetadata>
   pulsingEdgeIds: Record<string, number>
-  /** Session whose close awaits confirmation: a live agent, or a worktree choice (B4). */
+  /** Session whose close awaits confirmation: live agent, connections, or worktree choice (B4). */
   closeRequestSessionId: string | null
   /** Connected session whose removal from the Canvas awaits confirmation. Never persisted. */
   canvasRemoveRequestSessionId: string | null
@@ -122,8 +122,8 @@ interface WorkspaceStoreState {
   killSession: (sessionId: string) => Promise<void>
   removeSession: (sessionId: string) => Promise<void>
   /**
-   * Closes the session, first asking when its process would be lost (live agent) or when Fofoca
-   * created its worktree (removal is never automatic).
+   * Closes the session, first asking when its process would be lost (live agent), when it has
+   * connections, or when Fofoca created its worktree (removal is never automatic).
    */
   requestCloseSession: (sessionId: string) => Promise<void>
   dismissCloseRequest: () => void
@@ -645,7 +645,8 @@ export const useWorkspaceStore = create<WorkspaceStoreState>((set, get) => ({
 
   requestCloseSession: async (sessionId) => {
     const session = get().sessions.find((s) => s.id === sessionId)
-    if (needsClosePrompt(session, get().runtimeById[sessionId]?.status)) {
+    const status = get().runtimeById[sessionId]?.status
+    if (needsClosePrompt(session, status, countConnections(get().edges, sessionId))) {
       set({ closeRequestSessionId: sessionId })
       return
     }

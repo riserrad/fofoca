@@ -83,8 +83,8 @@ export const ptBR: Record<TranslationKey, string> = {
   'provisioning.cancelTooltip': 'Cancelar e remover este nó',
   'closeSession.liveWarning':
     'Este agente está ativo. Fechar a aba encerra o processo, e o contexto dele é perdido.',
-  'closeSession.connectionsSingular': '{count} conexão também será removida.',
-  'closeSession.connectionsPlural': '{count} conexões também serão removidas.',
+  'closeSession.connectionsSingular': '{count} conexão será removida.',
+  'closeSession.connectionsPlural': '{count} conexões serão removidas.',
   'canvasRemove.title': 'Remover "{name}" do Canvas?',
   'canvasRemove.bodySingular':
     '{count} conexão será removida. A sessão continua disponível na aba dela.',

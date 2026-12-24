@@ -13,8 +13,8 @@ import type React from 'react'
 import { useCallback, useEffect, useState } from 'react'
 
 /**
- * Asked before closing a live agent, or a session whose worktree Fofoca created (P6); both
- * warnings share this one dialog. Closing alone never touches the worktree; removal is an explicit
+ * Asked before closing a live agent, a connected session, or one whose worktree Fofoca created
+ * (P6); all warnings share this one dialog. Closing alone never touches the worktree; removal is an explicit
  * second choice, blocked while other live sessions share it.
  */
 export function CloseSessionDialog(): React.JSX.Element | null {
@@ -55,7 +55,7 @@ export function CloseSessionDialog(): React.JSX.Element | null {
   const sharing = worktree ? findLiveSessionsSharingWorktree(sessions, runtimeById, sessionId) : []
   const blocked = sharing.length > 0
   const live = isLiveAgent(session.harnessId, runtimeById[sessionId]?.status)
-  const connections = live ? countConnections(edges, sessionId) : 0
+  const connections = countConnections(edges, sessionId)
 
   // Read after the removal: it may have moved the active session.
   const focusActiveTerminal = (): void => {
@@ -96,9 +96,9 @@ export function CloseSessionDialog(): React.JSX.Element | null {
           <h2 id="close-session-title" className="text-base font-semibold text-slate-100">
             {t('closeSession.title', { name: session.name })}
           </h2>
-          {live && (
+          {(live || connections > 0) && (
             <div className="space-y-1 rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">
-              <div>{t('closeSession.liveWarning')}</div>
+              {live && <div>{t('closeSession.liveWarning')}</div>}
               {connections > 0 && (
                 <div>
                   {t(
