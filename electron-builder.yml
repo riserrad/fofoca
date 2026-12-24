@@ -13,6 +13,7 @@ files:
 asarUnpack:
   - resources/**
   - node_modules/node-pty/**
+  - out/main/wsl-stdio-bridge.js
 win:
   target:
     - nsis

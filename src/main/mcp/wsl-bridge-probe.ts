@@ -41,7 +41,8 @@ export function windowsPathToWsl(inputPath: string): string {
 export function resolveWslBridgeScriptPath(baseDir = __dirname): string {
   const sibling = path.join(baseDir, 'wsl-stdio-bridge.js')
   if (existsSync(sibling)) {
-    return sibling
+    // Packaged builds unpack the bridge (see `asarUnpack`) so it is reachable outside the archive.
+    return sibling.replace(`app.asar${path.sep}`, `app.asar.unpacked${path.sep}`)
   }
   const outMain = path.resolve(process.cwd(), 'out', 'main', 'wsl-stdio-bridge.js')
   if (existsSync(outMain)) {

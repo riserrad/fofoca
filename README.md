@@ -59,7 +59,21 @@ flowchart LR
 
 ## Quick Start
 
-> Pre-built installers for Windows, macOS, and Linux are tracked for [`v0.1`](https://github.com/riserrad/fofoca/discussions/95). To run from source (requires **Node.js ≥ 22.22.2** and C++ build tools - see [Prerequisites](#prerequisites)):
+### Install on Windows
+
+1. Download `fofoca-<version>-setup.exe` from [GitHub Releases](https://github.com/riserrad/fofoca/releases) and run it. You do not need Node.js or build tools. It installs for your user only and adds Start Menu and Desktop shortcuts.
+2. The build is **unsigned**, so Windows SmartScreen warns you: choose **More info → Run anyway**.
+
+**Uninstalling:** quit Fofoca first, so it can clean up its plugin inside WSL, then remove it from **Settings → Apps → Installed apps**.
+
+- Your workspace, settings and custom roles stay in `%APPDATA%\fofoca`, and your git worktrees and branches are not touched. To erase Fofoca's data, delete that folder manually.
+- If Fofoca crashed or was force-closed, run `rm -rf ~/.gemini/config/plugins/fofoca` in each WSL distro where you used `agy`.
+
+macOS and Linux installers are not available yet: [run from source](#run-from-source).
+
+### Run from source
+
+Requires **Node.js ≥ 22.22.2** and C++ build tools (see [Prerequisites](#prerequisites)):
 
 ```bash
 git clone https://github.com/riserrad/fofoca.git
