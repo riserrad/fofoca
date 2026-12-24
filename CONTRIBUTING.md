@@ -29,7 +29,7 @@ Development and preview builds (`npm run dev`, `npm run preview`) store data in 
 1. Bump `version` in `package.json` and `package-lock.json` (`npm version <version> --no-git-tag-version`).
 2. Update `.github/release-notes.md`.
 3. Merge to `main`, then push the matching `v<version>` tag. The Release workflow builds the installer and attaches it to a **draft** release.
-4. Run the manual checklist of the release spec (for `v0.1`, [section 6](./docs/specs/windows-installer.md#6-acceptance-criteria)) with the `.exe` from the draft.
+4. Install the `.exe` from the draft and check: it opens from the Start Menu with the Fofoca icon; native, WSL, `claude` and `agy` terminals respond; connected agents exchange messages; a second launch focuses the window; `npm run dev` runs alongside it with separate data; reinstalling keeps the workspace; uninstalling removes the app and the `agy` plugin but keeps `%APPDATA%\fofoca`.
 5. Publish the draft.
 
 ## Feature Ideas & Roadmap
