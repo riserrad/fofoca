@@ -7,6 +7,7 @@ import { TerminalViewport } from '@renderer/components/Terminal/TerminalViewport
 import { fitTerminal, focusTerminal } from '@renderer/components/Terminal/terminal-registry'
 import { useT } from '@renderer/i18n'
 import { formatStartError } from '@renderer/i18n/format-start-error'
+import { countConnections } from '@renderer/store/removal-prompt'
 import { useWorkspaceStore } from '@renderer/store/useWorkspaceStore'
 import { Handle, type Node, type NodeProps, NodeResizer, Position } from '@xyflow/react'
 import { ChevronDown, ChevronUp, Maximize2, Network, Play, RotateCw, Square, X } from 'lucide-react'
@@ -45,15 +46,14 @@ export function TerminalNode({
   const killSession = useWorkspaceStore((s) => s.killSession)
   const toggleSessionCanvasCollapsed = useWorkspaceStore((s) => s.toggleSessionCanvasCollapsed)
   const openSessionInTabs = useWorkspaceStore((s) => s.openSessionInTabs)
-  const removeSessionFromCanvas = useWorkspaceStore((s) => s.removeSessionFromCanvas)
+  const requestRemoveFromCanvas = useWorkspaceStore((s) => s.requestRemoveFromCanvas)
   const updateSessionCanvasRect = useWorkspaceStore((s) => s.updateSessionCanvasRect)
 
   const [editing, setEditing] = useState(false)
   const [draftName, setDraftName] = useState(session?.name ?? '')
 
   const connectionCount = useMemo(
-    () =>
-      edges.filter((e) => e.sourceId === data.sessionId || e.targetId === data.sessionId).length,
+    () => countConnections(edges, data.sessionId),
     [edges, data.sessionId]
   )
 
@@ -258,7 +258,7 @@ export function TerminalNode({
 
             <button
               type="button"
-              onClick={() => removeSessionFromCanvas(session.id)}
+              onClick={() => requestRemoveFromCanvas(session.id)}
               title={t('canvas.removeFromCanvas')}
               className="rounded p-1 text-slate-400 transition hover:bg-rose-500/20 hover:text-rose-300"
             >

@@ -81,6 +81,17 @@ export const ptBR: Record<TranslationKey, string> = {
   'provisioning.cancel': 'Cancelar',
   'provisioning.cancelling': 'Cancelando...',
   'provisioning.cancelTooltip': 'Cancelar e remover este nó',
+  'closeSession.liveWarning':
+    'Este agente está ativo. Fechar a aba encerra o processo, e o contexto dele é perdido.',
+  'closeSession.connectionsSingular': '{count} conexão também será removida.',
+  'closeSession.connectionsPlural': '{count} conexões também serão removidas.',
+  'canvasRemove.title': 'Remover "{name}" do Canvas?',
+  'canvasRemove.bodySingular':
+    '{count} conexão será removida. A sessão continua disponível na aba dela.',
+  'canvasRemove.bodyPlural':
+    '{count} conexões serão removidas. A sessão continua disponível na aba dela.',
+  'canvasRemove.cancel': 'Cancelar',
+  'canvasRemove.confirm': 'Remover do Canvas',
   'closeSession.title': 'Fechar "{name}"?',
   'closeSession.body':
     'Esta sessão criou o próprio worktree Git. Fechar a sessão mantém o worktree e seus arquivos no disco.',

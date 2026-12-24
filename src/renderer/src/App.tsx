@@ -3,6 +3,7 @@ import type React from 'react'
 import { useEffect } from 'react'
 import { CanvasView } from './components/Canvas/CanvasView'
 import { CloseSessionDialog } from './components/Dialogs/CloseSessionDialog'
+import { RemoveFromCanvasDialog } from './components/Dialogs/RemoveFromCanvasDialog'
 import { NewInstanceModal } from './components/Launcher/NewInstanceModal'
 import { SettingsDialog } from './components/Settings/SettingsDialog'
 import { VerticalTabsSidebar } from './components/Sidebar/VerticalTabsSidebar'
@@ -14,6 +15,12 @@ import { useT } from './i18n'
 import { IS_MAC } from './platform'
 import { useWorkspaceStore } from './store/useWorkspaceStore'
 
+/** Ctrl/Cmd+W, which Electron's default menu would otherwise turn into "close window". */
+function isCloseShortcut(e: KeyboardEvent): boolean {
+  const mod = IS_MAC ? e.metaKey : e.ctrlKey
+  return mod && !e.shiftKey && e.key.toLowerCase() === 'w'
+}
+
 export function App(): React.JSX.Element {
   const { t } = useT()
   const hydrated = useWorkspaceStore((s) => s.hydrated)
@@ -22,6 +29,12 @@ export function App(): React.JSX.Element {
   const activeSessionId = useWorkspaceStore((s) => s.activeSessionId)
   const launcherOpen = useWorkspaceStore((s) => s.launcherOpen)
   const settingsOpen = useWorkspaceStore((s) => s.settingsOpen)
+  // Checks that the session still exists, so a stale request id never blocks shortcuts.
+  const promptOpen = useWorkspaceStore((s) =>
+    s.sessions.some(
+      (x) => x.id === s.closeRequestSessionId || x.id === s.canvasRemoveRequestSessionId
+    )
+  )
   const hydrate = useWorkspaceStore((s) => s.hydrate)
   const openLauncher = useWorkspaceStore((s) => s.openLauncher)
   const requestCloseSession = useWorkspaceStore((s) => s.requestCloseSession)
@@ -91,9 +104,25 @@ export function App(): React.JSX.Element {
     applyWorktreeProgress
   ])
 
+  // Capture phase: rename and label inputs stop propagation, which would let the window close.
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent): void => {
+      if (!isCloseShortcut(e)) return
+      if (promptOpen || (viewMode === 'canvas' && !launcherOpen && !settingsOpen)) {
+        e.preventDefault()
+      }
+    }
+
+    window.addEventListener('keydown', onKeyDown, { capture: true })
+    return () => window.removeEventListener('keydown', onKeyDown, { capture: true })
+  }, [promptOpen, viewMode, launcherOpen, settingsOpen])
+
   // Global keyboard shortcuts
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent): void => {
+      // A shortcut must not retarget the prompt or move focus behind it.
+      if (promptOpen) return
+
       const mod = IS_MAC ? e.metaKey : e.ctrlKey
       const key = e.key.toLowerCase()
 
@@ -105,7 +134,7 @@ export function App(): React.JSX.Element {
 
       if (launcherOpen || settingsOpen) return
 
-      if (mod && !e.shiftKey && key === 'w') {
+      if (isCloseShortcut(e)) {
         if (viewMode === 'tabs' && activeSessionId) {
           e.preventDefault()
           void requestCloseSession(activeSessionId)
@@ -138,6 +167,7 @@ export function App(): React.JSX.Element {
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [
+    promptOpen,
     launcherOpen,
     settingsOpen,
     viewMode,
@@ -218,6 +248,7 @@ export function App(): React.JSX.Element {
       <StatusBar />
       <NewInstanceModal />
       <CloseSessionDialog />
+      <RemoveFromCanvasDialog />
       <SettingsDialog />
     </div>
   )
