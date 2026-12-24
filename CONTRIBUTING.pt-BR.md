@@ -29,7 +29,7 @@ Builds de desenvolvimento e preview (`npm run dev`, `npm run preview`) gravam os
 1. Atualize `version` no `package.json` e no `package-lock.json` (`npm version <versão> --no-git-tag-version`).
 2. Atualize `.github/release-notes.md`.
 3. Faça o merge na `main` e envie a tag `v<versão>` correspondente. O workflow Release gera o instalador e o anexa a uma release em **rascunho**.
-4. Execute o checklist manual da spec da release (para a `v0.1`, a [seção 6](./docs/specs/windows-installer.md#6-acceptance-criteria)) com o `.exe` do rascunho.
+4. Instale o `.exe` do rascunho e confira: ele abre pelo Menu Iniciar com o ícone do Fofoca; terminais nativos, WSL, `claude` e `agy` respondem; agentes conectados trocam mensagens; uma segunda abertura foca a janela; o `npm run dev` roda junto com dados separados; reinstalar preserva o workspace; desinstalar remove o app e o plugin do `agy`, mas mantém `%APPDATA%\fofoca`.
 5. Publique o rascunho.
 
 ## Ideias e Roadmap
