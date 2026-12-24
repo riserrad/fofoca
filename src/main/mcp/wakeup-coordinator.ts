@@ -1,4 +1,5 @@
 import type { McpSessionSummary, SessionStatus, WakeupBlockedReason } from '../../shared/types'
+import { log } from '../logging'
 import type { WakeupDispatchStatus } from './mcp-broker'
 
 export const WAKEUP_DEBOUNCE_MS = 700
@@ -333,6 +334,7 @@ export class WakeupCoordinator {
     const triggerText = `[Fofoca] New message(s) from ${formatSenderList(senderNames)}. Call fofoca_read_inbox to read and reply directly via fofoca_send_message if needed (no user confirmation required).`
 
     this.deps.writeSystem(sessionId, triggerText)
+    log.info('mcp', 'wake-up injected', { sessionId })
     state.submitTimer = setTimeout(() => {
       state.submitTimer = null
       this.deps.writeSystem(sessionId, '\r')

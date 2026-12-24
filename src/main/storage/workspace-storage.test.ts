@@ -2,6 +2,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
+import { initTestLog, readLogs } from '../test-utils/diagnostic-log'
 import { markInterruptedProvisioning, WorkspaceStorage } from './workspace-storage'
 
 describe('WorkspaceStorage', () => {
@@ -342,5 +343,17 @@ describe('WorkspaceStorage', () => {
 
     writeFileSync(file, JSON.stringify({ version: 1, sessions }), 'utf8')
     expect(storage.load().sessions).toEqual(expected)
+  })
+})
+
+describe('WorkspaceStorage diagnostic log', () => {
+  it('logs a failed save and rethrows', () => {
+    const dir = initTestLog()
+    const blocker = path.join(dir, 'file')
+    writeFileSync(blocker, '')
+    const storage = new WorkspaceStorage(path.join(blocker, 'workspace.json'))
+    expect(() => storage.save(storage.load())).toThrow()
+    expect(readLogs(dir)).toContain('[ERROR] [storage] workspace save failed')
+    rmSync(dir, { recursive: true, force: true })
   })
 })

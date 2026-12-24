@@ -1,6 +1,8 @@
 import os from 'node:os'
 import * as ptyModule from 'node-pty'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { initTestLog, readLogs } from '../test-utils/diagnostic-log'
+import { removeTempDirBestEffort } from '../test-utils/temp-dir'
 import {
   buildSanitizedEnv,
   hasVisibleOutput,
@@ -155,5 +157,23 @@ describe('PtyManager.getInputState', () => {
     const { manager, exit } = setup()
     exit()
     expect(manager.getInputState('s1')).toBeNull()
+  })
+})
+
+describe('PtyManager.reportSpawnError', () => {
+  it('logs the failure without the session name and emits an error status', () => {
+    const dir = initTestLog()
+    const onStatus = vi.fn()
+    const manager = new PtyManager({} as never, { onData: vi.fn(), onStatus, onExit: vi.fn() })
+    manager.reportSpawnError({ id: 's9', harnessId: 'shell' }, new Error('missing folder'))
+    expect(onStatus).toHaveBeenCalledWith({
+      sessionId: 's9',
+      status: 'error',
+      errorMessage: 'missing folder'
+    })
+    expect(readLogs(dir)).toContain(
+      '[ERROR] [pty] spawn failed {"sessionId":"s9","harnessId":"shell"}'
+    )
+    removeTempDirBestEffort(dir)
   })
 })

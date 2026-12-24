@@ -107,6 +107,11 @@ flowchart TB
   - An available update not newer than `dismissedVersion` is not pushed. Otherwise `update:available` is pushed to the renderer, where `UpdateBanner` shows it; dismissing persists `dismissedVersion`, so the banner returns only for a newer version.
   - `SettingsStorage` persists `userData/fofoca-settings.json` (atomic write, separate from `fofoca-workspace.json`; defaults applied per key on read) with `updateChecksEnabled` (default `true`), `lastCheckedAt`, `rateLimitResetAt` and `dismissedVersion`.
   - IPC: `settings:get`, `settings:set` (only `updateChecksEnabled` and `dismissedVersion` are accepted from the renderer), `update:check`, `update:dismiss`, `update:open-release`, `update:get-state`, and the `update:available` event. The `SettingsDialog` opens from the `StatusBar` gear; its toggle help text discloses the request.
+- **Diagnostic Log (`src/main/logging/`)**:
+  - Always on, zero configuration: `app.getPath('logs')/fofoca.log`, 3 files of 2 MB, every write synchronous, and a write failure is swallowed. Main process only; no UI or IPC.
+  - Three protection layers: (1) a structural allowlist, since each call site passes only flat, named fields (never PTY data, MCP content, prompts, extra arguments, environment values or git stderr); (2) exact values, namely sensitive `process.env` values, issued MCP tokens, known workspace paths (`~/<workspace>`) and the home directory (`~`); (3) a few patterns (`Bearer`, URL credentials, `sk-`, `ghp_`, `github_pat_`, `AKIA`). Custom role names are logged on purpose.
+  - Crash capture: `uncaughtExceptionMonitor` (observes only, so Electron's error dialog and process lifetime are unchanged), `unhandledRejection`, `render-process-gone`, and renderer `console-message` events at `error` level.
+  - Known gap: on macOS and Linux, `node-pty` loads its native binary at import time, before the logger exists, so a load failure there is not logged.
 - **Packaging & release (`electron-builder.yml`, `build/`, `.github/workflows/release.yml`)**:
   - Data isolation: unpackaged runs (`dev`, `preview`) use `appData/fofoca-dev`; the packaged app keeps the default `userData`. The `agy` plugin lives outside `userData` and is shared by both.
   - Single instance (packaged only): a second launch exits before boot and focuses the existing window. Unpackaged runs take no lock.

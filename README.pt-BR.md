@@ -136,6 +136,13 @@ npm run check       # Gate completo (lint + typecheck + test + build)
 - **Use suas próprias CLIs** - O Fofoca não substitui sua IDE, não é um wrapper proprietário de LLM nem um serviço em nuvem. Ele executa as ferramentas de CLI já instaladas na sua máquina sem contas de usuário nem backends hospedados.
 - **Git não destrutivo por design** - O isolamento por worktree executa apenas `git worktree add`: não instala dependências nem copia arquivos `.env`, nunca apaga branches e nunca força a remoção de worktrees com alterações não commitadas. Fechar uma aba ou card nunca exclui arquivos, e agentes conectados só enxergam o trabalho já commitado uns dos outros - faça commit antes de pedir uma revisão ([notas de design](./docs/pt-BR/adr/0003-git-worktree-isolation.md)).
 - **Transparência total de rede** - A central de mensagens do Fofoca aceita conexões apenas da sua própria máquina (`127.0.0.1`); as CLIs que você inicia, como `agy` ou `claude`, fazem suas próprias requisições de rede. A **única** requisição externa feita pelo próprio Fofoca é uma verificação de atualizações no GitHub Releases (no máximo uma vez a cada 24 horas ao iniciar; você pode desativar, e ela apenas notifica, nunca baixa nada). Nenhum dado de uso, identificador ou versão do app é enviado - o GitHub vê apenas seu IP como em qualquer requisição HTTP padrão. Desative quando quiser em **Configurações** ([detalhes](./docs/pt-BR/architecture.md#subsistemas-principais)).
+- **Log de diagnóstico** - O Fofoca mantém um log local para ajudar a diagnosticar falhas de inicialização e de lançamento. Ele faz rotação entre 3 arquivos de 2 MB cada (entradas antigas são apagadas) e nunca é enviado a lugar nenhum. Valores sensíveis de ambiente, tokens MCP, caminhos conhecidos de workspaces e da home e formatos comuns de credenciais são mascarados. **Revise o log antes de anexá-lo a uma issue:** ele inclui nomes de papéis personalizados e textos de erro, que podem conter informações que o mascaramento não reconhece ([detalhes](./docs/pt-BR/architecture.md#subsistemas-principais)).
+
+  | SO      | App instalado                      | A partir do código (`npm run dev`)     |
+  | :------ | :--------------------------------- | :------------------------------------- |
+  | Windows | `%APPDATA%\fofoca\logs\fofoca.log` | `%APPDATA%\fofoca-dev\logs\fofoca.log` |
+  | macOS   | `~/Library/Logs/Fofoca/fofoca.log` | `~/Library/Logs/Electron/fofoca.log`   |
+  | Linux   | `~/.config/fofoca/logs/fofoca.log` | `~/.config/fofoca-dev/logs/fofoca.log` |
 
 ---
 

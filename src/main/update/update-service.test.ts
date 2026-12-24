@@ -4,6 +4,7 @@ import path from 'node:path'
 import type { UpdateAvailable } from '@shared/types'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { SettingsStorage } from '../storage/settings-storage'
+import { initTestLog, readLogs } from '../test-utils/diagnostic-log'
 import {
   AUTO_CHECK_INTERVAL_MS,
   isAutoCheckDue,
@@ -628,5 +629,20 @@ describe('isAutoCheckDue', () => {
         NOW
       )
     ).toBe(true)
+  })
+})
+
+describe('UpdateService diagnostic log', () => {
+  it('logs only the result and HTTP status of a check', async () => {
+    const dir = initTestLog()
+    const service = new UpdateService({
+      settings: new SettingsStorage(path.join(dir, 'settings.json')),
+      getCurrentVersion: () => '0.1.0',
+      notify: () => {},
+      fetchImpl: async () => new Response('nope', { status: 500 })
+    })
+    await service.checkNow()
+    expect(readLogs(dir)).toContain('[WARN] [update] check {"result":"error","httpStatus":500}\n')
+    rmSync(dir, { recursive: true, force: true })
   })
 })

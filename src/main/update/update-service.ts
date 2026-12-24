@@ -1,5 +1,6 @@
 import type { AppSettings, UpdateAvailable, UpdateCheckResult } from '@shared/types'
 import semver from 'semver'
+import { log } from '../logging'
 import type { SettingsStorage } from '../storage/settings-storage'
 import { checkForUpdate, parseStableTag, UPDATE_REPO } from './update-checker'
 
@@ -110,9 +111,18 @@ export class UpdateService {
   }
 
   private async runCheck(): Promise<UpdateCheckResult> {
+    let httpStatus: number | undefined
     const result = await checkForUpdate({
       getCurrentVersion: this.deps.getCurrentVersion,
-      fetchImpl: this.deps.fetchImpl
+      fetchImpl: async (input, init) => {
+        const res = await (this.deps.fetchImpl ?? globalThis.fetch)(input, init)
+        httpStatus = res.status
+        return res
+      }
+    })
+    log[result.status === 'error' ? 'warn' : 'info']('update', 'check', {
+      result: result.status,
+      httpStatus
     })
     const now = this.deps.now ?? Date.now
     const currentSettings = this.deps.settings.update({

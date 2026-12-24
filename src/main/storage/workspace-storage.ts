@@ -9,6 +9,7 @@ import type {
   WorkspaceSnapshot,
   WorktreeRootOverride
 } from '../../shared/types'
+import { log } from '../logging'
 import { writeJsonAtomic } from './atomic-json'
 
 export function createDefaultWorkspaceSnapshot(): WorkspaceSnapshot {
@@ -218,7 +219,8 @@ export class WorkspaceStorage {
         snapshot.worktreeRootOverrides = overrides
       }
       return snapshot
-    } catch {
+    } catch (err) {
+      log.warn('storage', 'workspace unreadable, using defaults', undefined, err)
       return createDefaultWorkspaceSnapshot()
     }
   }
@@ -243,6 +245,11 @@ export class WorkspaceStorage {
       normalized.worktreeRootOverrides = overrides
     }
 
-    writeJsonAtomic(this.filePath, normalized)
+    try {
+      writeJsonAtomic(this.filePath, normalized)
+    } catch (err) {
+      log.error('storage', 'workspace save failed', undefined, err)
+      throw err
+    }
   }
 }

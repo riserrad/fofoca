@@ -19,6 +19,8 @@ import { HarnessRegistry } from './harnesses/registry'
 import { withRoleContext } from './harnesses/role-launch'
 import type { McpLaunchContext } from './harnesses/types'
 import { type McpLifecycleOrchestrator, registerIpcHandlers } from './ipc/register-ipc'
+import { initDiagnosticLog, log, registerSessionPaths } from './logging'
+import { captureRendererErrors, installCrashHandlers } from './logging/crash-handlers'
 import { executeContextReset } from './mcp/context-reset'
 import { EphemeralConfigManager, sweepOrphanedTempDirs } from './mcp/ephemeral-config'
 import { GitMetadataCache } from './mcp/git-metadata-cache'
@@ -45,6 +47,18 @@ if (!app.isPackaged) {
   // exit(), not quit(): boot must not run, it would clean up the live instance's worktree adds.
   app.exit(0)
 }
+
+// After the lock: a second instance must never touch the running one's log files.
+initDiagnosticLog({ dir: app.getPath('logs'), env: process.env })
+installCrashHandlers(app)
+log.info('app', 'boot', {
+  app: app.getVersion(),
+  electron: process.versions.electron,
+  node: process.versions.node,
+  platform: process.platform,
+  arch: process.arch,
+  packaged: app.isPackaged
+})
 
 app.on('second-instance', () => {
   if (!mainWindow || mainWindow.isDestroyed()) return
@@ -112,12 +126,15 @@ function createMainWindow(): BrowserWindow {
     return { action: 'deny' }
   })
 
+  captureRendererErrors(win.webContents)
+
   if (process.env.ELECTRON_RENDERER_URL) {
     void win.loadURL(process.env.ELECTRON_RENDERER_URL)
   } else {
     void win.loadFile(path.join(__dirname, '../renderer/index.html'))
   }
 
+  log.info('app', 'window created')
   return win
 }
 
@@ -189,6 +206,7 @@ function broadcastMcpState(): void {
 }
 
 function syncTopology(sessions: TerminalSessionConfig[], edges: AgentEdge[]): void {
+  registerSessionPaths(sessions)
   currentSessions = sessions
   currentEdges = edges
   const liveIds = new Set(sessions.map((s) => s.id))
@@ -361,12 +379,14 @@ let teardownPromise: Promise<void> | null = null
 function runTeardown(): Promise<void> {
   if (!teardownPromise) {
     teardownPromise = (async () => {
+      log.info('app', 'teardown started')
       ptyManager.killAll()
       // Kills any running `git worktree add` tree; its journal entry drives cleanup on next boot.
       await worktreeProvisioner?.abortAll()
       wakeupCoordinator.dispose()
       await mcpBroker.stop()
       await ephemeralConfig.cleanupAll()
+      log.info('app', 'teardown finished')
     })()
   }
   return teardownPromise
@@ -376,7 +396,10 @@ app.whenReady().then(async () => {
   await sweepOrphanedTempDirs()
 
   const storage = new WorkspaceStorage(path.join(app.getPath('userData'), 'fofoca-workspace.json'))
-  const recovered = markInterruptedProvisioning(storage.load())
+  const loaded = storage.load()
+  // Before anything below can fail with one of these paths in its message.
+  registerSessionPaths(loaded.sessions)
+  const recovered = markInterruptedProvisioning(loaded)
   const snapshot = recovered.snapshot
   if (recovered.interruptedSessionIds.length > 0) {
     storage.save(snapshot)

@@ -4,6 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { promisify } from 'node:util'
 import type { AgyModelInfo, ShellOption, SystemCapabilities } from '../../shared/types'
+import { log } from '../logging'
 import { parseAgyModelsOutput, parseWslListOutput } from './wsl-parser'
 
 const execFileAsync = promisify(execFile)
@@ -43,8 +44,9 @@ export async function resolveLoginPath(): Promise<void> {
       const merged = Array.from(new Set([...incoming, ...existing]))
       process.env.PATH = merged.join(path.delimiter)
     }
-  } catch {
+  } catch (err) {
     // Non-fatal: keep inherited PATH
+    log.warn('probe', 'login PATH failed', undefined, err)
   }
 }
 
@@ -136,7 +138,8 @@ export async function fetchAgyModels(agyPath: string): Promise<AgyModelInfo[]> {
     })
     const parsed = parseAgyModelsOutput(stdout)
     return parsed.length > 0 ? parsed : FALLBACK_AGY_MODELS
-  } catch {
+  } catch (err) {
+    log.warn('probe', 'agy models failed, using fallback', undefined, err)
     return FALLBACK_AGY_MODELS
   }
 }
@@ -219,7 +222,8 @@ export async function detectWsl(
       installed: distros.length > 0,
       distros
     }
-  } catch {
+  } catch (err) {
+    log.warn('probe', 'WSL list failed', undefined, err)
     return { supported: true, installed: false, distros: [] }
   }
 }
@@ -258,6 +262,14 @@ export async function probeSystemCapabilities(forceRefresh = false): Promise<Sys
     shells,
     wsl
   }
+
+  log.info('probe', 'capabilities', {
+    agy: agy.path ?? 'missing',
+    claude: claudeCode.binaryPath ?? 'missing',
+    shells: shells.map((s) => s.id).join(','),
+    wslInstalled: wsl.installed,
+    wslDistros: wsl.distros.length
+  })
 
   return cachedCapabilities
 }
