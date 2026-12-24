@@ -1,8 +1,9 @@
 # Plan: Windows Installer, Uninstaller & Release Pipeline
 
 - **Spec:** [`docs/specs/windows-installer.md`](../specs/windows-installer.md)
+- **UI spec:** `docs/specs/windows-installer-ui.md` (from the `ux-designer` worktree, see section 4)
 - **Baseline:** `main` @ `2179940`
-- **Suggested branch:** `feat/windows-installer` (commit the spec and this plan with it; both are currently uncommitted)
+- **Suggested branch:** `feat/windows-installer` (commit both specs and this plan with it; all are currently uncommitted)
 
 ## 1. Safety rules for this machine
 
@@ -31,9 +32,17 @@ The installed copy at `%LOCALAPPDATA%\Programs\fofoca` is **running and hosting 
 - **WSL cleanup:** documented as a manual step. The uninstaller would have to discover distros and start each one, which is slow and can fail partway.
 - **Test safety:** see sections 1 and 7.
 
-## 4. Input needed from the human
+## 4. Design assets
 
-**Icon artwork.** The repository has no logo; the UI shows only the text "Fofoca". Step 6 needs an approved square PNG, 1024×1024, with transparency. Steps 1–5 and 7–8 do not depend on it.
+The ux-designer produced the icon and a UI spec. They are **uncommitted**, so they cannot be merged or cherry-picked. Copy these files from `C:\dev\fofoca-worktrees\ux-designer` to the same relative paths on the feature branch:
+
+- `build/icon.ico`
+- `build/icon.svg`
+- `docs/specs/windows-installer-ui.md`
+
+Checked: the `.ico` is valid, with 9 sizes from 16 to 256 px, and electron-builder's own icon lookup selects it with no configuration.
+
+**Pending from the human:** the UI spec says the design still awaits maintainer approval. This does not block development, but it must be approved before merging. A revised icon only replaces these files.
 
 ## 5. Files
 
@@ -44,9 +53,10 @@ The installed copy at `%LOCALAPPDATA%\Programs\fofoca` is **running and hosting 
 | `src/main/mcp/ephemeral-config.test.ts`              | modify | Cover the F2 scenario; update WSL call counts                 |
 | `src/main/mcp/wsl-bridge-probe.ts`                   | modify | Return the unpacked bridge path when packaged                 |
 | `src/main/mcp/wsl-bridge-probe.test.ts`              | modify | Cover that path                                               |
-| `electron-builder.yml`                               | modify | Unpack the bridge; set the Windows icon                       |
+| `electron-builder.yml`                               | modify | Unpack the bridge                                             |
 | `build/installer.nsh`                                | create | Remove the plugin on a real uninstall                         |
-| `build/icon.png`                                     | create | Fofoca icon (section 4)                                       |
+| `build/icon.ico`, `build/icon.svg`                   | copy   | Fofoca icon and its source artwork (section 4)                |
+| `docs/specs/windows-installer-ui.md`                 | copy   | UI spec (section 4)                                           |
 | `.github/workflows/release.yml`                      | create | Tag → build → draft release                                   |
 | `.github/release-notes.md`                           | create | Draft release text, including "Windows only"                  |
 | `README.md`, `README.pt-BR.md`                       | modify | Install, SmartScreen, uninstall and data removal              |
@@ -201,9 +211,9 @@ jobs:
 
 `.github/release-notes.md` (English): **`v0.1.0` is Windows only (x64)**; the macOS installer is planned for a later version, and macOS/Linux users can run from source; the build is unsigned, so SmartScreen warns; link to the README install section. This file is edited for each release.
 
-### Step 6: Icon (blocked on section 4)
+### Step 6: Icon
 
-- Add `build/icon.png` and set `win.icon: build/icon.png` in `electron-builder.yml`. electron-builder converts it to `.ico` for the app, installer, uninstaller and shortcuts.
+- Copy the three files listed in section 4. Do not add `win.icon` or any other icon setting: electron-builder finds `build/icon.ico` by name.
 - `dist:win` must no longer print `default Electron icon is used`.
 
 ### Step 7: Documentation (both languages; use the `bilingual-docs-sync` skill)
