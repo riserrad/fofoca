@@ -34,7 +34,7 @@ Development and preview builds (`npm run dev`, `npm run preview`) store data in 
 
 ## Feature Ideas & Roadmap
 
-Before starting work on a new user-facing feature, check the [**Pinned Product Roadmap & Triage Radar**](https://github.com/riserrad/fofoca/discussions/95) and open or discuss proposals in [**GitHub Discussions → Ideas**](https://github.com/riserrad/fofoca/discussions/categories/ideas). Feature ideas are triaged against [`PRODUCT.md`](./PRODUCT.md) (`triage:approved`, `triage:deferred`, `triage:cut`) so contributors do not spend time building out-of-scope changes.
+Before starting work on a new user-facing feature, check the [**`v0.1` Milestone**](https://github.com/riserrad/fofoca/milestone/1) (or the [**Roadmap Portal**](https://github.com/riserrad/fofoca/discussions/95)) and open feature proposals in [**GitHub Issues**](https://github.com/riserrad/fofoca/issues). Feature ideas are triaged against [`PRODUCT.md`](./PRODUCT.md) (`triage:approved`, `triage:deferred`, `triage:cut`, `triage:pending`) so contributors do not spend time building out-of-scope changes. Use [**GitHub Discussions**](https://github.com/riserrad/fofoca/discussions) for announcements and general Q&A.
 
 ## Pull Request Workflow
 

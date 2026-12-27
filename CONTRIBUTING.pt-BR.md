@@ -34,7 +34,7 @@ Builds de desenvolvimento e preview (`npm run dev`, `npm run preview`) gravam os
 
 ## Ideias e Roadmap
 
-Antes de iniciar o desenvolvimento de uma nova funcionalidade visível ao usuário, consulte o [**Product Roadmap & Triage Radar (Fixado)**](https://github.com/riserrad/fofoca/discussions/95) e abra ou discuta propostas em [**GitHub Discussions → Ideas**](https://github.com/riserrad/fofoca/discussions/categories/ideas). As ideias passam por triagem com base no [`PRODUCT.md`](./PRODUCT.md) (`triage:approved`, `triage:deferred`, `triage:cut`) para evitar retrabalho em mudanças fora de escopo.
+Antes de iniciar o desenvolvimento de uma nova funcionalidade visível ao usuário, consulte o [**Milestone `v0.1`**](https://github.com/riserrad/fofoca/milestone/1) (ou o [**Portal do Roadmap**](https://github.com/riserrad/fofoca/discussions/95)) e abra propostas em [**GitHub Issues**](https://github.com/riserrad/fofoca/issues). As ideias passam por triagem com base no [`PRODUCT.md`](./PRODUCT.md) (`triage:approved`, `triage:deferred`, `triage:cut`, `triage:pending`) para evitar retrabalho em mudanças fora de escopo. Use o [**GitHub Discussions**](https://github.com/riserrad/fofoca/discussions) para anúncios e perguntas gerais.
 
 ## Fluxo de Pull Request
 
