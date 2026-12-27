@@ -11,9 +11,9 @@ Orquestrador desktop multi-terminal local-first para Antigravity CLI, Claude Cod
 [![CI](https://github.com/riserrad/fofoca/actions/workflows/ci.yml/badge.svg)](https://github.com/riserrad/fofoca/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux%20%7C%20WSL-informational)](#pré-requisitos)
-[![Status](https://img.shields.io/badge/status-v0.1%20pre--release-orange)](https://github.com/riserrad/fofoca/discussions/95)
+[![Status](https://img.shields.io/badge/status-v0.1%20pre--release-orange)](https://github.com/riserrad/fofoca/milestone/1)
 
-[Por que o Fofoca?](#por-que-o-fofoca) · [Destaques](#destaques) · [Primeiros Passos](#primeiros-passos) · [Arquitetura](./docs/pt-BR/architecture.md) · [Roadmap](https://github.com/riserrad/fofoca/discussions/95) · [Contribuindo](./CONTRIBUTING.pt-BR.md)
+[Por que o Fofoca?](#por-que-o-fofoca) · [Destaques](#destaques) · [Primeiros Passos](#primeiros-passos) · [Arquitetura](./docs/pt-BR/architecture.md) · [Roadmap](https://github.com/riserrad/fofoca/milestone/1) · [Contribuindo](./CONTRIBUTING.pt-BR.md)
 
 </div>
 
@@ -148,9 +148,9 @@ npm run check       # Gate completo (lint + typecheck + test + build)
 
 ## Roadmap e Documentação
 
-Ideias são propostas, discutidas e priorizadas abertamente no [**GitHub Discussions**](https://github.com/riserrad/fofoca/discussions):
+Ideias de funcionalidades, bugs e o roadmap do produto são acompanhados no [**GitHub Issues**](https://github.com/riserrad/fofoca/issues) (labels `triage:*` + Milestones), enquanto anúncios e perguntas ficam no [**GitHub Discussions**](https://github.com/riserrad/fofoca/discussions):
 
-- **Roadmap e Ideias**: [Roadmap do produto (`v0.1` e além)](https://github.com/riserrad/fofoca/discussions/95) · [Propor ou votar em ideias](https://github.com/riserrad/fofoca/discussions/categories/ideas)
+- **Roadmap e Ideias**: [Milestone `v0.1`](https://github.com/riserrad/fofoca/milestone/1) · [Portal do Roadmap](https://github.com/riserrad/fofoca/discussions/95) · [Propor funcionalidade (Issue)](https://github.com/riserrad/fofoca/issues/new/choose)
 - **Arquitetura e decisões de design (ADRs)**: [Visão Geral da Arquitetura](./docs/pt-BR/architecture.md) · [ADR 0001 (Stack)](./docs/pt-BR/adr/0001-electron-node-pty-stack.md) · [ADR 0002 (Canvas e MCP)](./docs/pt-BR/adr/0002-canvas-and-mcp-communication.md) · [ADR 0003 (Git Worktrees)](./docs/pt-BR/adr/0003-git-worktree-isolation.md) · [ADR 0004 (Papéis)](./docs/pt-BR/adr/0004-actionable-roles.md)
 - **Contribuição e Governança**: [Guia de Contribuição](./CONTRIBUTING.pt-BR.md) · [Desenvolvendo o Fofoca com agentes de IA](./docs/pt-BR/agentic-development.md) · [AGENTS.md](./AGENTS.md) · [Política de Segurança](./SECURITY.md) · [Código de Conduta](./CODE_OF_CONDUCT.md)
 

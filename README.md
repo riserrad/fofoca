@@ -11,9 +11,9 @@ A local-first desktop terminal orchestrator for Antigravity CLI, Claude Code, an
 [![CI](https://github.com/riserrad/fofoca/actions/workflows/ci.yml/badge.svg)](https://github.com/riserrad/fofoca/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux%20%7C%20WSL-informational)](#prerequisites)
-[![Status](https://img.shields.io/badge/status-v0.1%20pre--release-orange)](https://github.com/riserrad/fofoca/discussions/95)
+[![Status](https://img.shields.io/badge/status-v0.1%20pre--release-orange)](https://github.com/riserrad/fofoca/milestone/1)
 
-[Why Fofoca?](#why-fofoca) · [Highlights](#highlights) · [Quick Start](#quick-start) · [Architecture](./docs/architecture.md) · [Roadmap](https://github.com/riserrad/fofoca/discussions/95) · [Contributing](./CONTRIBUTING.md)
+[Why Fofoca?](#why-fofoca) · [Highlights](#highlights) · [Quick Start](#quick-start) · [Architecture](./docs/architecture.md) · [Roadmap](https://github.com/riserrad/fofoca/milestone/1) · [Contributing](./CONTRIBUTING.md)
 
 </div>
 
@@ -148,9 +148,9 @@ npm run check       # Full verification gate (lint + typecheck + test + build)
 
 ## Roadmap & Documentation
 
-Ideas are proposed, discussed, and prioritized openly in [**GitHub Discussions**](https://github.com/riserrad/fofoca/discussions):
+Feature ideas, bugs, and the product roadmap are tracked in [**GitHub Issues**](https://github.com/riserrad/fofoca/issues) (`triage:*` labels + Milestones), while announcements and Q&A live in [**GitHub Discussions**](https://github.com/riserrad/fofoca/discussions):
 
-- **Roadmap & Ideas**: [Product roadmap (`v0.1` and beyond)](https://github.com/riserrad/fofoca/discussions/95) · [Propose or vote on ideas](https://github.com/riserrad/fofoca/discussions/categories/ideas)
+- **Roadmap & Ideas**: [`v0.1` milestone](https://github.com/riserrad/fofoca/milestone/1) · [Roadmap portal](https://github.com/riserrad/fofoca/discussions/95) · [Propose a feature (Issue)](https://github.com/riserrad/fofoca/issues/new/choose)
 - **Architecture & design decisions (ADRs)**: [Architecture Overview](./docs/architecture.md) · [ADR 0001 (Stack)](./docs/adr/0001-electron-node-pty-stack.md) · [ADR 0002 (Canvas & MCP)](./docs/adr/0002-canvas-and-mcp-communication.md) · [ADR 0003 (Git Worktrees)](./docs/adr/0003-git-worktree-isolation.md) · [ADR 0004 (Roles)](./docs/adr/0004-actionable-roles.md)
 - **Contributing & Governance**: [Contributing Guide](./CONTRIBUTING.md) · [Developing Fofoca with AI agents](./docs/agentic-development.md) · [AGENTS.md](./AGENTS.md) · [Security Policy](./SECURITY.md) · [Code of Conduct](./CODE_OF_CONDUCT.md)
 
