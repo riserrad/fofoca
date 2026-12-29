@@ -69,7 +69,20 @@ flowchart LR
 - Seu workspace, configurações e papéis personalizados permanecem em `%APPDATA%\fofoca`, e seus worktrees e branches do git não são tocados. Para apagar os dados do Fofoca, exclua essa pasta manualmente.
 - Se o Fofoca travou ou foi encerrado à força, execute `rm -rf ~/.gemini/config/plugins/fofoca` em cada distro WSL onde você usou o `agy`.
 
-Instaladores para macOS e Linux ainda não estão disponíveis: [execute a partir do código-fonte](#executar-a-partir-do-código-fonte).
+### Instalar no macOS
+
+Requer um Mac com Apple Silicon (M1 ou posterior) e macOS 13 Ventura ou superior. Macs com Intel não são compatíveis.
+
+1. Baixe o `fofoca-<versão>-arm64.dmg` em [GitHub Releases](https://github.com/riserrad/fofoca/releases) e abra.
+2. Arraste o **Fofoca** para **Aplicativos** e ejete a imagem de disco.
+3. Abra o Fofoca pela pasta Aplicativos. Na primeira vez, o macOS pede que você confirme a abertura de um app baixado da internet: escolha **Abrir**.
+
+**Desinstalação:** encerre o Fofoca e mova-o de **Aplicativos** para o Lixo.
+
+- Seu workspace, configurações e papéis personalizados permanecem em `~/Library/Application Support/fofoca`, os logs em `~/Library/Logs/Fofoca`, e seus worktrees e branches do git não são tocados. Para apagar os dados do Fofoca, exclua essas duas pastas manualmente.
+- Se o Fofoca travou ou foi encerrado à força e você usou o `agy`, execute `rm -rf ~/.gemini/config/plugins/fofoca`.
+
+Um instalador para Linux ainda não está disponível: [execute a partir do código-fonte](#executar-a-partir-do-código-fonte).
 
 ### Executar a partir do código-fonte
 
