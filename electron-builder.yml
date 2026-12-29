@@ -25,9 +25,22 @@ nsis:
   createDesktopShortcut: always
 mac:
   target:
-    - dmg
+    - target: dmg
+      arch: [arm64]
   category: public.app-category.developer-tools
+  icon: build/icon-mac.svg
+  hardenedRuntime: true
+  entitlements: build/entitlements.mac.plist
   entitlementsInherit: build/entitlements.mac.plist
+  # Added to the global `files`. npmRebuild compiles node-pty into build/Release, so
+  # these copies are unused, and codesign would sign the Windows binaries among them.
+  files:
+    - "!**/node_modules/node-pty/prebuilds{,/**/*}"
+    - "!**/node_modules/node-pty/bin{,/**/*}"
+    - "!**/node_modules/node-pty/third_party{,/**/*}"
+dmg:
+  artifactName: "${name}-${version}-${arch}.${ext}"
+  title: "${productName} ${version}"
 linux:
   target:
     - AppImage
