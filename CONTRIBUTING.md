@@ -26,10 +26,14 @@ Development and preview builds (`npm run dev`, `npm run preview`) store data in 
 
 ## Releasing
 
+> The macOS signing and notarization job requires the `MAC_CSC_LINK`, `MAC_CSC_KEY_PASSWORD`, `APPLE_API_KEY_P8`, `APPLE_API_KEY_ID`, and `APPLE_API_ISSUER` repository secrets. Prerelease tags containing `-` (e.g., `v0.1.1-rc.1`) mark the draft release as a prerelease so it cannot become `releases/latest` by mistake.
+
 1. Bump `version` in `package.json` and `package-lock.json` (`npm version <version> --no-git-tag-version`).
 2. Update `.github/release-notes.md`.
-3. Merge to `main`, then push the matching `v<version>` tag. The Release workflow builds the installer and attaches it to a **draft** release.
-4. Install the `.exe` from the draft and check: it opens from the Start Menu with the Fofoca icon; native, WSL, `claude` and `agy` terminals respond; connected agents exchange messages; a second launch focuses the window; `npm run dev` runs alongside it with separate data; reinstalling keeps the workspace; uninstalling removes the app and the `agy` plugin but keeps `%APPDATA%\fofoca`.
+3. Merge to `main`, then push the matching `v<version>` tag (or push an RC tag from a release branch first to validate signing). The Release workflow builds the Windows `.exe` and signed/notarized macOS `arm64` `.dmg` installers and attaches both to a **draft** release.
+4. Validate both drafts before publishing:
+   - **Windows (`.exe`):** opens from the Start Menu with the Fofoca icon; native, WSL, `claude`, and `agy` terminals respond; connected agents exchange messages; a second launch focuses the window; `npm run dev` runs alongside it with separate data; reinstalling keeps the workspace; uninstalling removes the app and the `agy` plugin but keeps `%APPDATA%\fofoca`.
+   - **macOS (`.dmg`, Apple Silicon):** downloaded with a browser and opened from Finder, installs by dragging to Applications and launches without a Gatekeeper block; a native shell, `claude`, and `agy` launch from the app opened via Finder; two connected agents exchange messages; switching Tabs ↔ Canvas preserves running terminals; workspace is restored after quitting and reopening; dragging to Trash removes the app while keeping `~/Library/Application Support/fofoca` and `~/Library/Logs/Fofoca`.
 5. Publish the draft.
 
 ## Feature Ideas & Roadmap

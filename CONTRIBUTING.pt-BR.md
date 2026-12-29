@@ -26,10 +26,14 @@ Builds de desenvolvimento e preview (`npm run dev`, `npm run preview`) gravam os
 
 ## Publicando uma versão
 
+> O job de assinatura e notarização do macOS exige os repository secrets `MAC_CSC_LINK`, `MAC_CSC_KEY_PASSWORD`, `APPLE_API_KEY_P8`, `APPLE_API_KEY_ID` e `APPLE_API_ISSUER`. Tags de pré-lançamento com `-` (ex.: `v0.1.1-rc.1`) marcam a release em rascunho como prerelease para que ela não vire `releases/latest` por engano.
+
 1. Atualize `version` no `package.json` e no `package-lock.json` (`npm version <versão> --no-git-tag-version`).
 2. Atualize `.github/release-notes.md`.
-3. Faça o merge na `main` e envie a tag `v<versão>` correspondente. O workflow Release gera o instalador e o anexa a uma release em **rascunho**.
-4. Instale o `.exe` do rascunho e confira: ele abre pelo Menu Iniciar com o ícone do Fofoca; terminais nativos, WSL, `claude` e `agy` respondem; agentes conectados trocam mensagens; uma segunda abertura foca a janela; o `npm run dev` roda junto com dados separados; reinstalar preserva o workspace; desinstalar remove o app e o plugin do `agy`, mas mantém `%APPDATA%\fofoca`.
+3. Faça o merge na `main` e envie a tag `v<versão>` correspondente (ou envie uma tag de RC de uma branch de release antes para validar a assinatura). O workflow Release gera o instalador `.exe` do Windows e o `.dmg` `arm64` assinado e notarizado do macOS, anexando ambos a uma release em **rascunho**.
+4. Valide os dois rascunhos antes de publicar:
+   - **Windows (`.exe`):** abre pelo Menu Iniciar com o ícone do Fofoca; terminais nativos, WSL, `claude` e `agy` respondem; agentes conectados trocam mensagens; uma segunda abertura foca a janela; o `npm run dev` roda junto com dados separados; reinstalar preserva o workspace; desinstalar remove o app e o plugin do `agy`, mas mantém `%APPDATA%\fofoca`.
+   - **macOS (`.dmg`, Apple Silicon):** baixado pelo navegador e aberto pelo Finder, instala ao arrastar para Aplicativos e abre sem bloqueio do Gatekeeper; shell nativo, `claude` e `agy` abrem a partir do app iniciado pelo Finder; dois agentes conectados trocam mensagens; alternar Abas ↔ Canvas preserva os terminais ativos; o workspace é restaurado ao encerrar e reabrir; arrastar para o Lixo remove o app mantendo `~/Library/Application Support/fofoca` e `~/Library/Logs/Fofoca`.
 5. Publique o rascunho.
 
 ## Ideias e Roadmap

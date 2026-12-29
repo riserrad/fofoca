@@ -69,7 +69,20 @@ flowchart LR
 - Your workspace, settings and custom roles stay in `%APPDATA%\fofoca`, and your git worktrees and branches are not touched. To erase Fofoca's data, delete that folder manually.
 - If Fofoca crashed or was force-closed, run `rm -rf ~/.gemini/config/plugins/fofoca` in each WSL distro where you used `agy`.
 
-macOS and Linux installers are not available yet: [run from source](#run-from-source).
+### Install on macOS
+
+Requires a Mac with Apple Silicon (M1 or later) and macOS 13 Ventura or later. Intel Macs are not supported.
+
+1. Download `fofoca-<version>-arm64.dmg` from [GitHub Releases](https://github.com/riserrad/fofoca/releases) and open it.
+2. Drag **Fofoca** to **Applications**, then eject the disk image.
+3. Open Fofoca from Applications. The first time, macOS asks you to confirm an app downloaded from the internet: choose **Open**.
+
+**Uninstalling:** quit Fofoca, then move it from **Applications** to the Trash.
+
+- Your workspace, settings and custom roles stay in `~/Library/Application Support/fofoca`, logs stay in `~/Library/Logs/Fofoca`, and your git worktrees and branches are not touched. To erase Fofoca's data, delete those two folders manually.
+- If Fofoca crashed or was force-closed, run `rm -rf ~/.gemini/config/plugins/fofoca` if you used `agy`.
+
+A Linux installer is not available yet: [run from source](#run-from-source).
 
 ### Run from source
 
